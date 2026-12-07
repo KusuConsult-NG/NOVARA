@@ -704,12 +704,12 @@ function seedDefaults(db: DatabaseSync): void {
   insertAvail.run(driver1Id, 'Jos', 9.9145, 8.8870, nowIso, nowIso, nowIso);
   insertAvail.run(driver2Id, 'Abuja', 9.0750, 7.4750, nowIso, nowIso, nowIso);
 
-  // Intercity Trips (Section 59 — Jos to Abuja Sienna ₦22,000)
+  // Intercity Trips (Section 59 — Toyota Sienna 5+driver, 12-Seater Bus 12+driver, Peugeot 406 3+driver)
   const insertTrip = db.prepare(
     `INSERT INTO intercity_trips (id, route_name, origin_city, origin_terminal, destination_city, destination_terminal, vehicle_type, driver_user_id, departure_time, fare_ngn, total_seats, available_seats, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 7, 7, 'scheduled')`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled')`
   );
-  insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000);
-  insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Midday', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T13:00:00Z', 22000);
-  insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Express', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Terminal (Terminus)', 'Toyota Sienna', driver2Id, '2026-12-08T08:00:00Z', 22000);
+  insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000, 5, 5);
+  insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Coach', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', '12-Seater Bus', driver1Id, '2026-12-08T13:00:00Z', 16000, 12, 12);
+  insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Executive', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Terminal (Terminus)', 'Peugeot 406', driver2Id, '2026-12-08T08:00:00Z', 25000, 3, 3);
 }

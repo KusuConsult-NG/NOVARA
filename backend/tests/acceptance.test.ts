@@ -394,14 +394,19 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.ok(itin.data.booking.ticket_code.startsWith('NVT-'));
     assert.ok(itin.data.pickupRide.id);
 
-    // Live seat availability reflects Seat 2 booked and rejects duplicate booking of Seat 2
+    // Live seat availability reflects Seat 2 booked on 5-seat Sienna and rejects duplicate booking of Seat 2
     const tripsAfter = await req<{
-      trips: Array<{ id: string; booked_seats: number[]; available_seat_numbers: number[]; available_seats: number }>;
+      trips: Array<{ id: string; total_seats: number; booked_seats: number[]; available_seat_numbers: number[]; available_seats: number }>;
     }>('/api/mobility/intercity/trips');
     const josTrip = tripsAfter.data.trips.find((tr) => tr.id === 'trip-jos-abj-1')!;
+    const busTrip = tripsAfter.data.trips.find((tr) => tr.id === 'trip-jos-abj-2')!;
+    const carTrip = tripsAfter.data.trips.find((tr) => tr.id === 'trip-abj-jos-1')!;
+    assert.equal(josTrip.total_seats, 5);
+    assert.equal(busTrip.total_seats, 12);
+    assert.equal(carTrip.total_seats, 3);
     assert.deepEqual(josTrip.booked_seats, [2]);
-    assert.deepEqual(josTrip.available_seat_numbers, [1, 3, 4, 5, 6, 7]);
-    assert.equal(josTrip.available_seats, 6);
+    assert.deepEqual(josTrip.available_seat_numbers, [1, 3, 4, 5]);
+    assert.equal(josTrip.available_seats, 4);
 
     const dupSeat = await req<{ error: string }>('/api/mobility/intercity/book', {
       method: 'POST',
