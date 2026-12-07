@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, downloadCsv } from '../api';
 
 export const FleetPortal: React.FC = () => {
   const [data, setData] = useState<{
@@ -64,7 +64,9 @@ export const FleetPortal: React.FC = () => {
     <div style={{ display: 'grid', gap: '1rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Novara Fleet Partner Portal</h1>
-        <a href="/api/fleet/statement.csv" className="nv-btn nv-btn-outline" download>Download Commission Statement (CSV)</a>
+        <button className="nv-btn nv-btn-outline" onClick={() => downloadCsv('/api/fleet/statement.csv', 'novara-fleet-statement.csv').catch((e) => setErr((e as Error).message))}>
+          Download Commission Statement (CSV)
+        </button>
       </div>
       {err && <div className="nv-banner nv-banner-error">{err}</div>}
       {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}

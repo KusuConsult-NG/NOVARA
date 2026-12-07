@@ -350,8 +350,8 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
   const shareRide = async () => {
     if (!activeRide) return;
     try {
-      const res = await api<{ sharePath: string }>(`/api/rides/${activeRide.id}/share`, { method: 'POST' });
-      setShareLink(`${window.location.origin}${res.sharePath}`);
+      const res = await api<{ shareToken: string }>(`/api/rides/${activeRide.id}/share`, { method: 'POST' });
+      setShareLink(`${window.location.origin}/shared/${res.shareToken}`);
     } catch (err) {
       setError((err as Error).message);
     }

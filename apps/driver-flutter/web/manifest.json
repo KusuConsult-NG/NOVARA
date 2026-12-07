@@ -1,0 +1,9 @@
+{
+  "name": "Novara Driver",
+  "short_name": "Novara Driver",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#071B2F",
+  "theme_color": "#071B2F",
+  "description": "Novara Driver Flutter application for on-demand dispatch, intercity manifests, and earnings."
+}

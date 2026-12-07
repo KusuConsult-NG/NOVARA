@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, downloadCsv } from '../api';
 import { NovaraMap, MapMarker } from '../components/NovaraMap';
 
 type AdminTab =
@@ -46,6 +46,7 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
   const [newPriceBase, setNewPriceBase] = useState('700');
   const [newPriceKm, setNewPriceKm] = useState('200');
   const [newPriceMin, setNewPriceMin] = useState('35');
+  const [liveMapCity, setLiveMapCity] = useState<'Jos' | 'Abuja'>('Jos');
 
   useEffect(() => {
     setTab(initialTab);
@@ -215,7 +216,9 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <h1 style={{ margin: 0, fontSize: '1.35rem' }}>Novara Ride — Administrative Dashboard</h1>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <a href="/api/admin/reports/csv" className="nv-btn nv-btn-outline" download>Export CSV Report</a>
+          <button className="nv-btn nv-btn-outline" onClick={() => downloadCsv('/api/admin/reports/csv', 'novara-operations-report.csv').catch((e) => setErr((e as Error).message))}>
+            Export CSV Report
+          </button>
           <button className="nv-btn nv-btn-outline" onClick={loadAll}>Refresh</button>
         </div>
       </div>
@@ -277,7 +280,18 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
           </table>
         )}
 
-        {tab === 'live-map' && <NovaraMap city="Jos" markers={liveMarkers} height={360} />}
+        {tab === 'live-map' && (
+          <div style={{ display: 'grid', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <span className="nv-label" style={{ margin: 0 }}>Operations Map City:</span>
+              <select className="nv-select" style={{ width: 'auto' }} value={liveMapCity} onChange={(e) => setLiveMapCity(e.target.value as 'Jos' | 'Abuja')}>
+                <option value="Jos">Jos</option>
+                <option value="Abuja">Abuja</option>
+              </select>
+            </div>
+            <NovaraMap city={liveMapCity} markers={liveMarkers} height={360} />
+          </div>
+        )}
 
         {tab === 'dispatch' && (
           <div style={{ display: 'grid', gap: '0.75rem' }}>

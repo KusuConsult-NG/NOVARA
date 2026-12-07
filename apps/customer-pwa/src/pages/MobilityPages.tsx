@@ -131,6 +131,7 @@ export const IntercityPage: React.FC = () => {
 export const AirportPage: React.FC = () => {
   const [city, setCity] = useState<'Jos' | 'Abuja'>('Abuja');
   const [flightNumber, setFlightNumber] = useState('P4-7122');
+  const [flightInfo, setFlightInfo] = useState<{ airline: string; airport: string; status: string } | null>(null);
   const [luggageCount, setLuggageCount] = useState(2);
   const [meetGreet, setMeetGreet] = useState('Driver holding Novara name board at arrivals');
   const [msg, setMsg] = useState('');
@@ -184,7 +185,24 @@ export const AirportPage: React.FC = () => {
         </div>
         <div>
           <label className="nv-label">Flight Number</label>
-          <input className="nv-input" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input className="nv-input" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} />
+            <button
+              type="button"
+              className="nv-btn nv-btn-outline"
+              onClick={async () => {
+                const res = await api<{ flight: { airline: string; airport: string; status: string } }>(`/api/mobility/flights/${encodeURIComponent(flightNumber)}`);
+                setFlightInfo(res.flight);
+              }}
+            >
+              Check
+            </button>
+          </div>
+          {flightInfo && (
+            <div style={{ fontSize: '0.78rem', color: '#008F5B', marginTop: 4 }}>
+              {flightInfo.airline} · {flightInfo.airport} · {flightInfo.status}
+            </div>
+          )}
         </div>
       </div>
       <div className="nv-grid-2">
