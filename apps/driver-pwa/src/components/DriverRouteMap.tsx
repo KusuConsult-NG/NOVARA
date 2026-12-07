@@ -24,12 +24,11 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
   useEffect(() => {
     if (!ref.current || mapRef.current) return;
     const first = stops[0] || { lat: 9.8965, lng: 8.8883 };
-    const map = L.map(ref.current, { zoomControl: true }).setView([first.lat, first.lng], 13);
+    const map = L.map(ref.current, { zoomControl: true, attributionControl: false }).setView([first.lat, first.lng], 13);
     L.tileLayer(
       import.meta.env.VITE_MAP_TILE_URL ||
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
-        attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors',
         maxZoom: 18
       }
     ).addTo(map);

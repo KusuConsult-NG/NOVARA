@@ -27,8 +27,6 @@ const CITY_CENTERS: Record<string, [number, number]> = {
 export const TILE_URL =
   import.meta.env.VITE_MAP_TILE_URL ||
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
-export const TILE_ATTRIBUTION =
-  'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors';
 
 export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSelectPoint }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -40,10 +38,9 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const center = CITY_CENTERS[city] || CITY_CENTERS.Jos;
-    const map = L.map(containerRef.current, { zoomControl: true }).setView(center, 12);
+    const map = L.map(containerRef.current, { zoomControl: true, attributionControl: false }).setView(center, 12);
 
     L.tileLayer(TILE_URL, {
-      attribution: TILE_ATTRIBUTION,
       maxZoom: 18
     }).addTo(map);
 
