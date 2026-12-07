@@ -12,6 +12,8 @@ export const FleetPortal: React.FC = () => {
   const [plate, setPlate] = useState('');
   const [make, setMake] = useState('Toyota');
   const [model, setModel] = useState('Corolla');
+  const [assignVehicleId, setAssignVehicleId] = useState('');
+  const [assignDriverId, setAssignDriverId] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -38,6 +40,20 @@ export const FleetPortal: React.FC = () => {
       });
       setPlate('');
       setMsg('Vehicle registered for admin approval.');
+      load();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const assignDriver = async () => {
+    if (!assignVehicleId || !assignDriverId) return;
+    try {
+      await api('/api/fleet/assign-driver', {
+        method: 'POST',
+        body: JSON.stringify({ vehicleId: assignVehicleId, driverUserId: assignDriverId })
+      });
+      setMsg('Driver assigned to fleet vehicle.');
       load();
     } catch (e) {
       setErr((e as Error).message);
@@ -85,8 +101,23 @@ export const FleetPortal: React.FC = () => {
               </table>
             </div>
 
-            <div className="nv-card">
-              <h3 style={{ margin: '0 0 0.75rem' }}>Assigned Drivers</h3>
+            <div className="nv-card" style={{ display: 'grid', gap: '0.75rem' }}>
+              <h3 style={{ margin: 0 }}>Assigned Drivers</h3>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <select className="nv-select" style={{ flex: 1 }} value={assignVehicleId} onChange={(e) => setAssignVehicleId(e.target.value)}>
+                  <option value="">Select Vehicle</option>
+                  {data.vehicles.map((v) => (
+                    <option key={String(v.id)} value={String(v.id)}>{String(v.plate_number)} ({String(v.make)})</option>
+                  ))}
+                </select>
+                <select className="nv-select" style={{ flex: 1 }} value={assignDriverId} onChange={(e) => setAssignDriverId(e.target.value)}>
+                  <option value="">Select Driver</option>
+                  {data.drivers.map((d) => (
+                    <option key={String(d.id)} value={String(d.id)}>{String(d.full_name)}</option>
+                  ))}
+                </select>
+                <button className="nv-btn nv-btn-navy" onClick={assignDriver}>Assign</button>
+              </div>
               <table className="nv-table">
                 <thead><tr><th>Driver</th><th>Rating</th><th>Rides</th><th>Status</th></tr></thead>
                 <tbody>

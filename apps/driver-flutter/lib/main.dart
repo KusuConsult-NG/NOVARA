@@ -276,6 +276,13 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
   final _cancelCtrl = TextEditingController();
   final _ticketCtrl = TextEditingController();
   final _payoutCtrl = TextEditingController(text: '2000');
+  final _addressCtrl = TextEditingController(text: 'Rayfield, Jos');
+  final _govIdCtrl = TextEditingController(text: 'NIN-99887766');
+  final _licenseCtrl = TextEditingController(text: 'JOS-DL-2026');
+  final _bankNameCtrl = TextEditingController(text: 'GTBank');
+  final _bankAcctCtrl = TextEditingController(text: '0123456789');
+  final _docFileCtrl = TextEditingController(text: 'drivers_license.pdf');
+  String _docType = 'drivers_license';
 
   bool get _isOnline => (_dashboard?['availability']?['is_online'] ?? 0) == 1;
 
@@ -392,6 +399,7 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
             if (_tabIndex == 1) _buildActiveRideTab(),
             if (_tabIndex == 2) _buildIntercityTab(),
             if (_tabIndex == 3) _buildEarningsTab(),
+            if (_tabIndex == 4) _buildOnboardingTab(),
           ],
         ),
       ),
@@ -400,9 +408,10 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.radar), label: 'Dispatch (${_offers.length})'),
-          const NavigationDestination(icon: Icon(Icons.directions_car), label: 'Active Ride'),
+          const NavigationDestination(icon: Icon(Icons.directions_car), label: 'Active'),
           const NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Intercity'),
           const NavigationDestination(icon: Icon(Icons.account_balance_wallet), label: 'Earnings'),
+          const NavigationDestination(icon: Icon(Icons.verified_user), label: 'Docs'),
         ],
       ),
     );
@@ -736,6 +745,113 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
                       ),
                     );
                   }),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOnboardingTab() {
+    final docs = (_dashboard?['documents'] as List<dynamic>?) ?? [];
+    final status = _dashboard?['profile']?['onboarding_status'] ?? 'application_submitted';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Driver Onboarding', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Chip(label: Text('$status')),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: _addressCtrl, decoration: const InputDecoration(labelText: 'Residential Address', border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: _govIdCtrl, decoration: const InputDecoration(labelText: 'Government ID (NIN)', border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                TextField(controller: _licenseCtrl, decoration: const InputDecoration(labelText: "Driver's Licence Number", border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _bankNameCtrl, decoration: const InputDecoration(labelText: 'Bank Name', border: OutlineInputBorder(), isDense: true))),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextField(controller: _bankAcctCtrl, decoration: const InputDecoration(labelText: 'Account Number', border: OutlineInputBorder(), isDense: true))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF00A86B)),
+                  onPressed: () => _runAction(
+                    () => widget.api.submitOnboarding({
+                      'operatingModel': 'independent_driver',
+                      'residentialAddress': _addressCtrl.text.trim(),
+                      'governmentIdNumber': _govIdCtrl.text.trim(),
+                      'driversLicenseNumber': _licenseCtrl.text.trim(),
+                      'driversLicenseExpiry': '2029-12-31',
+                      'bankName': _bankNameCtrl.text.trim(),
+                      'bankAccountNumber': _bankAcctCtrl.text.trim(),
+                      'bankAccountName': widget.api.currentUser?['fullName'] ?? 'Driver',
+                      'emergencyContactName': 'Next of Kin',
+                      'emergencyContactPhone': '+2348090000000',
+                      'preferredCity': widget.api.currentUser?['preferredCity'] ?? 'Jos',
+                    }),
+                    'Onboarding profile submitted for admin review!',
+                  ),
+                  child: const Text('Submit Onboarding Profile'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Verification Documents', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _docType,
+                  decoration: const InputDecoration(labelText: 'Document Type', border: OutlineInputBorder(), isDense: true),
+                  items: const [
+                    DropdownMenuItem(value: 'drivers_license', child: Text("Driver's Licence")),
+                    DropdownMenuItem(value: 'government_id', child: Text('Government ID')),
+                    DropdownMenuItem(value: 'vehicle_registration', child: Text('Vehicle Registration')),
+                    DropdownMenuItem(value: 'vehicle_insurance', child: Text('Vehicle Insurance')),
+                  ],
+                  onChanged: (v) => setState(() => _docType = v ?? 'drivers_license'),
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: _docFileCtrl, decoration: const InputDecoration(labelText: 'Document File Name', border: OutlineInputBorder(), isDense: true)),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => _runAction(
+                    () => widget.api.uploadDocument(docType: _docType, fileName: _docFileCtrl.text.trim(), expiryDate: '2029-12-31'),
+                    'Document uploaded to private storage!',
+                  ),
+                  child: const Text('Upload Document'),
+                ),
+                const SizedBox(height: 8),
+                ...docs.map((d) {
+                  final doc = d as Map<String, dynamic>;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${doc['doc_type']} · ${doc['file_name']}'),
+                    trailing: Text('${doc['verification_status']}'),
+                  );
+                }),
               ],
             ),
           ),

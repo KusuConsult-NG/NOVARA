@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { clearDriverSession, driverApi, DriverUser, getDriverToken, getStoredDriver, setDriverSession } from './api';
 import { useDriverRuntime } from './hooks/useDriverRuntime';
+import { DriverRouteMap } from './components/DriverRouteMap';
 
 interface RideOffer {
   id: string;
@@ -56,8 +57,15 @@ interface DashboardData {
 
 const DriverShell: React.FC = () => {
   const [user, setUser] = useState<DriverUser | null>(getStoredDriver());
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [regName, setRegName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regCity, setRegCity] = useState('Jos');
   const [email, setEmail] = useState('driver@novara.ng');
   const [password, setPassword] = useState('novara123');
+  const [qrScanning, setQrScanning] = useState(false);
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const [docBase64, setDocBase64] = useState<string | undefined>(undefined);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [offers, setOffers] = useState<RideOffer[]>([]);
   const [earningsData, setEarningsData] = useState<{ balance: Record<string, number> | null; ledger: Array<Record<string, unknown>>; payouts: Array<Record<string, unknown>>; ratings: Array<Record<string, unknown>> } | null>(null);
@@ -149,6 +157,62 @@ const DriverShell: React.FC = () => {
       setUser(res.user);
     } catch (e) {
       setErr((e as Error).message);
+    }
+  };
+
+  const registerDriver = async () => {
+    setErr('');
+    try {
+      const res = await driverApi<{ token: string; user: DriverUser }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ fullName: regName, email, phone: regPhone, password, role: 'driver', preferredCity: regCity })
+      });
+      setDriverSession(res.token, res.user);
+      setUser(res.user);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const startQrCamera = async () => {
+    setErr('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErr('Camera unavailable in this browser — enter ticket code manually.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      setQrScanning(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 100);
+
+      const BD = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => { detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> } }).BarcodeDetector;
+      if (BD) {
+        const detector = new BD({ formats: ['qr_code'] });
+        const scanLoop = window.setInterval(async () => {
+          if (!videoRef.current) {
+            window.clearInterval(scanLoop);
+            return;
+          }
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              setTicketCode(codes[0].rawValue);
+              stream.getTracks().forEach((t) => t.stop());
+              setQrScanning(false);
+              window.clearInterval(scanLoop);
+            }
+          } catch {
+            // ignore frame decode error
+          }
+        }, 500);
+      }
+    } catch {
+      setErr('Camera permission denied — enter ticket code manually.');
     }
   };
 
@@ -270,8 +334,9 @@ const DriverShell: React.FC = () => {
     try {
       await driverApi('/api/driver/documents', {
         method: 'POST',
-        body: JSON.stringify({ docType, fileName: docFileName, expiryDate: '2029-12-31' })
+        body: JSON.stringify({ docType, fileName: docFileName, expiryDate: '2029-12-31', contentBase64: docBase64 })
       });
+      setDocBase64(undefined);
       setMsg('Document securely uploaded to restricted driver storage.');
       refreshAll();
     } catch (e) {
@@ -282,12 +347,26 @@ const DriverShell: React.FC = () => {
   if (!user) {
     return (
       <div style={{ minHeight: '100vh', background: '#071B2F', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-        <div className="drv-card" style={{ width: '100%', maxWidth: 400, display: 'grid', gap: '0.8rem' }}>
+        <div className="drv-card" style={{ width: '100%', maxWidth: 420, display: 'grid', gap: '0.8rem' }}>
           <div style={{ fontWeight: 900, fontSize: '1.25rem', color: '#071B2F' }}>NOVARA DRIVER PWA</div>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748B' }}>
-            Sign in with your approved driver account to accept rides, stream foreground GPS, and manage intercity manifests.
-          </p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className={`drv-btn ${authMode === 'login' ? 'drv-btn-navy' : 'drv-btn-outline'}`} style={{ flex: 1, padding: '0.45rem' }} onClick={() => setAuthMode('login')}>Sign In</button>
+            <button className={`drv-btn ${authMode === 'register' ? 'drv-btn-navy' : 'drv-btn-outline'}`} style={{ flex: 1, padding: '0.45rem' }} onClick={() => setAuthMode('register')}>Register as Driver</button>
+          </div>
           {err && <div className="drv-banner drv-banner-err">{err}</div>}
+          {authMode === 'register' && (
+            <>
+              <div><label className="drv-label">Full Name</label><input className="drv-input" value={regName} onChange={(e) => setRegName(e.target.value)} /></div>
+              <div><label className="drv-label">Phone Number</label><input className="drv-input" placeholder="+23480..." value={regPhone} onChange={(e) => setRegPhone(e.target.value)} /></div>
+              <div>
+                <label className="drv-label">Operating City</label>
+                <select className="drv-select" value={regCity} onChange={(e) => setRegCity(e.target.value)}>
+                  <option value="Jos">Jos</option>
+                  <option value="Abuja">Abuja</option>
+                </select>
+              </div>
+            </>
+          )}
           <div>
             <label className="drv-label">Driver Email</label>
             <input className="drv-input" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -296,7 +375,9 @@ const DriverShell: React.FC = () => {
             <label className="drv-label">Password</label>
             <input type="password" className="drv-input" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <button className="drv-btn drv-btn-primary" onClick={login}>Sign In to Driver App</button>
+          <button className="drv-btn drv-btn-primary" onClick={authMode === 'login' ? login : registerDriver}>
+            {authMode === 'login' ? 'Sign In to Driver App' : 'Create Driver Account'}
+          </button>
           <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
             Demo Jos Driver: <code>driver@novara.ng</code> / <code>novara123</code><br />
             Demo Abuja Driver: <code>driver2@novara.ng</code> / <code>novara123</code>
@@ -479,6 +560,12 @@ const DriverShell: React.FC = () => {
                       <div><strong>Destination:</strong> {destStop?.address}</div>
                     </div>
 
+                    <DriverRouteMap
+                      stops={activeRide.stops}
+                      driverLat={runtime.lastPosition?.lat}
+                      driverLng={runtime.lastPosition?.lng}
+                    />
+
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                       {pickupStop && (
                         <a
@@ -586,10 +673,14 @@ const DriverShell: React.FC = () => {
                     <QrCode size={20} color="#00A86B" />
                     <h2 style={{ margin: 0, fontSize: '1.1rem' }}>QR Ticket Scanner & Check-In</h2>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <input className="drv-input" placeholder="Scan or enter ticket code (e.g. NVT-123456)" value={ticketCode} onChange={(e) => setTicketCode(e.target.value)} />
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <input className="drv-input" style={{ flex: 1 }} placeholder="Scan or enter ticket code (e.g. NVT-123456)" value={ticketCode} onChange={(e) => setTicketCode(e.target.value)} />
+                    <button className="drv-btn drv-btn-outline" onClick={startQrCamera}>Camera QR</button>
                     <button className="drv-btn drv-btn-primary" onClick={checkInTicket}>Verify & Board</button>
                   </div>
+                  {qrScanning && (
+                    <video ref={videoRef} style={{ width: '100%', maxHeight: 220, borderRadius: 10, background: '#000' }} muted playsInline />
+                  )}
                 </div>
                 {manifests.map((m) => (
                   <div key={String(m.id)} className="drv-card">
@@ -702,7 +793,22 @@ const DriverShell: React.FC = () => {
                     <option value="vehicle_insurance">Vehicle Insurance</option>
                     <option value="vehicle_photo">Vehicle Photo</option>
                   </select>
-                  <input className="drv-input" style={{ flex: 1 }} value={docFileName} onChange={(e) => setDocFileName(e.target.value)} />
+                  <input
+                    type="file"
+                    className="drv-input"
+                    style={{ flex: 1 }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setDocFileName(file.name);
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const res = String(reader.result || '');
+                        setDocBase64(res.includes(',') ? res.split(',')[1] : undefined);
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
                   <button className="drv-btn drv-btn-primary" onClick={uploadDoc}>Upload</button>
                 </div>
                 {(dashboard?.documents || []).map((doc) => (

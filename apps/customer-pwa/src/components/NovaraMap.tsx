@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 export interface MapMarker {
   id: string;
@@ -16,122 +18,125 @@ interface Props {
   onSelectPoint?: (lat: number, lng: number) => void;
 }
 
-const CITY_BOUNDS: Record<string, { minLat: number; maxLat: number; minLng: number; maxLng: number }> = {
-  Jos: { minLat: 9.61, maxLat: 10.0, minLng: 8.80, maxLng: 8.98 },
-  Abuja: { minLat: 8.97, maxLat: 9.14, minLng: 7.23, maxLng: 7.55 }
+const CITY_CENTERS: Record<string, [number, number]> = {
+  Jos: [9.8965, 8.8883],
+  Abuja: [9.0643, 7.4565]
 };
 
-export const NovaraMap: React.FC<Props> = ({ city, markers, height = 280, onSelectPoint }) => {
-  const bounds = CITY_BOUNDS[city] || CITY_BOUNDS.Jos;
-  const W = 640;
-  const H = 340;
+export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSelectPoint }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const onSelectRef = useRef(onSelectPoint);
+  onSelectRef.current = onSelectPoint;
 
-  const project = (lat: number, lng: number) => {
-    const x = ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * (W - 60) + 30;
-    const y = H - (((lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * (H - 60) + 30);
-    return { x: Math.max(18, Math.min(W - 18, x)), y: Math.max(18, Math.min(H - 18, y)) };
-  };
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const center = CITY_CENTERS[city] || CITY_CENTERS.Jos;
+    const map = L.map(containerRef.current, { zoomControl: true }).setView(center, 12);
 
-  const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!onSelectPoint) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const rx = ((e.clientX - rect.left) / rect.width) * W;
-    const ry = ((e.clientY - rect.top) / rect.height) * H;
-    const lng = bounds.minLng + ((rx - 30) / (W - 60)) * (bounds.maxLng - bounds.minLng);
-    const lat = bounds.minLat + ((H - ry - 30) / (H - 60)) * (bounds.maxLat - bounds.minLat);
-    onSelectPoint(Number(lat.toFixed(5)), Number(lng.toFixed(5)));
-  };
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
 
-  const pickup = markers.find((m) => m.kind === 'pickup');
-  const dest = markers.find((m) => m.kind === 'destination');
-  const driver = markers.find((m) => m.kind === 'driver');
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      onSelectRef.current?.(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
+    });
+
+    layerGroupRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const center = CITY_CENTERS[city] || CITY_CENTERS.Jos;
+    mapRef.current.setView(center, 12);
+  }, [city]);
+
+  useEffect(() => {
+    const group = layerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const pickup = markers.find((m) => m.kind === 'pickup');
+    const dest = markers.find((m) => m.kind === 'destination');
+    const driver = markers.find((m) => m.kind === 'driver');
+
+    if (pickup && dest) {
+      L.polyline(
+        [
+          [pickup.lat, pickup.lng],
+          [dest.lat, dest.lng]
+        ],
+        { color: '#0A2540', weight: 4, dashArray: '8, 6' }
+      ).addTo(group);
+    }
+
+    if (driver && pickup) {
+      L.polyline(
+        [
+          [driver.lat, driver.lng],
+          [pickup.lat, pickup.lng]
+        ],
+        { color: '#00A86B', weight: 3 }
+      ).addTo(group);
+    }
+
+    for (const m of markers) {
+      const color =
+        m.kind === 'pickup'
+          ? '#00A86B'
+          : m.kind === 'destination'
+          ? '#D93025'
+          : m.kind === 'driver'
+          ? m.stale
+            ? '#F5A623'
+            : '#0A2540'
+          : m.kind === 'nearby'
+          ? '#0EA5E9'
+          : '#64748B';
+
+      const radius = m.kind === 'nearby' ? 6 : m.kind === 'landmark' ? 5 : 9;
+      const circle = L.circleMarker([m.lat, m.lng], {
+        radius,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 0.95
+      }).addTo(group);
+
+      if (m.kind !== 'nearby') {
+        circle.bindTooltip(m.label, { direction: 'top', offset: [0, -6] });
+      }
+    }
+  }, [markers]);
 
   return (
-    <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid #CBD5E1', background: '#E8F0F8' }}>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        style={{ width: '100%', height, display: 'block', cursor: onSelectPoint ? 'crosshair' : 'default' }}
-        onClick={handleClick}
-        role="img"
-        aria-label={`Interactive map of ${city}`}
-      >
-        {/* Subtle road grid */}
-        <defs>
-          <pattern id="nvGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#D2DFEE" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width={W} height={H} fill="url(#nvGrid)" />
-        {/* Major arterial road hints */}
-        <path d="M 40 280 Q 240 180 580 70" fill="none" stroke="#CBD5E1" strokeWidth="8" strokeLinecap="round" />
-        <path d="M 90 60 Q 320 190 540 290" fill="none" stroke="#CBD5E1" strokeWidth="6" strokeLinecap="round" />
-
-        {/* Active route line */}
-        {pickup && dest && (() => {
-          const p1 = project(pickup.lat, pickup.lng);
-          const p2 = project(dest.lat, dest.lng);
-          return (
-            <line
-              x1={p1.x}
-              y1={p1.y}
-              x2={p2.x}
-              y2={p2.y}
-              stroke="#0A2540"
-              strokeWidth="4"
-              strokeDasharray="8 6"
-            />
-          );
-        })()}
-
-        {/* Driver approach line */}
-        {driver && pickup && (() => {
-          const d1 = project(driver.lat, driver.lng);
-          const p1 = project(pickup.lat, pickup.lng);
-          return <line x1={d1.x} y1={d1.y} x2={p1.x} y2={p1.y} stroke="#00A86B" strokeWidth="3" />;
-        })()}
-
-        {/* Markers */}
-        {markers.map((m) => {
-          const { x, y } = project(m.lat, m.lng);
-          const color =
-            m.kind === 'pickup'
-              ? '#00A86B'
-              : m.kind === 'destination'
-              ? '#D93025'
-              : m.kind === 'driver'
-              ? m.stale
-                ? '#F5A623'
-                : '#0A2540'
-              : m.kind === 'nearby'
-              ? '#0EA5E9'
-              : '#64748B';
-          const r = m.kind === 'nearby' ? 5 : m.kind === 'landmark' ? 4 : 8;
-          return (
-            <g key={m.id}>
-              <circle cx={x} cy={y} r={r} fill={color} stroke="#fff" strokeWidth="2.5" />
-              {m.kind !== 'nearby' && (
-                <text x={x + 11} y={y + 4} fontSize="11" fontWeight="600" fill="#0F172A">
-                  {m.label.slice(0, 26)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+    <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid #CBD5E1' }}>
+      <div ref={containerRef} style={{ width: '100%', height }} aria-label={`Interactive street map of ${city}`} />
       <div
         style={{
           position: 'absolute',
           top: 8,
-          left: 10,
-          background: 'rgba(10,37,64,0.88)',
+          right: 10,
+          zIndex: 500,
+          background: 'rgba(10,37,64,0.9)',
           color: '#fff',
           padding: '3px 9px',
           borderRadius: 6,
-          fontSize: '0.75rem',
-          fontWeight: 600
+          fontSize: '0.74rem',
+          fontWeight: 600,
+          pointerEvents: 'none'
         }}
       >
-        {city} Service Map {onSelectPoint ? '· Click map to drop pin' : ''}
+        {city} Live Map {onSelectPoint ? '· Click to pin' : ''}
       </div>
     </div>
   );

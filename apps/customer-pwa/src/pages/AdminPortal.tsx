@@ -41,6 +41,11 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
   const [newZoneCity, setNewZoneCity] = useState('Jos');
   const [newZoneName, setNewZoneName] = useState('');
   const [zonePoints, setZonePoints] = useState<Array<[number, number]>>([]);
+  const [newPriceCity, setNewPriceCity] = useState('Jos');
+  const [newPriceCat, setNewPriceCat] = useState('economy');
+  const [newPriceBase, setNewPriceBase] = useState('700');
+  const [newPriceKm, setNewPriceKm] = useState('200');
+  const [newPriceMin, setNewPriceMin] = useState('35');
 
   useEffect(() => {
     setTab(initialTab);
@@ -152,6 +157,31 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
     await api('/api/admin/service-zones', { method: 'POST', body: JSON.stringify({ city: newZoneCity, name: newZoneName, zoneType: 'service_zone', polygon: zonePoints }) });
     setNewZoneName(''); setZonePoints([]);
     setMsg('Service zone polygon created.');
+    loadAll();
+  };
+
+  const createPricingRule = async () => {
+    await api('/api/admin/ride-pricing', {
+      method: 'POST',
+      body: JSON.stringify({
+        city: newPriceCity,
+        category_code: newPriceCat,
+        base_fare_ngn: Number(newPriceBase),
+        per_km_ngn: Number(newPriceKm),
+        per_min_ngn: Number(newPriceMin),
+        minimum_fare_ngn: Math.max(1000, Number(newPriceBase) * 2)
+      })
+    });
+    setMsg(`Pricing rule saved for ${newPriceCity} / ${newPriceCat}.`);
+    loadAll();
+  };
+
+  const bumpBaseFare = async (ruleId: string, currentBase: number, delta: number) => {
+    await api(`/api/admin/ride-pricing/${ruleId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ base_fare_ngn: Math.max(200, currentBase + delta) })
+    });
+    setMsg('Base fare updated.');
     loadAll();
   };
 
@@ -290,30 +320,46 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
         )}
 
         {tab === 'ride-pricing' && (
-          <table className="nv-table">
-            <thead><tr><th>City</th><th>Category</th><th>Base</th><th>/km</th><th>/min</th><th>Min Fare</th><th>Dynamic Pricing</th></tr></thead>
-            <tbody>
-              {pricing.map((p) => (
-                <tr key={String(p.id)}>
-                  <td>{String(p.city)}</td>
-                  <td><strong>{String(p.category_code)}</strong></td>
-                  <td>₦{Number(p.base_fare_ngn)}</td>
-                  <td>₦{Number(p.per_km_ngn)}</td>
-                  <td>₦{Number(p.per_min_ngn)}</td>
-                  <td>₦{Number(p.minimum_fare_ngn)}</td>
-                  <td>
-                    <button
-                      className={`nv-btn ${p.dynamic_pricing_enabled ? 'nv-btn-primary' : 'nv-btn-outline'}`}
-                      style={{ padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
-                      onClick={() => toggleDynamicPricing(String(p.id), !p.dynamic_pricing_enabled)}
-                    >
-                      {p.dynamic_pricing_enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div style={{ display: 'grid', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select className="nv-select" style={{ width: 'auto' }} value={newPriceCity} onChange={(e) => setNewPriceCity(e.target.value)}>
+                <option value="Jos">Jos</option>
+                <option value="Abuja">Abuja</option>
+              </select>
+              <input className="nv-input" style={{ width: 130 }} placeholder="Category" value={newPriceCat} onChange={(e) => setNewPriceCat(e.target.value)} />
+              <input type="number" className="nv-input" style={{ width: 110 }} placeholder="Base ₦" value={newPriceBase} onChange={(e) => setNewPriceBase(e.target.value)} />
+              <input type="number" className="nv-input" style={{ width: 100 }} placeholder="₦/km" value={newPriceKm} onChange={(e) => setNewPriceKm(e.target.value)} />
+              <input type="number" className="nv-input" style={{ width: 100 }} placeholder="₦/min" value={newPriceMin} onChange={(e) => setNewPriceMin(e.target.value)} />
+              <button className="nv-btn nv-btn-primary" onClick={createPricingRule}>Add Pricing Rule</button>
+            </div>
+            <table className="nv-table">
+              <thead><tr><th>City</th><th>Category</th><th>Base</th><th>/km</th><th>/min</th><th>Min Fare</th><th>Dynamic Pricing</th></tr></thead>
+              <tbody>
+                {pricing.map((p) => (
+                  <tr key={String(p.id)}>
+                    <td>{String(p.city)}</td>
+                    <td><strong>{String(p.category_code)}</strong></td>
+                    <td>
+                      ₦{Number(p.base_fare_ngn)}{' '}
+                      <button className="nv-btn nv-btn-outline" style={{ padding: '0.1rem 0.4rem', fontSize: '0.72rem' }} onClick={() => bumpBaseFare(String(p.id), Number(p.base_fare_ngn), 100)}>+100</button>
+                    </td>
+                    <td>₦{Number(p.per_km_ngn)}</td>
+                    <td>₦{Number(p.per_min_ngn)}</td>
+                    <td>₦{Number(p.minimum_fare_ngn)}</td>
+                    <td>
+                      <button
+                        className={`nv-btn ${p.dynamic_pricing_enabled ? 'nv-btn-primary' : 'nv-btn-outline'}`}
+                        style={{ padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
+                        onClick={() => toggleDynamicPricing(String(p.id), !p.dynamic_pricing_enabled)}
+                      >
+                        {p.dynamic_pricing_enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {tab === 'ride-categories' && (
