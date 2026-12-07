@@ -7,6 +7,7 @@ import { calculateFareEstimate } from '../modules/pricing/pricing.service.js';
 import { dispatchRideOffers } from '../modules/dispatch/dispatch.service.js';
 import { CITY_LANDMARKS } from '../lib/geo.js';
 import { lookupFlightInfo } from '../modules/dispatch/queue.service.js';
+import { initializeCheckout, verifyTransaction } from '../modules/payments/gateway.service.js';
 
 export function createMobilityRouter(): Router {
   const router = Router();
@@ -57,12 +58,14 @@ export function createMobilityRouter(): Router {
     res.json({ trips });
   });
 
-  router.post('/intercity/book', allowGuestOrAuth, (req, res) => {
+  router.post('/intercity/book', allowGuestOrAuth, async (req, res) => {
     const schema = z.object({
       tripId: z.string(),
       passengerName: z.string().min(2),
+      passengerEmail: z.string().email().optional(),
       seatNumber: z.number().int().min(1).max(18).optional(),
-      paymentMethod: z.string().default('debit_card'),
+      paymentMethod: z.string().default('paystack'),
+      callbackUrl: z.string().url().optional(),
       includePickupRide: z
         .object({
           pickupAddress: z.string(),
@@ -126,11 +129,34 @@ export function createMobilityRouter(): Router {
     const itineraryId = `ITIN-${Date.now().toString(36).toUpperCase()}`;
     const bookingId = uuid();
     const ticketCode = `NVT-${Math.floor(100000 + Math.random() * 900000)}`;
+    const paystackRef = `NV-IC-${bookingId.slice(0, 8).toUpperCase()}-${Date.now()}`;
+    const payerEmail = parsed.data.passengerEmail || req.user!.email;
+
+    let paystackCheckout: { authorizationUrl: string; reference: string; mode: 'live' | 'sandbox' };
+    try {
+      paystackCheckout = await initializeCheckout({
+        email: payerEmail,
+        amountNgn: trip.fare_ngn,
+        reference: paystackRef,
+        callbackUrl: parsed.data.callbackUrl,
+        metadata: {
+          intercityBookingId: bookingId,
+          itineraryId,
+          ticketCode,
+          tripId: trip.id,
+          seatNumber: chosenSeat,
+          passengerName: parsed.data.passengerName
+        }
+      });
+    } catch (err) {
+      res.status(502).json({ error: `Paystack initialization error: ${(err as Error).message}` });
+      return;
+    }
 
     db.prepare(
-      `INSERT INTO intercity_bookings (id, itinerary_id, trip_id, customer_user_id, passenger_name, seat_number, ticket_code, fare_ngn, payment_method, payment_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid')`
-    ).run(bookingId, itineraryId, trip.id, req.user!.id, parsed.data.passengerName, chosenSeat, ticketCode, trip.fare_ngn, parsed.data.paymentMethod);
+      `INSERT INTO intercity_bookings (id, itinerary_id, trip_id, customer_user_id, passenger_name, seat_number, ticket_code, fare_ngn, payment_method, payment_status, payment_reference)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paystack', 'pending_payment', ?)`
+    ).run(bookingId, itineraryId, trip.id, req.user!.id, parsed.data.passengerName, chosenSeat, ticketCode, trip.fare_ngn, paystackCheckout.reference);
 
     db.prepare('UPDATE intercity_trips SET available_seats = ? WHERE id = ?').run(availableSeatNumbers.length - 1, trip.id);
 
@@ -171,8 +197,51 @@ export function createMobilityRouter(): Router {
       itineraryId,
       booking,
       pickupRide,
+      paystack: {
+        authorizationUrl: paystackCheckout.authorizationUrl,
+        reference: paystackCheckout.reference,
+        mode: paystackCheckout.mode,
+        amountNgn: trip.fare_ngn,
+        email: payerEmail
+      },
       ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
     });
+  });
+
+  router.post('/intercity/verify-payment', optionalAuth, async (req, res) => {
+    const reference = String(req.body?.reference || '').trim();
+    if (!reference) {
+      res.status(400).json({ error: 'Paystack payment reference is required' });
+      return;
+    }
+    const db = getDb();
+    const booking = db
+      .prepare(
+        `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type
+         FROM intercity_bookings b
+         JOIN intercity_trips t ON t.id = b.trip_id
+         WHERE b.payment_reference = ?`
+      )
+      .get(reference) as (Record<string, unknown> & { id: string; payment_status: string }) | undefined;
+    if (!booking) {
+      res.status(404).json({ error: 'No intercity booking found for that Paystack reference' });
+      return;
+    }
+    try {
+      const verification = await verifyTransaction(reference);
+      db.prepare("UPDATE intercity_bookings SET payment_status = 'paid' WHERE id = ?").run(booking.id);
+      const updated = db
+        .prepare(
+          `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type
+           FROM intercity_bookings b
+           JOIN intercity_trips t ON t.id = b.trip_id
+           WHERE b.id = ?`
+        )
+        .get(booking.id);
+      res.json({ verified: true, mode: verification.mode, channel: verification.channel, booking: updated });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
   });
 
   router.get('/intercity/my-bookings', optionalAuth, (req, res) => {

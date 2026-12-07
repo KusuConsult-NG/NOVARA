@@ -63,6 +63,11 @@ function runMigrations(db: DatabaseSync): void {
     db.exec(`ALTER TABLE rides ADD COLUMN is_free_loyalty_ride INTEGER NOT NULL DEFAULT 0`);
   }
 
+  const intercityCols = (db.prepare(`PRAGMA table_info(intercity_bookings)`).all() as Array<{ name: string }>).map((c) => c.name);
+  if (!intercityCols.includes('payment_reference')) {
+    db.exec(`ALTER TABLE intercity_bookings ADD COLUMN payment_reference TEXT`);
+  }
+
   // Upgrade legacy 7-seat seeded intercity trips in-place on persistent databases:
   // Toyota Sienna (5 + driver), 12-Seater Bus (12 + driver), Peugeot 406 (3 + driver)
   const tripUpgrades: Array<{ id: string; routeName: string; vehicleType: string; fareNgn: number; totalSeats: number }> = [
@@ -517,6 +522,7 @@ function initSchema(db: DatabaseSync): void {
       fare_ngn REAL NOT NULL,
       payment_method TEXT NOT NULL,
       payment_status TEXT NOT NULL DEFAULT 'paid',
+      payment_reference TEXT,
       checked_in INTEGER NOT NULL DEFAULT 0,
       checked_in_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))

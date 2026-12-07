@@ -48,8 +48,16 @@ export function createPaymentsRouter(): Router {
 
     const event = req.body as {
       event?: string;
-      data?: { reference?: string; amount?: number; metadata?: { rideId?: string }; channel?: string };
+      data?: { reference?: string; amount?: number; metadata?: { rideId?: string; intercityBookingId?: string }; channel?: string };
     };
+
+    if (event.event === 'charge.success' && event.data?.metadata?.intercityBookingId) {
+      getDb()
+        .prepare("UPDATE intercity_bookings SET payment_status = 'paid' WHERE id = ? OR payment_reference = ?")
+        .run(event.data.metadata.intercityBookingId, event.data.reference || '');
+      res.json({ received: true, intercityBookingId: event.data.metadata.intercityBookingId });
+      return;
+    }
 
     if (event.event === 'charge.success' && event.data?.metadata?.rideId) {
       const rideId = event.data.metadata.rideId;

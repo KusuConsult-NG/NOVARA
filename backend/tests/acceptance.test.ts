@@ -380,12 +380,18 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
 
     // Same customer books Jos -> Abuja Sienna with linked local pickup ride
     await req('/api/driver/online', { method: 'POST', token: driver1Token, body: { city: 'Jos', lat: 9.855, lng: 8.9 } });
-    const itin = await req<{ itineraryId: string; booking: { ticket_code: string }; pickupRide: { id: string } }>('/api/mobility/intercity/book', {
+    const itin = await req<{
+      itineraryId: string;
+      booking: { ticket_code: string };
+      pickupRide: { id: string };
+      paystack: { reference: string; authorizationUrl: string; mode: string };
+    }>('/api/mobility/intercity/book', {
       method: 'POST',
       token: customerToken,
       body: {
         tripId: 'trip-jos-abj-1',
         passengerName: 'Chinedu Okafor',
+        passengerEmail: 'customer@novara.ng',
         seatNumber: 2,
         includePickupRide: { pickupAddress: 'Rayfield, Jos', pickupLat: 9.8524, pickupLng: 8.9022 }
       }
@@ -393,6 +399,16 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.equal(itin.status, 201);
     assert.ok(itin.data.booking.ticket_code.startsWith('NVT-'));
     assert.ok(itin.data.pickupRide.id);
+    assert.ok(itin.data.paystack.reference.startsWith('NV-IC-'));
+
+    // Verify Paystack payment confirmation marks ticket paid
+    const verifyPs = await req<{ verified: boolean; booking: { payment_status: string } }>('/api/mobility/intercity/verify-payment', {
+      method: 'POST',
+      body: { reference: itin.data.paystack.reference }
+    });
+    assert.equal(verifyPs.status, 200);
+    assert.equal(verifyPs.data.verified, true);
+    assert.equal(verifyPs.data.booking.payment_status, 'paid');
 
     // Live seat availability reflects Seat 2 booked on 5-seat Sienna and rejects duplicate booking of Seat 2
     const tripsAfter = await req<{

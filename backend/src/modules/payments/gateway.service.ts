@@ -21,6 +21,7 @@ export async function initializeCheckout(params: {
   email: string;
   amountNgn: number;
   reference: string;
+  callbackUrl?: string;
   metadata?: Record<string, unknown>;
 }): Promise<{ authorizationUrl: string; reference: string; mode: 'live' | 'sandbox' }> {
   if (IS_LIVE) {
@@ -34,6 +35,7 @@ export async function initializeCheckout(params: {
         email: params.email,
         amount: Math.round(params.amountNgn * 100), // kobo
         reference: params.reference,
+        ...(params.callbackUrl ? { callback_url: params.callbackUrl } : {}),
         metadata: params.metadata
       })
     });
@@ -47,6 +49,43 @@ export async function initializeCheckout(params: {
   return {
     authorizationUrl: `https://checkout.paystack.com/sandbox/${params.reference}`,
     reference: params.reference,
+    mode: 'sandbox'
+  };
+}
+
+export async function verifyTransaction(reference: string): Promise<{
+  verified: boolean;
+  reference: string;
+  amountNgn: number;
+  channel: string;
+  mode: 'live' | 'sandbox';
+}> {
+  if (IS_LIVE) {
+    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` }
+    });
+    const json = (await res.json()) as {
+      status: boolean;
+      data?: { status?: string; amount?: number; channel?: string; reference?: string };
+      message?: string;
+    };
+    if (!json.status || !json.data || json.data.status !== 'success') {
+      throw new Error(json.message || 'Paystack payment not yet verified');
+    }
+    return {
+      verified: true,
+      reference: json.data.reference || reference,
+      amountNgn: Math.round(Number(json.data.amount || 0) / 100),
+      channel: json.data.channel || 'card',
+      mode: 'live'
+    };
+  }
+
+  return {
+    verified: true,
+    reference,
+    amountNgn: 0,
+    channel: 'card',
     mode: 'sandbox'
   };
 }

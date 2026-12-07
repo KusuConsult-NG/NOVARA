@@ -136,9 +136,22 @@ export const IntercityPage: React.FC = () => {
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
   const [passengerName, setPassengerName] = useState('Chinedu Okafor');
+  const [passengerEmail, setPassengerEmail] = useState('rider@novara.ng');
   const [includeLocalPickup, setIncludeLocalPickup] = useState(true);
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
   const [submitting, setSubmitting] = useState(false);
+  const [verifyingPaystack, setVerifyingPaystack] = useState(false);
+  const [pendingPaystack, setPendingPaystack] = useState<{
+    reference: string;
+    authorizationUrl: string;
+    mode: 'live' | 'sandbox';
+    amountNgn: number;
+    email: string;
+    seatNumber: number;
+    ticketCode: string;
+    itineraryId: string;
+    pickupRef?: string;
+  } | null>(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -174,6 +187,26 @@ export const IntercityPage: React.FC = () => {
 
   useEffect(() => {
     load();
+    // Auto-verify when returning from hosted Paystack checkout (?reference=... or ?trxref=...)
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('reference') || params.get('trxref');
+    if (ref) {
+      setVerifyingPaystack(true);
+      api<{ verified: boolean; booking: { ticket_code: string; seat_number: number; itinerary_id?: string } }>(
+        '/api/mobility/intercity/verify-payment',
+        { method: 'POST', body: JSON.stringify({ reference: ref }) }
+      )
+        .then((res) => {
+          setMsg(
+            `Paystack payment confirmed! Seat #${res.booking.seat_number} · Ticket ${res.booking.ticket_code}` +
+              (res.booking.itinerary_id ? ` · Itinerary ${res.booking.itinerary_id}` : '')
+          );
+          window.history.replaceState({}, document.title, window.location.pathname);
+          load();
+        })
+        .catch((e) => setErr((e as Error).message))
+        .finally(() => setVerifyingPaystack(false));
+    }
   }, []);
 
   const selectTrip = (trip: IntercityTrip) => {
@@ -203,6 +236,10 @@ export const IntercityPage: React.FC = () => {
       setErr('Please enter the passenger full name.');
       return;
     }
+    if (!passengerEmail.trim() || !passengerEmail.includes('@')) {
+      setErr('Please enter a valid email address for your Paystack receipt and ticket.');
+      return;
+    }
     setErr('');
     setMsg('');
     setSubmitting(true);
@@ -211,12 +248,22 @@ export const IntercityPage: React.FC = () => {
         itineraryId: string;
         booking: { ticket_code: string; seat_number: number };
         pickupRide: { reference_code: string } | null;
+        paystack: {
+          authorizationUrl: string;
+          reference: string;
+          mode: 'live' | 'sandbox';
+          amountNgn: number;
+          email: string;
+        };
       }>('/api/mobility/intercity/book', {
         method: 'POST',
         body: JSON.stringify({
           tripId: activeTrip.id,
           passengerName: passengerName.trim(),
+          passengerEmail: passengerEmail.trim(),
           seatNumber: selectedSeat,
+          paymentMethod: 'paystack',
+          callbackUrl: `${window.location.origin}/intercity`,
           includePickupRide: includeLocalPickup
             ? {
                 pickupAddress,
@@ -226,16 +273,51 @@ export const IntercityPage: React.FC = () => {
             : undefined
         })
       });
-      setMsg(
-        `Seat #${res.booking.seat_number} confirmed! Itinerary ${res.itineraryId} · Ticket ${res.booking.ticket_code}` +
-          (res.pickupRide ? ` · Doorstep pickup ride ${res.pickupRide.reference_code} dispatched.` : '')
-      );
+
+      if (res.paystack.mode === 'live' && res.paystack.authorizationUrl) {
+        window.location.href = res.paystack.authorizationUrl;
+        return;
+      }
+
+      setPendingPaystack({
+        reference: res.paystack.reference,
+        authorizationUrl: res.paystack.authorizationUrl,
+        mode: res.paystack.mode,
+        amountNgn: res.paystack.amountNgn,
+        email: res.paystack.email,
+        seatNumber: res.booking.seat_number,
+        ticketCode: res.booking.ticket_code,
+        itineraryId: res.itineraryId,
+        pickupRef: res.pickupRide?.reference_code
+      });
       await load(activeTrip.id);
     } catch (e) {
       setErr((e as Error).message);
       await load(activeTrip.id);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const confirmSandboxPaystack = async () => {
+    if (!pendingPaystack) return;
+    setErr('');
+    setVerifyingPaystack(true);
+    try {
+      await api('/api/mobility/intercity/verify-payment', {
+        method: 'POST',
+        body: JSON.stringify({ reference: pendingPaystack.reference })
+      });
+      setMsg(
+        `Paystack payment confirmed! Seat #${pendingPaystack.seatNumber} · Ticket ${pendingPaystack.ticketCode} · Itinerary ${pendingPaystack.itineraryId}` +
+          (pendingPaystack.pickupRef ? ` · Doorstep pickup ${pendingPaystack.pickupRef} dispatched.` : '')
+      );
+      setPendingPaystack(null);
+      await load(activeTrip?.id);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setVerifyingPaystack(false);
     }
   };
 
@@ -451,86 +533,162 @@ export const IntercityPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Direct Seat Checkout */}
+          {/* Direct Seat Checkout via Paystack */}
           <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Checkout</h3>
-
-            <div>
-              <label className="nv-label">Passenger full name</label>
-              <input
-                className="nv-input"
-                placeholder="Enter full name for manifest & QR ticket"
-                value={passengerName}
-                onChange={(e) => setPassengerName(e.target.value)}
-              />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Paystack Checkout</h3>
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  padding: '0.22rem 0.55rem',
+                  borderRadius: 999,
+                  background: '#E0F2FE',
+                  color: '#0369A1'
+                }}
+              >
+                Secured by Paystack
+              </span>
             </div>
 
-            <div>
-              <label className="nv-label">Doorstep pickup address (optional local ride)</label>
-              <input
-                className="nv-input"
-                value={pickupAddress}
-                onChange={(e) => setPickupAddress(e.target.value)}
-                disabled={!includeLocalPickup}
-              />
-              <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={includeLocalPickup}
-                  onChange={(e) => setIncludeLocalPickup(e.target.checked)}
-                />
-                Include local Novara Ride to {activeTrip.origin_terminal}
-              </label>
-            </div>
+            {pendingPaystack ? (
+              <div
+                style={{
+                  border: '1.5px solid #0BA4DB',
+                  borderRadius: 14,
+                  background: '#F0F9FF',
+                  padding: '1rem',
+                  display: 'grid',
+                  gap: '0.75rem'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ color: '#081B2D', fontSize: '0.95rem' }}>Paystack Payment Prompt</strong>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0369A1' }}>Test / Sandbox Mode</span>
+                </div>
+                <div style={{ fontSize: '0.82rem', color: '#334155', display: 'grid', gap: 4 }}>
+                  <div>Seat reserved: <strong>Seat #{pendingPaystack.seatNumber}</strong> ({pendingPaystack.ticketCode})</div>
+                  <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
+                  <div>Reference: <code>{pendingPaystack.reference}</code></div>
+                  <div>Amount due: <strong style={{ color: '#047857' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="nv-btn nv-btn-primary"
+                    style={{ flex: 1, justifyContent: 'center', background: '#0BA4DB' }}
+                    disabled={verifyingPaystack}
+                    onClick={confirmSandboxPaystack}
+                  >
+                    {verifyingPaystack ? 'Verifying with Paystack...' : `Confirm Paystack Payment (₦${pendingPaystack.amountNgn.toLocaleString()})`}
+                  </button>
+                  <button
+                    type="button"
+                    className="nv-btn nv-btn-outline"
+                    onClick={() => setPendingPaystack(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="nv-grid-2" style={{ gap: '0.7rem' }}>
+                  <div>
+                    <label className="nv-label">Passenger full name</label>
+                    <input
+                      className="nv-input"
+                      placeholder="Full name for manifest & QR ticket"
+                      value={passengerName}
+                      onChange={(e) => setPassengerName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="nv-label">Email (Paystack receipt)</label>
+                    <input
+                      className="nv-input"
+                      type="email"
+                      placeholder="you@example.com"
+                      value={passengerEmail}
+                      onChange={(e) => setPassengerEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
 
-            <div
-              style={{
-                background: '#F8FAFC',
-                border: '1px solid #E2E8F0',
-                borderRadius: 12,
-                padding: '0.85rem 0.95rem',
-                display: 'grid',
-                gap: '0.45rem',
-                fontSize: '0.84rem'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748B' }}>Trip</span>
-                <strong>{activeTrip.route_name}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748B' }}>Vehicle</span>
-                <strong>{activeTrip.vehicle_type} ({activeTotalSeats} + driver)</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748B' }}>Selected Seat</span>
-                <strong style={{ color: '#047857' }}>
-                  {selectedSeat
-                    ? `Seat #${selectedSeat} · ${getSeatPositionLabel(selectedSeat, activeTotalSeats).detail}`
-                    : 'Tap a seat'}
-                </strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '0.45rem', marginTop: 2 }}>
-                <span style={{ fontWeight: 700, color: '#081B2D' }}>Total Fare</span>
-                <strong style={{ fontSize: '1.12rem', color: '#047857' }}>
-                  ₦{Number(activeTrip.fare_ngn).toLocaleString()}
-                </strong>
-              </div>
-            </div>
+                <div>
+                  <label className="nv-label">Doorstep pickup address (optional local ride)</label>
+                  <input
+                    className="nv-input"
+                    value={pickupAddress}
+                    onChange={(e) => setPickupAddress(e.target.value)}
+                    disabled={!includeLocalPickup}
+                  />
+                  <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={includeLocalPickup}
+                      onChange={(e) => setIncludeLocalPickup(e.target.checked)}
+                    />
+                    Include local Novara Ride to {activeTrip.origin_terminal}
+                  </label>
+                </div>
 
-            <button
-              type="button"
-              className="nv-btn nv-btn-primary"
-              style={{ width: '100%', justifyContent: 'center', padding: '0.8rem 1rem', fontSize: '0.95rem' }}
-              disabled={!selectedSeat || activeAvailableSeats.length === 0 || submitting}
-              onClick={bookTrip}
-            >
-              {submitting
-                ? 'Reserving Seat...'
-                : selectedSeat
-                  ? `Book Seat #${selectedSeat} — ₦${Number(activeTrip.fare_ngn).toLocaleString()}`
-                  : 'Trip Sold Out'}
-            </button>
+                <div
+                  style={{
+                    background: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: 12,
+                    padding: '0.85rem 0.95rem',
+                    display: 'grid',
+                    gap: '0.45rem',
+                    fontSize: '0.84rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748B' }}>Trip</span>
+                    <strong>{activeTrip.route_name}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748B' }}>Vehicle</span>
+                    <strong>{activeTrip.vehicle_type} ({activeTotalSeats} + driver)</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748B' }}>Selected Seat</span>
+                    <strong style={{ color: '#047857' }}>
+                      {selectedSeat
+                        ? `Seat #${selectedSeat} · ${getSeatPositionLabel(selectedSeat, activeTotalSeats).detail}`
+                        : 'Tap a seat'}
+                    </strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748B' }}>Payment Gateway</span>
+                    <strong>Paystack (Card · Transfer · USSD)</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '0.45rem', marginTop: 2 }}>
+                    <span style={{ fontWeight: 700, color: '#081B2D' }}>Total Fare</span>
+                    <strong style={{ fontSize: '1.12rem', color: '#047857' }}>
+                      ₦{Number(activeTrip.fare_ngn).toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="nv-btn nv-btn-primary"
+                  style={{ width: '100%', justifyContent: 'center', padding: '0.82rem 1rem', fontSize: '0.95rem', background: '#0BA4DB' }}
+                  disabled={!selectedSeat || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
+                  onClick={bookTrip}
+                >
+                  {submitting
+                    ? 'Initializing Paystack Checkout...'
+                    : verifyingPaystack
+                      ? 'Verifying Paystack Payment...'
+                      : selectedSeat
+                        ? `Pay ₦${Number(activeTrip.fare_ngn).toLocaleString()} with Paystack · Seat #${selectedSeat}`
+                        : 'Trip Sold Out'}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
