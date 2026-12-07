@@ -384,7 +384,9 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
       itineraryId: string;
       booking: { ticket_code: string };
       pickupRide: { id: string };
-      paystack: { reference: string; authorizationUrl: string; mode: string };
+      pickupDistanceKm: number;
+      pickupFeeNgn: number;
+      paystack: { reference: string; authorizationUrl: string; mode: string; amountNgn: number };
     }>('/api/mobility/intercity/book', {
       method: 'POST',
       token: customerToken,
@@ -399,6 +401,9 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.equal(itin.status, 201);
     assert.ok(itin.data.booking.ticket_code.startsWith('NVT-'));
     assert.ok(itin.data.pickupRide.id);
+    assert.ok(itin.data.pickupDistanceKm > 0);
+    assert.equal(itin.data.pickupFeeNgn, Math.round(itin.data.pickupDistanceKm * 100));
+    assert.equal(itin.data.paystack.amountNgn, 22000 + itin.data.pickupFeeNgn);
     assert.ok(itin.data.paystack.reference.startsWith('NV-IC-'));
 
     // Verify Paystack payment confirmation marks ticket paid

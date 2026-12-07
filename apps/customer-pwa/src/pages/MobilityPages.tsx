@@ -163,6 +163,38 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
   return rows;
 }
 
+const DOORSTEP_RATE_PER_KM = 100;
+
+const DOORSTEP_AREAS: Record<string, Array<{ label: string; lat: number; lng: number }>> = {
+  Jos: [
+    { label: 'Rayfield, Jos South', lat: 9.8524, lng: 8.9022 },
+    { label: 'Bukuru / Gyel Junction', lat: 9.7935, lng: 8.8641 },
+    { label: 'UNIJOS Permanent Site', lat: 9.9502, lng: 8.8886 },
+    { label: 'Lamingo / JUTH', lat: 9.8955, lng: 8.9472 },
+    { label: 'Anglo Jos', lat: 9.8691, lng: 8.8768 },
+    { label: 'Jos Wildlife Park / Tudun Wada', lat: 9.8924, lng: 8.8542 }
+  ],
+  Abuja: [
+    { label: 'Wuse II, Abuja', lat: 9.0765, lng: 7.4792 },
+    { label: 'Maitama, Abuja', lat: 9.0882, lng: 7.4934 },
+    { label: 'Gwarinpa, Abuja', lat: 9.1099, lng: 7.4042 },
+    { label: 'Garki Area 11, Abuja', lat: 9.0437, lng: 7.4963 },
+    { label: 'Jabi Lake, Abuja', lat: 9.0762, lng: 7.4254 },
+    { label: 'Asokoro, Abuja', lat: 9.0479, lng: 7.5248 }
+  ]
+};
+
+function calcRoadKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const sLat = Math.sin(dLat / 2);
+  const sLng = Math.sin(dLng / 2);
+  const h = sLat * sLat + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * sLng * sLng;
+  const straight = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  return Math.max(1, Math.round(straight * 1.25 * 10) / 10);
+}
+
 export const IntercityPage: React.FC = () => {
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
   const [bookings, setBookings] = useState<TicketBooking[]>([]);
@@ -182,6 +214,8 @@ export const IntercityPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState('paystack_card');
   const [includeLocalPickup, setIncludeLocalPickup] = useState(false);
   const [pickupAddress, setPickupAddress] = useState('');
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number }>({ lat: 9.8524, lng: 8.9022 });
+  const [locatingGps, setLocatingGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [verifyingPaystack, setVerifyingPaystack] = useState(false);
   const [confirmedTickets, setConfirmedTickets] = useState<TicketBooking[]>([]);
@@ -284,11 +318,8 @@ export const IntercityPage: React.FC = () => {
     setCoPassengerNames({});
     setConfirmedTickets([]);
     setPendingPaystack(null);
-    if (trip.origin_city === 'Abuja' && pickupAddress.includes('Jos')) {
-      setPickupAddress('Wuse II, Abuja FCT');
-    } else if (trip.origin_city === 'Jos' && pickupAddress.includes('Abuja')) {
-      setPickupAddress('Rayfield, Jos South, Plateau');
-    }
+    const defaultArea = (DOORSTEP_AREAS[trip.origin_city] || DOORSTEP_AREAS.Jos)[0];
+    setPickupCoords({ lat: defaultArea.lat, lng: defaultArea.lng });
   };
 
   const toggleSeat = (seatNum: number) => {
@@ -307,7 +338,39 @@ export const IntercityPage: React.FC = () => {
   const activeTotalSeats = Number(activeTrip?.total_seats || 5);
   const cabinRows = buildCabinRows(activeTotalSeats);
 
-  // Live multi-seat fare calculation with 5% group discount (5+ seats), add-ons & promo code
+  // Doorstep pickup auto-calculation (₦100/km from origin terminal)
+  const originTerminalLat = activeTrip?.origin_city === 'Abuja' ? 9.0695 : 9.9182;
+  const originTerminalLng = activeTrip?.origin_city === 'Abuja' ? 7.4418 : 8.8895;
+  const pickupDistanceKm = includeLocalPickup
+    ? calcRoadKm(pickupCoords.lat, pickupCoords.lng, originTerminalLat, originTerminalLng)
+    : 0;
+  const pickupFeeNgn = includeLocalPickup ? Math.round(pickupDistanceKm * DOORSTEP_RATE_PER_KM) : 0;
+
+  const useMyGpsForPickup = () => {
+    if (!navigator.geolocation) {
+      setErr('GPS is not supported on this browser. Please choose an area below.');
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        setPickupCoords({ lat, lng });
+        if (!pickupAddress.trim()) {
+          setPickupAddress(`My GPS Location (${lat}, ${lng})`);
+        }
+        setLocatingGps(false);
+      },
+      () => {
+        setErr('Could not access GPS location. Please select your pickup area from the list.');
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  // Live multi-seat fare calculation with doorstep pickup (₦100/km), 5% group discount (5+ seats), add-ons & promo code
   const seatCount = selectedSeats.length;
   const unitFare = Number(activeTrip?.fare_ngn || 0);
   const baseSubtotal = unitFare * seatCount;
@@ -319,7 +382,7 @@ export const IntercityPage: React.FC = () => {
     promoUpper === 'GOSA10' || promoUpper === 'NOVARA10'
       ? Math.min(3000 * seatCount, Math.round(baseSubtotal * 0.1))
       : 0;
-  const totalDueNgn = Math.max(0, baseSubtotal + insuranceFee + luggageFee - groupDiscountNgn - promoDiscountNgn);
+  const totalDueNgn = Math.max(0, baseSubtotal + pickupFeeNgn + insuranceFee + luggageFee - groupDiscountNgn - promoDiscountNgn);
 
   const bookTrip = async () => {
     if (!activeTrip) return;
@@ -333,6 +396,10 @@ export const IntercityPage: React.FC = () => {
     }
     if (!passengerPhone.trim() || passengerPhone.trim().length < 7) {
       setErr('Please enter a valid WhatsApp/phone number for your tickets.');
+      return;
+    }
+    if (includeLocalPickup && pickupAddress.trim().length < 3) {
+      setErr('Please enter your doorstep pickup location (or choose an area / tap Use GPS).');
       return;
     }
     setErr('');
@@ -378,9 +445,9 @@ export const IntercityPage: React.FC = () => {
           callbackUrl: `${window.location.origin}/intercity`,
           includePickupRide: includeLocalPickup
             ? {
-                pickupAddress,
-                pickupLat: activeTrip.origin_city === 'Abuja' ? 9.0765 : 9.8524,
-                pickupLng: activeTrip.origin_city === 'Abuja' ? 7.4792 : 8.9022
+                pickupAddress: pickupAddress.trim() || 'Doorstep Pickup',
+                pickupLat: pickupCoords.lat,
+                pickupLng: pickupCoords.lng
               }
             : undefined
         })
@@ -825,10 +892,48 @@ export const IntercityPage: React.FC = () => {
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                     <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
-                    Add local Novara Ride doorstep pickup to {activeTrip.origin_terminal}
+                    Add doorstep pickup to {activeTrip.origin_terminal} (<strong>₦100/km</strong>)
                   </label>
                   {includeLocalPickup && (
-                    <input className="nv-input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder="Doorstep pickup address" />
+                    <div style={{ background: '#F0F9FC', border: '1px solid #7DD3FC', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <select
+                          className="nv-select"
+                          style={{ flex: 1, background: '#FFFFFF' }}
+                          defaultValue=""
+                          onChange={(e) => {
+                            const area = (DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos).find((a) => a.label === e.target.value);
+                            if (area) {
+                              setPickupCoords({ lat: area.lat, lng: area.lng });
+                              setPickupAddress(area.label);
+                            }
+                          }}
+                        >
+                          <option value="">Select pickup area near {activeTrip.origin_city}...</option>
+                          {(DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos).map((a) => {
+                            const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
+                            return (
+                              <option key={a.label} value={a.label}>
+                                {a.label} (~{km} km · ₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }} onClick={useMyGpsForPickup} disabled={locatingGps}>
+                          <MapPin size={14} /> {locatingGps ? 'Locating...' : 'Use GPS'}
+                        </button>
+                      </div>
+                      <input
+                        className="nv-input"
+                        style={{ background: '#FFFFFF' }}
+                        value={pickupAddress}
+                        onChange={(e) => setPickupAddress(e.target.value)}
+                        placeholder="Enter your exact street / estate pickup address"
+                      />
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0E5A6F' }}>
+                        Calculated distance: {pickupDistanceKm} km × ₦100/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -866,6 +971,12 @@ export const IntercityPage: React.FC = () => {
                     </span>
                     <strong>₦{baseSubtotal.toLocaleString()}</strong>
                   </div>
+                  {pickupFeeNgn > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E5A6F' }}>
+                      <span>Doorstep pickup ({pickupDistanceKm} km × ₦100/km)</span>
+                      <strong>+₦{pickupFeeNgn.toLocaleString()}</strong>
+                    </div>
+                  )}
                   {groupDiscountNgn > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0891B2' }}>
                       <span>Group discount (5+ seats · 5% off)</span>

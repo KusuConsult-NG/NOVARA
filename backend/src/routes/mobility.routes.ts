@@ -5,7 +5,7 @@ import { getDb } from '../db/database.js';
 import { allowGuestOrAuth, optionalAuth, requireAuth } from '../modules/auth/auth.js';
 import { calculateFareEstimate } from '../modules/pricing/pricing.service.js';
 import { dispatchRideOffers } from '../modules/dispatch/dispatch.service.js';
-import { CITY_LANDMARKS } from '../lib/geo.js';
+import { CITY_LANDMARKS, haversineKm } from '../lib/geo.js';
 import { lookupFlightInfo } from '../modules/dispatch/queue.service.js';
 import { initializeCheckout, verifyTransaction } from '../modules/payments/gateway.service.js';
 
@@ -187,6 +187,22 @@ export function createMobilityRouter(): Router {
       }
     }
 
+    // Compute Doorstep Pickup distance & fee (₦100/km from origin terminal)
+    const terminalCoords =
+      trip.origin_city === 'Abuja'
+        ? { address: trip.origin_terminal, lat: 9.0695, lng: 7.4418 }
+        : { address: trip.origin_terminal, lat: 9.9182, lng: 8.8895 };
+    let pickupDistanceKm = 0;
+    let pickupFeeNgn = 0;
+    if (parsed.data.includePickupRide) {
+      const straightKm = haversineKm(
+        { lat: parsed.data.includePickupRide.pickupLat, lng: parsed.data.includePickupRide.pickupLng },
+        { lat: terminalCoords.lat, lng: terminalCoords.lng }
+      );
+      pickupDistanceKm = Math.max(1, Math.round(straightKm * 1.25 * 10) / 10);
+      pickupFeeNgn = Math.round(pickupDistanceKm * 100);
+    }
+
     const seatCount = chosenSeats.length;
     const baseSubtotal = trip.fare_ngn * seatCount;
     const groupDiscountNgn = seatCount >= 5 ? Math.round(baseSubtotal * 0.05) : 0;
@@ -198,8 +214,8 @@ export function createMobilityRouter(): Router {
       promoDiscountNgn = Math.min(3000 * seatCount, Math.round(baseSubtotal * 0.1));
     }
     const totalDiscountNgn = groupDiscountNgn + promoDiscountNgn;
-    const totalFareNgn = Math.max(0, baseSubtotal + insuranceFee + luggageFee - totalDiscountNgn);
-    const perSeatFareNgn = Math.round(totalFareNgn / seatCount);
+    const totalFareNgn = Math.max(0, baseSubtotal + pickupFeeNgn + insuranceFee + luggageFee - totalDiscountNgn);
+    const perSeatFareNgn = Math.round(Math.max(0, baseSubtotal + insuranceFee + luggageFee - totalDiscountNgn) / seatCount);
     const perSeatDiscountNgn = Math.round(totalDiscountNgn / seatCount);
 
     const itineraryId = `ITIN-${Date.now().toString(36).toUpperCase()}`;
@@ -271,19 +287,12 @@ export function createMobilityRouter(): Router {
     const bookingId = primaryBookingId;
     db.prepare('UPDATE intercity_trips SET available_seats = ? WHERE id = ?').run(Math.max(0, availableSeatNumbers.length - seatCount), trip.id);
 
-    // Optional linked local ride segment from home to origin terminal (Section 59)
+    // Optional linked local ride segment from home to origin terminal (₦100/km)
     let pickupRide = null;
     if (parsed.data.includePickupRide) {
-      const terminalLandmark =
-        (CITY_LANDMARKS[trip.origin_city] || []).find((l) => l.name.includes('Terminal')) || {
-          address: trip.origin_terminal,
-          lat: trip.origin_city === 'Abuja' ? 9.0695 : 9.9182,
-          lng: trip.origin_city === 'Abuja' ? 7.4418 : 8.8895
-        };
-
       const stops = [
-        { address: parsed.data.includePickupRide.pickupAddress, lat: parsed.data.includePickupRide.pickupLat, lng: parsed.data.includePickupRide.pickupLng },
-        { address: terminalLandmark.address, lat: terminalLandmark.lat, lng: terminalLandmark.lng }
+        { address: parsed.data.includePickupRide.pickupAddress || 'Doorstep Pickup', lat: parsed.data.includePickupRide.pickupLat, lng: parsed.data.includePickupRide.pickupLng },
+        { address: terminalCoords.address, lat: terminalCoords.lat, lng: terminalCoords.lng }
       ];
       const est = calculateFareEstimate({ customerUserId: req.user!.id, city: trip.origin_city, categoryCode: 'economy', stops });
       const reqId = uuid();
@@ -296,7 +305,7 @@ export function createMobilityRouter(): Router {
       db.prepare(
         `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn, metadata_json)
          VALUES (?, ?, ?, ?, ?, 'economy', 'ride', 'requested', ?, ?, ?, ?)`
-      ).run(rideId, reqId, `NVR-ITIN-${Math.floor(1000 + Math.random() * 9000)}`, req.user!.id, trip.origin_city, pin, parsed.data.paymentMethod, est.totalEstimated, JSON.stringify({ itineraryId, linkedIntercityBookingId: bookingId }));
+      ).run(rideId, reqId, `NVR-ITIN-${Math.floor(1000 + Math.random() * 9000)}`, req.user!.id, trip.origin_city, pin, parsed.data.paymentMethod, pickupFeeNgn, JSON.stringify({ itineraryId, linkedIntercityBookingId: bookingId, pickupDistanceKm, ratePerKmNgn: 100 }));
       db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 0, \'pickup\', ?, ?, ?)').run(uuid(), rideId, stops[0].address, stops[0].lat, stops[0].lng);
       db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 1, \'destination\', ?, ?, ?)').run(uuid(), rideId, stops[1].address, stops[1].lat, stops[1].lng);
       dispatchRideOffers(rideId);
@@ -322,6 +331,8 @@ export function createMobilityRouter(): Router {
       bookings,
       seatCount,
       groupDiscountNgn,
+      pickupDistanceKm,
+      pickupFeeNgn,
       pickupRide,
       paystack: {
         authorizationUrl: paystackCheckout.authorizationUrl,
