@@ -84,8 +84,18 @@ const Shell: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const handleInstallClick = async () => {
+    if (installEvent) {
+      await installEvent.prompt();
+      setInstallEvent(null);
+      return;
+    }
+    setShowInstallHelp(true);
+  };
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -196,11 +206,23 @@ const Shell: React.FC = () => {
             <Phone size={13} style={{ marginRight: 4 }} /> 07037294858
           </a>
 
-          {installEvent && (
-            <button onClick={() => installEvent.prompt()}>
-              <Download size={14} style={{ verticalAlign: 'middle' }} /> Install
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            style={{
+              background: '#0891B2',
+              color: '#FFFFFF',
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '0.45rem 0.85rem',
+              borderRadius: 999,
+              boxShadow: '0 4px 12px rgba(8, 145, 178, 0.35)'
+            }}
+          >
+            <Download size={14} /> Install App
+          </button>
           {user && !user.isGuest ? (
             <button
               onClick={logout}
@@ -318,9 +340,29 @@ const Shell: React.FC = () => {
         </div>
       )}
 
+      {showInstallHelp && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,30,61,0.68)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2100, padding: '1rem' }}>
+          <div className="nv-card" style={{ width: '100%', maxWidth: 420, display: 'grid', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, color: '#0F1E3D' }}>Install Novara Transport App</h3>
+              <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem' }} onClick={() => setShowInstallHelp(false)}>✕</button>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#5C6B82' }}>
+              Save Novara to your home screen for instant 1-tap booking, offline QR tickets, and live trip tracking:
+            </p>
+            <div style={{ background: '#F4F6FA', borderRadius: 12, padding: '0.8rem', fontSize: '0.83rem', display: 'grid', gap: 6 }}>
+              <div><strong>Android (Chrome / Edge):</strong> Tap the browser menu (<strong>⋮</strong>) → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</div>
+              <div><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> icon (□↑) → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</div>
+              <div><strong>Desktop (Chrome / Edge):</strong> Click the <strong>Install icon</strong> in the right side of the address bar.</div>
+            </div>
+            <button type="button" className="nv-btn nv-btn-primary" onClick={() => setShowInstallHelp(false)}>Got it</button>
+          </div>
+        </div>
+      )}
+
       <main className="nv-container" key={user?.isGuest ? 'guest-rider' : user?.id || 'guest'}>
         <Routes>
-          <Route path="/" element={<HomePage user={user} />} />
+          <Route path="/" element={<HomePage user={user} onInstallApp={handleInstallClick} />} />
           <Route path="/manage" element={<ManageBookingPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route

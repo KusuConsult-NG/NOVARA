@@ -250,9 +250,14 @@ export const IntercityPage: React.FC = () => {
       setTrips(t.trips);
       if (t.trips.length > 0) {
         const q = new URLSearchParams(window.location.search);
+        const tripParam = q.get('trip');
         const fromParam = q.get('from');
+        const pickupParam = q.get('pickup');
+        if (pickupParam === '1') {
+          setIncludeLocalPickup(true);
+        }
         const paxParam = Math.max(1, Math.min(12, Number(q.get('pax') || 1)));
-        const targetId = preferredTripId || selectedTripId;
+        const targetId = preferredTripId || tripParam || selectedTripId;
         const activeTrip =
           t.trips.find((tr) => tr.id === targetId) ||
           (fromParam ? t.trips.find((tr) => tr.origin_city.toLowerCase() === fromParam.toLowerCase() && computeAvailableSeats(tr).length > 0) : undefined) ||
