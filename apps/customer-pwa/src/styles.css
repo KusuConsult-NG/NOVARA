@@ -1,19 +1,22 @@
 :root {
-  --nv-navy: #081B2D;
-  --nv-navy-light: #102C46;
-  --nv-emerald: #00B87C;
-  --nv-emerald-hover: #009E69;
-  --nv-emerald-soft: #E6F9F2;
-  --nv-danger: #E11D48;
-  --nv-bg: #F4F7FA;
+  --nv-navy: #0F1E3D;
+  --nv-navy-light: #1B2E55;
+  --nv-amber: #F4A62A;
+  --nv-amber-hover: #E0931B;
+  --nv-amber-soft: #FEF5E4;
+  --nv-emerald: #0E9F86;
+  --nv-emerald-hover: #0B8771;
+  --nv-emerald-soft: #E6F7F4;
+  --nv-danger: #D6455D;
+  --nv-bg: #F4F6FA;
   --nv-surface: #FFFFFF;
-  --nv-border: rgba(15, 23, 42, 0.08);
-  --nv-text: #0F172A;
-  --nv-muted: #64748B;
-  --nv-radius: 18px;
-  --nv-shadow-sm: 0 2px 8px rgba(8, 27, 45, 0.04);
-  --nv-shadow: 0 10px 30px rgba(8, 27, 45, 0.06), 0 1px 3px rgba(8, 27, 45, 0.04);
-  --nv-shadow-lg: 0 20px 45px rgba(8, 27, 45, 0.14);
+  --nv-border: rgba(15, 30, 61, 0.09);
+  --nv-text: #1B2540;
+  --nv-muted: #5C6B82;
+  --nv-radius: 16px;
+  --nv-shadow-sm: 0 2px 8px rgba(15, 30, 61, 0.05);
+  --nv-shadow: 0 10px 28px rgba(15, 30, 61, 0.06), 0 1px 3px rgba(15, 30, 61, 0.04);
+  --nv-shadow-lg: 0 20px 44px rgba(15, 30, 61, 0.14);
 }
 
 * {
@@ -54,7 +57,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 1200;
-  background: rgba(8, 27, 45, 0.96);
+  background: rgba(15, 30, 61, 0.97);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: #fff;
@@ -77,16 +80,16 @@ code {
 }
 
 .nv-brand-badge {
-  background: linear-gradient(135deg, #00C887 0%, #009B68 100%);
-  color: #fff;
+  background: var(--nv-amber);
+  color: var(--nv-navy);
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  box-shadow: 0 4px 12px rgba(0, 184, 124, 0.35);
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(244, 166, 42, 0.35);
 }
 
 .nv-nav {
@@ -128,7 +131,7 @@ code {
 
 .nv-nav a:focus-visible,
 .nv-nav button:focus-visible {
-  outline: 2px solid #5CF2BE;
+  outline: 2px solid var(--nv-amber);
   outline-offset: 2px;
 }
 
@@ -141,8 +144,8 @@ code {
 }
 
 .nv-nav a.active {
-  background: rgba(0, 184, 124, 0.2);
-  color: #5CF2BE;
+  background: rgba(244, 166, 42, 0.18);
+  color: var(--nv-amber);
 }
 
 .nv-container {
@@ -217,14 +220,26 @@ a.nv-card:hover {
 }
 
 .nv-btn-primary {
-  background: linear-gradient(135deg, #00C484 0%, #009F6B 100%);
-  color: #fff;
-  box-shadow: 0 4px 14px rgba(0, 184, 124, 0.26);
+  background: var(--nv-amber);
+  color: var(--nv-navy);
+  min-height: 44px;
+  box-shadow: 0 4px 14px rgba(244, 166, 42, 0.28);
 }
 
 .nv-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.04);
-  box-shadow: 0 6px 18px rgba(0, 184, 124, 0.34);
+  background: var(--nv-amber-hover);
+  box-shadow: 0 6px 18px rgba(244, 166, 42, 0.36);
+}
+
+.nv-btn-green {
+  background: var(--nv-emerald);
+  color: #fff;
+  min-height: 44px;
+  box-shadow: 0 4px 14px rgba(14, 159, 134, 0.26);
+}
+
+.nv-btn-green:hover:not(:disabled) {
+  background: var(--nv-emerald-hover);
 }
 
 .nv-btn-navy {
@@ -270,8 +285,8 @@ a.nv-card:hover {
 .nv-select:focus {
   outline: none;
   background: #fff;
-  border-color: var(--nv-emerald);
-  box-shadow: 0 0 0 3px rgba(0, 184, 124, 0.15);
+  border-color: var(--nv-amber);
+  box-shadow: 0 0 0 3px rgba(244, 166, 42, 0.2);
 }
 
 .nv-label {
@@ -298,17 +313,17 @@ a.nv-card:hover {
 
 .nv-badge-green {
   background: var(--nv-emerald-soft);
-  color: #047857;
+  color: #0B7A67;
 }
 
 .nv-badge-amber {
-  background: #E0F2FE;
-  color: #0369A1;
+  background: var(--nv-amber-soft);
+  color: #9A5B06;
 }
 
 .nv-badge-red {
-  background: #FFE4E6;
-  color: #BE123C;
+  background: #FCE8EC;
+  color: #B4233C;
 }
 
 .nv-pin-box {
@@ -320,10 +335,10 @@ a.nv-card:hover {
   font-weight: 700;
   letter-spacing: 0.22rem;
   background: var(--nv-navy);
-  color: #5CF2BE;
+  color: var(--nv-amber);
   padding: 0.58rem 1.2rem;
   border-radius: 14px;
-  box-shadow: 0 6px 18px rgba(8, 27, 45, 0.18);
+  box-shadow: 0 6px 18px rgba(15, 30, 61, 0.18);
 }
 
 .nv-table-wrap {
@@ -372,25 +387,53 @@ a.nv-card:hover {
 }
 
 .nv-banner-warn {
-  background: #F1F5F9;
-  color: #1E293B;
-  border-left: 4px solid #0EA5E9;
+  background: var(--nv-amber-soft);
+  color: #784405;
+  border-left: 4px solid var(--nv-amber);
 }
 
 .nv-banner-error {
-  background: #FFF1F2;
-  color: #9F1239;
-  border-left: 4px solid #E11D48;
+  background: #FCE8EC;
+  color: #9F1D35;
+  border-left: 4px solid var(--nv-danger);
 }
 
 .nv-banner-ok {
-  background: #ECFDF5;
-  color: #065F46;
-  border-left: 4px solid #00B87C;
+  background: var(--nv-emerald-soft);
+  color: #0B6E5C;
+  border-left: 4px solid var(--nv-emerald);
 }
 
 input[type="range"] {
-  accent-color: var(--nv-emerald);
+  accent-color: var(--nv-amber);
+}
+
+.nv-whatsapp-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: 4.8rem;
+  z-index: 1260;
+  background: #25D366;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 0.62rem 1rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  box-shadow: 0 8px 22px rgba(37, 211, 102, 0.34);
+  transition: transform 0.15s ease;
+}
+
+.nv-whatsapp-fab:hover {
+  transform: translateY(-2px);
+}
+
+@media (min-width: 860px) {
+  .nv-whatsapp-fab {
+    bottom: 1.25rem;
+  }
 }
 
 .nv-map .leaflet-pane,
@@ -428,7 +471,8 @@ input[type="range"] {
 }
 
 .nv-mobile-bar a.active {
-  color: var(--nv-emerald);
+  color: var(--nv-navy);
+  background: var(--nv-amber-soft);
 }
 
 @media (min-width: 860px) {

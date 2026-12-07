@@ -3,6 +3,7 @@ import { Bus, Plane, Package, Briefcase, QrCode, CheckCircle2, Clock, ShieldChec
 import { api } from '../api';
 import { formatDateTime, formatLabel } from '../format';
 import { NovaraMap } from '../components/NovaraMap';
+import { ETicketCard, TicketBooking } from '../components/ETicketCard';
 
 interface IntercityTrip {
   id: string;
@@ -17,7 +18,12 @@ interface IntercityTrip {
   total_seats: number;
   available_seats: number;
   booked_seats?: number[];
+  female_seats?: number[];
   available_seat_numbers?: number[];
+  driver_name?: string;
+  driver_phone?: string;
+  driver_rating?: number;
+  vehicle_plate?: string;
   status: string;
 }
 
@@ -132,15 +138,25 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
 
 export const IntercityPage: React.FC = () => {
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
-  const [bookings, setBookings] = useState<Array<Record<string, unknown>>>([]);
+  const [bookings, setBookings] = useState<TicketBooking[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
-  const [passengerName, setPassengerName] = useState('Chinedu Okafor');
+  const [holdSeconds, setHoldSeconds] = useState(600);
+  const [passengerName, setPassengerName] = useState('Nankwat Alhassan');
+  const [passengerPhone, setPassengerPhone] = useState('08031234567');
   const [passengerEmail, setPassengerEmail] = useState('rider@novara.ng');
-  const [includeLocalPickup, setIncludeLocalPickup] = useState(true);
+  const [passengerGender, setPassengerGender] = useState('Female');
+  const [nextOfKinName, setNextOfKinName] = useState('P. Alhassan');
+  const [nextOfKinPhone, setNextOfKinPhone] = useState('08069876543');
+  const [travelInsurance, setTravelInsurance] = useState(false);
+  const [extraLuggage, setExtraLuggage] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('paystack_card');
+  const [includeLocalPickup, setIncludeLocalPickup] = useState(false);
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
   const [submitting, setSubmitting] = useState(false);
   const [verifyingPaystack, setVerifyingPaystack] = useState(false);
+  const [confirmedTicket, setConfirmedTicket] = useState<TicketBooking | null>(null);
   const [pendingPaystack, setPendingPaystack] = useState<{
     reference: string;
     authorizationUrl: string;
@@ -150,6 +166,7 @@ export const IntercityPage: React.FC = () => {
     seatNumber: number;
     ticketCode: string;
     itineraryId: string;
+    booking: TicketBooking;
     pickupRef?: string;
   } | null>(null);
   const [msg, setMsg] = useState('');
@@ -169,16 +186,19 @@ export const IntercityPage: React.FC = () => {
       const t = await api<{ trips: IntercityTrip[] }>('/api/mobility/intercity/trips');
       setTrips(t.trips);
       if (t.trips.length > 0) {
+        const q = new URLSearchParams(window.location.search);
+        const fromParam = q.get('from');
         const targetId = preferredTripId || selectedTripId;
         const activeTrip =
           t.trips.find((tr) => tr.id === targetId) ||
+          (fromParam ? t.trips.find((tr) => tr.origin_city.toLowerCase() === fromParam.toLowerCase() && computeAvailableSeats(tr).length > 0) : undefined) ||
           t.trips.find((tr) => computeAvailableSeats(tr).length > 0) ||
           t.trips[0];
         setSelectedTripId(activeTrip.id);
         const openSeats = computeAvailableSeats(activeTrip);
         setSelectedSeat((prev) => (prev && openSeats.includes(prev) ? prev : openSeats[0] ?? null));
       }
-      const b = await api<{ bookings: Array<Record<string, unknown>> }>('/api/mobility/intercity/my-bookings');
+      const b = await api<{ bookings: TicketBooking[] }>('/api/mobility/intercity/my-bookings');
       setBookings(b.bookings);
     } catch {
       // ignore if unauthenticated for my-bookings
@@ -187,20 +207,17 @@ export const IntercityPage: React.FC = () => {
 
   useEffect(() => {
     load();
-    // Auto-verify when returning from hosted Paystack checkout (?reference=... or ?trxref=...)
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('reference') || params.get('trxref');
     if (ref) {
       setVerifyingPaystack(true);
-      api<{ verified: boolean; booking: { ticket_code: string; seat_number: number; itinerary_id?: string } }>(
-        '/api/mobility/intercity/verify-payment',
-        { method: 'POST', body: JSON.stringify({ reference: ref }) }
-      )
+      api<{ verified: boolean; booking: TicketBooking }>('/api/mobility/intercity/verify-payment', {
+        method: 'POST',
+        body: JSON.stringify({ reference: ref })
+      })
         .then((res) => {
-          setMsg(
-            `Paystack payment confirmed! Seat #${res.booking.seat_number} · Ticket ${res.booking.ticket_code}` +
-              (res.booking.itinerary_id ? ` · Itinerary ${res.booking.itinerary_id}` : '')
-          );
+          setConfirmedTicket(res.booking);
+          setMsg(`Paystack payment confirmed! Seat #${res.booking.seat_number} · Ticket ${res.booking.ticket_code}`);
           window.history.replaceState({}, document.title, window.location.pathname);
           load();
         })
@@ -209,10 +226,24 @@ export const IntercityPage: React.FC = () => {
     }
   }, []);
 
+  // 10-minute seat hold countdown timer (Design Concept Page 6)
+  useEffect(() => {
+    if (!selectedSeat) return;
+    setHoldSeconds(600);
+    const timer = window.setInterval(() => {
+      setHoldSeconds((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [selectedSeat, selectedTripId]);
+
+  const holdClock = `${String(Math.floor(holdSeconds / 60)).padStart(2, '0')}:${String(holdSeconds % 60).padStart(2, '0')}`;
+
   const selectTrip = (trip: IntercityTrip) => {
     setSelectedTripId(trip.id);
     const openSeats = computeAvailableSeats(trip);
     setSelectedSeat(openSeats[0] ?? null);
+    setConfirmedTicket(null);
+    setPendingPaystack(null);
     if (trip.origin_city === 'Abuja' && pickupAddress.includes('Jos')) {
       setPickupAddress('Wuse II, Abuja FCT');
     } else if (trip.origin_city === 'Jos' && pickupAddress.includes('Abuja')) {
@@ -222,9 +253,18 @@ export const IntercityPage: React.FC = () => {
 
   const activeTrip = trips.find((t) => t.id === selectedTripId) || trips[0] || null;
   const activeBookedSet = new Set<number>(activeTrip?.booked_seats || []);
+  const activeFemaleSet = new Set<number>(activeTrip?.female_seats || []);
   const activeAvailableSeats = activeTrip ? computeAvailableSeats(activeTrip) : [];
   const activeTotalSeats = Number(activeTrip?.total_seats || 5);
   const cabinRows = buildCabinRows(activeTotalSeats);
+
+  // Live fare total calculation with add-ons & promo code
+  const baseFare = Number(activeTrip?.fare_ngn || 0);
+  const insuranceFee = travelInsurance ? 500 : 0;
+  const luggageFee = extraLuggage ? 1500 : 0;
+  const promoUpper = promoCode.trim().toUpperCase();
+  const discountNgn = promoUpper === 'GOSA10' || promoUpper === 'NOVARA10' ? Math.min(3000, Math.round(baseFare * 0.1)) : 0;
+  const totalDueNgn = Math.max(0, baseFare + insuranceFee + luggageFee - discountNgn);
 
   const bookTrip = async () => {
     if (!activeTrip) return;
@@ -236,8 +276,8 @@ export const IntercityPage: React.FC = () => {
       setErr('Please enter the passenger full name.');
       return;
     }
-    if (!passengerEmail.trim() || !passengerEmail.includes('@')) {
-      setErr('Please enter a valid email address for your Paystack receipt and ticket.');
+    if (!passengerPhone.trim() || passengerPhone.trim().length < 7) {
+      setErr('Please enter a valid WhatsApp/phone number for your ticket.');
       return;
     }
     setErr('');
@@ -246,7 +286,7 @@ export const IntercityPage: React.FC = () => {
     try {
       const res = await api<{
         itineraryId: string;
-        booking: { ticket_code: string; seat_number: number };
+        booking: TicketBooking;
         pickupRide: { reference_code: string } | null;
         paystack: {
           authorizationUrl: string;
@@ -260,9 +300,16 @@ export const IntercityPage: React.FC = () => {
         body: JSON.stringify({
           tripId: activeTrip.id,
           passengerName: passengerName.trim(),
-          passengerEmail: passengerEmail.trim(),
+          passengerPhone: passengerPhone.trim(),
+          passengerEmail: passengerEmail.trim() || undefined,
+          passengerGender,
+          nextOfKinName: nextOfKinName.trim() || undefined,
+          nextOfKinPhone: nextOfKinPhone.trim() || undefined,
+          travelInsurance,
+          extraLuggage,
+          promoCode: promoUpper || undefined,
           seatNumber: selectedSeat,
-          paymentMethod: 'paystack',
+          paymentMethod,
           callbackUrl: `${window.location.origin}/intercity`,
           includePickupRide: includeLocalPickup
             ? {
@@ -273,6 +320,13 @@ export const IntercityPage: React.FC = () => {
             : undefined
         })
       });
+
+      if (paymentMethod === 'pay_at_terminal') {
+        setConfirmedTicket(res.booking);
+        setMsg(`Seat #${res.booking.seat_number} reserved for 2 hours! Show Ref ${res.booking.ticket_code} at ${activeTrip.origin_terminal}.`);
+        await load(activeTrip.id);
+        return;
+      }
 
       if (res.paystack.mode === 'live' && res.paystack.authorizationUrl) {
         window.location.href = res.paystack.authorizationUrl;
@@ -288,6 +342,7 @@ export const IntercityPage: React.FC = () => {
         seatNumber: res.booking.seat_number,
         ticketCode: res.booking.ticket_code,
         itineraryId: res.itineraryId,
+        booking: res.booking,
         pickupRef: res.pickupRide?.reference_code
       });
       await load(activeTrip.id);
@@ -304,12 +359,13 @@ export const IntercityPage: React.FC = () => {
     setErr('');
     setVerifyingPaystack(true);
     try {
-      await api('/api/mobility/intercity/verify-payment', {
+      const verified = await api<{ verified: boolean; booking: TicketBooking }>('/api/mobility/intercity/verify-payment', {
         method: 'POST',
         body: JSON.stringify({ reference: pendingPaystack.reference })
       });
+      setConfirmedTicket(verified.booking || pendingPaystack.booking);
       setMsg(
-        `Paystack payment confirmed! Seat #${pendingPaystack.seatNumber} · Ticket ${pendingPaystack.ticketCode} · Itinerary ${pendingPaystack.itineraryId}` +
+        `Paystack payment confirmed! Seat #${pendingPaystack.seatNumber} · Ticket ${pendingPaystack.ticketCode}` +
           (pendingPaystack.pickupRef ? ` · Doorstep pickup ${pendingPaystack.pickupRef} dispatched.` : '')
       );
       setPendingPaystack(null);
@@ -324,6 +380,7 @@ export const IntercityPage: React.FC = () => {
   const renderCabinSeatButton = (seatNum: number) => {
     const isBooked = activeBookedSet.has(seatNum);
     const isSelected = !isBooked && selectedSeat === seatNum;
+    const isNextToWoman = !isBooked && (activeFemaleSet.has(seatNum - 1) || activeFemaleSet.has(seatNum + 1));
     const pos = getSeatPositionLabel(seatNum, activeTotalSeats);
 
     return (
@@ -332,22 +389,24 @@ export const IntercityPage: React.FC = () => {
         type="button"
         disabled={isBooked}
         onClick={() => setSelectedSeat(seatNum)}
-        aria-label={`Seat ${seatNum} ${isBooked ? 'Booked' : isSelected ? 'Selected' : 'Available'}`}
+        aria-label={`Seat ${seatNum}, ${pos.short}, ${isBooked ? 'Taken' : isSelected ? 'Selected' : 'Available'}`}
         style={{
           padding: '0.62rem 0.35rem',
           borderRadius: 12,
           border: isSelected
-            ? '2px solid #047857'
+            ? '2px solid #D98A12'
             : isBooked
               ? '1.5px solid #CBD5E1'
-              : '1.5px solid #10B981',
-          background: isSelected ? '#00B87C' : isBooked ? '#E2E8F0' : '#FFFFFF',
-          color: isSelected ? '#FFFFFF' : isBooked ? '#94A3B8' : '#081B2D',
+              : isNextToWoman
+                ? '1.5px solid #EC4899'
+                : '1.5px solid #94A3B8',
+          background: isSelected ? '#F4A62A' : isBooked ? '#E2E8F0' : '#FFFFFF',
+          color: isSelected ? '#0F1E3D' : isBooked ? '#94A3B8' : '#1B2540',
           cursor: isBooked ? 'not-allowed' : 'pointer',
           display: 'grid',
           gap: 2,
           justifyItems: 'center',
-          boxShadow: isSelected ? '0 6px 14px rgba(0, 184, 124, 0.26)' : 'none',
+          boxShadow: isSelected ? '0 6px 14px rgba(244, 166, 42, 0.34)' : 'none',
           transition: 'all 0.14s ease'
         }}
       >
@@ -356,10 +415,10 @@ export const IntercityPage: React.FC = () => {
           style={{
             fontSize: '0.66rem',
             fontWeight: 700,
-            color: isSelected ? '#ECFDF5' : isBooked ? '#94A3B8' : '#047857'
+            color: isSelected ? '#0F1E3D' : isBooked ? '#94A3B8' : isNextToWoman ? '#BE185D' : '#0E9F86'
           }}
         >
-          {isBooked ? 'Booked' : isSelected ? 'Selected ✓' : pos.short}
+          {isBooked ? 'Taken' : isSelected ? 'Your seat' : pos.short}
         </span>
       </button>
     );
@@ -371,10 +430,10 @@ export const IntercityPage: React.FC = () => {
       <div className="nv-card" style={{ padding: '1rem 1.25rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Bus size={20} color="#00B87C" />
-            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Intercity Travel</h2>
+            <Bus size={20} color="#F4A62A" />
+            <h2 style={{ margin: 0, fontSize: '1.15rem', color: '#0F1E3D' }}>Jos ⇄ Abuja Departures</h2>
           </div>
-          <span className="nv-badge nv-badge-green">No Registration Required</span>
+          <span className="nv-badge nv-badge-amber">Guest Checkout · Under 60s</span>
         </div>
 
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
@@ -393,27 +452,27 @@ export const IntercityPage: React.FC = () => {
                 onClick={() => selectTrip(t)}
                 style={{
                   textAlign: 'left',
-                  border: isSelectedTrip ? '2px solid #00B87C' : '1px solid #E2E8F0',
+                  border: isSelectedTrip ? '2px solid #F4A62A' : '1px solid #E2E8F0',
                   borderRadius: 12,
                   padding: '0.8rem 0.9rem',
                   display: 'grid',
                   gap: '0.3rem',
-                  background: isSelectedTrip ? '#F0FDF8' : '#FFFFFF',
+                  background: isSelectedTrip ? '#FEF5E4' : '#FFFFFF',
                   cursor: 'pointer',
                   transition: 'all 0.14s ease'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontWeight: 800, color: '#081B2D', fontSize: '0.92rem' }}>{t.route_name}</span>
-                  <span style={{ fontWeight: 800, color: '#047857', fontSize: '0.92rem' }}>₦{Number(t.fare_ngn).toLocaleString()}</span>
+                  <span style={{ fontWeight: 800, color: '#0F1E3D', fontSize: '0.92rem' }}>{t.route_name}</span>
+                  <span style={{ fontWeight: 800, color: '#0F1E3D', fontSize: '0.94rem' }}>₦{Number(t.fare_ngn).toLocaleString()}</span>
                 </div>
                 <div style={{ fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
                   {t.vehicle_type} ({totalSeats} + driver)
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#64748B' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#5C6B82' }}>
                   <span>{formatDateTime(t.departure_time)}</span>
-                  <strong style={{ color: openSeats.length > 0 ? '#047857' : '#DC2626' }}>
-                    {openSeats.length} open
+                  <strong style={{ color: openSeats.length > 0 ? '#0E9F86' : '#D6455D' }}>
+                    ● {openSeats.length} seats left
                   </strong>
                 </div>
               </button>
@@ -422,36 +481,53 @@ export const IntercityPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Front Windshield Cabin UI + Checkout */}
+      {/* Confirmed E-Ticket + Driver Card (Design Concept Page 8) */}
+      {confirmedTicket && (
+        <ETicketCard
+          booking={confirmedTicket}
+          onAddReturn={() => {
+            const returnTrip = trips.find((tr) => tr.origin_city === confirmedTicket.destination_city);
+            if (returnTrip) selectTrip(returnTrip);
+          }}
+        />
+      )}
+
+      {/* Main Front Windshield Cabin UI + Paystack Checkout */}
       {activeTrip && (
         <div className="nv-grid-2" style={{ alignItems: 'start' }}>
           <div className="nv-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.02rem' }}>
-                  {activeTrip.vehicle_type} · Select Your Seat
+                <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#0F1E3D' }}>
+                  {activeTrip.vehicle_type} · Choose your seat
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: 2 }}>
+                <div style={{ fontSize: '0.78rem', color: '#5C6B82', marginTop: 2 }}>
                   {activeTrip.origin_terminal} → {activeTrip.destination_terminal}
                 </div>
               </div>
-              <span className="nv-badge nv-badge-green">
-                {activeAvailableSeats.length} of {activeTotalSeats} open
-              </span>
+              {selectedSeat && (
+                <span className="nv-badge nv-badge-amber">
+                  <Clock size={12} /> Seat held for {holdClock}
+                </span>
+              )}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.76rem', fontWeight: 600, color: '#475569', marginBottom: '0.85rem' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 13, height: 13, borderRadius: 4, background: '#FFFFFF', border: '1.5px solid #10B981', display: 'inline-block' }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.85rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 13, height: 13, borderRadius: 4, background: '#FFFFFF', border: '1.5px solid #94A3B8', display: 'inline-block' }} />
                 Available
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 13, height: 13, borderRadius: 4, background: '#00B87C', border: '1.5px solid #047857', display: 'inline-block' }} />
-                Selected
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 13, height: 13, borderRadius: 4, background: '#F4A62A', border: '1.5px solid #D98A12', display: 'inline-block' }} />
+                Your seat
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 13, height: 13, borderRadius: 4, background: '#E2E8F0', border: '1.5px solid #CBD5E1', display: 'inline-block' }} />
-                Booked
+                Taken
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 13, height: 13, borderRadius: 4, background: '#FFFFFF', border: '1.5px solid #EC4899', display: 'inline-block' }} />
+                Next to a woman
               </span>
             </div>
 
@@ -460,7 +536,7 @@ export const IntercityPage: React.FC = () => {
               style={{
                 maxWidth: 380,
                 margin: '0 auto',
-                background: '#F8FAFC',
+                background: '#F4F6FA',
                 border: '2px solid #CBD5E1',
                 borderRadius: '34px 34px 18px 18px',
                 padding: '0.95rem 1rem 1.1rem',
@@ -474,7 +550,7 @@ export const IntercityPage: React.FC = () => {
                   fontSize: '0.68rem',
                   fontWeight: 800,
                   letterSpacing: '0.1em',
-                  color: '#64748B',
+                  color: '#5C6B82',
                   borderBottom: '1.5px dashed #CBD5E1',
                   paddingBottom: '0.45rem'
                 }}
@@ -484,7 +560,7 @@ export const IntercityPage: React.FC = () => {
 
               {cabinRows.map((row, rIdx) => (
                 <div key={rIdx}>
-                  <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#64748B', marginBottom: 4 }}>{row.label}</div>
+                  <div style={{ fontSize: '0.69rem', fontWeight: 700, color: '#5C6B82', marginBottom: 4 }}>{row.label}</div>
                   <div style={{ display: 'grid', gridTemplateColumns: `repeat(${row.cols}, 1fr)`, gap: '0.5rem' }}>
                     {row.cells.map((cell, cIdx) => {
                       if (cell.kind === 'driver') {
@@ -494,7 +570,7 @@ export const IntercityPage: React.FC = () => {
                             style={{
                               padding: '0.62rem 0.35rem',
                               borderRadius: 12,
-                              background: '#0F172A',
+                              background: '#0F1E3D',
                               color: '#94A3B8',
                               display: 'grid',
                               gap: 2,
@@ -502,8 +578,8 @@ export const IntercityPage: React.FC = () => {
                               alignContent: 'center'
                             }}
                           >
-                            <span style={{ fontWeight: 800, fontSize: '0.76rem', color: '#F8FAFC' }}>DRIVER</span>
-                            <span style={{ fontSize: '0.64rem' }}>Cockpit</span>
+                            <span style={{ fontWeight: 800, fontSize: '0.76rem', color: '#FFFFFF' }}>DRV</span>
+                            <span style={{ fontSize: '0.64rem', color: '#F4A62A' }}>Driver</span>
                           </div>
                         );
                       }
@@ -533,149 +609,168 @@ export const IntercityPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Direct Seat Checkout via Paystack */}
-          <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
+          {/* Passenger Details, Next of Kin & Paystack Checkout */}
+          <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: '1.02rem' }}>Paystack Checkout</h3>
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  padding: '0.22rem 0.55rem',
-                  borderRadius: 999,
-                  background: '#E0F2FE',
-                  color: '#0369A1'
-                }}
-              >
-                Secured by Paystack
-              </span>
+              <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#0F1E3D' }}>Who's travelling & Paystack Checkout</h3>
+              <span className="nv-badge nv-badge-green">Secured by Paystack</span>
             </div>
 
             {pendingPaystack ? (
               <div
                 style={{
-                  border: '1.5px solid #0BA4DB',
+                  border: '2px solid #F4A62A',
                   borderRadius: 14,
-                  background: '#F0F9FF',
+                  background: '#FFFDF8',
                   padding: '1rem',
                   display: 'grid',
                   gap: '0.75rem'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#081B2D', fontSize: '0.95rem' }}>Paystack Payment Prompt</strong>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0369A1' }}>Test / Sandbox Mode</span>
+                  <strong style={{ color: '#0F1E3D', fontSize: '0.95rem' }}>Paystack Checkout Prompt</strong>
+                  <span className="nv-badge nv-badge-amber">Sandbox Mode</span>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: '#334155', display: 'grid', gap: 4 }}>
-                  <div>Seat reserved: <strong>Seat #{pendingPaystack.seatNumber}</strong> ({pendingPaystack.ticketCode})</div>
+                <div style={{ fontSize: '0.82rem', color: '#1B2540', display: 'grid', gap: 4 }}>
+                  <div>Seat held: <strong>Seat #{pendingPaystack.seatNumber}</strong> ({pendingPaystack.ticketCode})</div>
                   <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
                   <div>Reference: <code>{pendingPaystack.reference}</code></div>
-                  <div>Amount due: <strong style={{ color: '#047857' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
+                  <div>Total due: <strong style={{ color: '#0E9F86' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="nv-btn nv-btn-primary"
-                    style={{ flex: 1, justifyContent: 'center', background: '#0BA4DB' }}
+                    style={{ flex: 1, justifyContent: 'center' }}
                     disabled={verifyingPaystack}
                     onClick={confirmSandboxPaystack}
                   >
-                    {verifyingPaystack ? 'Verifying with Paystack...' : `Confirm Paystack Payment (₦${pendingPaystack.amountNgn.toLocaleString()})`}
+                    {verifyingPaystack ? 'Verifying with Paystack...' : `Confirm Paystack Payment · ₦${pendingPaystack.amountNgn.toLocaleString()}`}
                   </button>
-                  <button
-                    type="button"
-                    className="nv-btn nv-btn-outline"
-                    onClick={() => setPendingPaystack(null)}
-                  >
+                  <button type="button" className="nv-btn nv-btn-outline" onClick={() => setPendingPaystack(null)}>
                     Close
                   </button>
                 </div>
               </div>
             ) : (
               <>
-                <div className="nv-grid-2" style={{ gap: '0.7rem' }}>
+                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
                   <div>
-                    <label className="nv-label">Passenger full name</label>
-                    <input
-                      className="nv-input"
-                      placeholder="Full name for manifest & QR ticket"
-                      value={passengerName}
-                      onChange={(e) => setPassengerName(e.target.value)}
-                    />
+                    <label className="nv-label">FULL NAME (AS ON YOUR ID)</label>
+                    <input className="nv-input" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
                   </div>
                   <div>
-                    <label className="nv-label">Email (Paystack receipt)</label>
-                    <input
-                      className="nv-input"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={passengerEmail}
-                      onChange={(e) => setPassengerEmail(e.target.value)}
-                    />
+                    <label className="nv-label">PHONE (WHATSAPP)</label>
+                    <input className="nv-input" value={passengerPhone} onChange={(e) => setPassengerPhone(e.target.value)} />
                   </div>
                 </div>
 
-                <div>
-                  <label className="nv-label">Doorstep pickup address (optional local ride)</label>
-                  <input
-                    className="nv-input"
-                    value={pickupAddress}
-                    onChange={(e) => setPickupAddress(e.target.value)}
-                    disabled={!includeLocalPickup}
-                  />
-                  <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={includeLocalPickup}
-                      onChange={(e) => setIncludeLocalPickup(e.target.checked)}
-                    />
-                    Include local Novara Ride to {activeTrip.origin_terminal}
+                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                  <div>
+                    <label className="nv-label">EMAIL (PAYSTACK RECEIPT)</label>
+                    <input className="nv-input" type="email" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="nv-label">GENDER</label>
+                    <select className="nv-select" value={passengerGender} onChange={(e) => setPassengerGender(e.target.value)}>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '0.65rem' }}>
+                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#0F1E3D', marginBottom: 6 }}>
+                    Next of kin <span style={{ fontWeight: 500, color: '#5C6B82' }}>(required for the road safety manifest)</span>
+                  </div>
+                  <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                    <input className="nv-input" placeholder="Next of kin name" value={nextOfKinName} onChange={(e) => setNextOfKinName(e.target.value)} />
+                    <input className="nv-input" placeholder="Next of kin phone" value={nextOfKinPhone} onChange={(e) => setNextOfKinPhone(e.target.value)} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={travelInsurance} onChange={(e) => setTravelInsurance(e.target.checked)} />
+                    Add travel insurance (+₦500)
                   </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={extraLuggage} onChange={(e) => setExtraLuggage(e.target.checked)} />
+                    Extra luggage, 1 bag (+₦1,500)
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
+                    Add local Novara Ride doorstep pickup to {activeTrip.origin_terminal}
+                  </label>
+                  {includeLocalPickup && (
+                    <input className="nv-input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} placeholder="Doorstep pickup address" />
+                  )}
+                </div>
+
+                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                  <div>
+                    <label className="nv-label">HOW WOULD YOU LIKE TO PAY?</label>
+                    <select className="nv-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                      <option value="paystack_card">Paystack Card (Verve, Mastercard, Visa)</option>
+                      <option value="paystack_transfer">Paystack Bank Transfer (auto-matched)</option>
+                      <option value="paystack_ussd">Paystack USSD (*737#, *901#, *894#)</option>
+                      <option value="wallet">Novara Wallet</option>
+                      <option value="pay_at_terminal">Pay at terminal (2-hr seat hold)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="nv-label">PROMO CODE (TRY GOSA10)</label>
+                    <input className="nv-input" placeholder="GOSA10" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
+                  </div>
                 </div>
 
                 <div
                   style={{
-                    background: '#F8FAFC',
+                    background: '#F4F6FA',
                     border: '1px solid #E2E8F0',
                     borderRadius: 12,
-                    padding: '0.85rem 0.95rem',
+                    padding: '0.8rem 0.95rem',
                     display: 'grid',
-                    gap: '0.45rem',
-                    fontSize: '0.84rem'
+                    gap: '0.35rem',
+                    fontSize: '0.83rem'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748B' }}>Trip</span>
-                    <strong>{activeTrip.route_name}</strong>
+                    <span style={{ color: '#5C6B82' }}>Fare · {selectedSeat ? `Seat #${selectedSeat}` : 'Select seat'}</span>
+                    <strong>₦{baseFare.toLocaleString()}</strong>
                   </div>
+                  {insuranceFee > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#5C6B82' }}>Travel insurance</span>
+                      <strong>+₦{insuranceFee.toLocaleString()}</strong>
+                    </div>
+                  )}
+                  {luggageFee > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: '#5C6B82' }}>Extra luggage</span>
+                      <strong>+₦{luggageFee.toLocaleString()}</strong>
+                    </div>
+                  )}
+                  {discountNgn > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E9F86' }}>
+                      <span>Promo {promoUpper}</span>
+                      <strong>−₦{discountNgn.toLocaleString()}</strong>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748B' }}>Vehicle</span>
-                    <strong>{activeTrip.vehicle_type} ({activeTotalSeats} + driver)</strong>
+                    <span style={{ color: '#5C6B82' }}>Booking fee</span>
+                    <strong>₦0</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748B' }}>Selected Seat</span>
-                    <strong style={{ color: '#047857' }}>
-                      {selectedSeat
-                        ? `Seat #${selectedSeat} · ${getSeatPositionLabel(selectedSeat, activeTotalSeats).detail}`
-                        : 'Tap a seat'}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748B' }}>Payment Gateway</span>
-                    <strong>Paystack (Card · Transfer · USSD)</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '0.45rem', marginTop: 2 }}>
-                    <span style={{ fontWeight: 700, color: '#081B2D' }}>Total Fare</span>
-                    <strong style={{ fontSize: '1.12rem', color: '#047857' }}>
-                      ₦{Number(activeTrip.fare_ngn).toLocaleString()}
-                    </strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #CBD5E1', paddingTop: '0.45rem', marginTop: 2 }}>
+                    <span style={{ fontWeight: 800, color: '#0F1E3D' }}>Total</span>
+                    <strong style={{ fontSize: '1.15rem', color: '#0F1E3D' }}>₦{totalDueNgn.toLocaleString()}</strong>
                   </div>
                 </div>
 
                 <button
                   type="button"
                   className="nv-btn nv-btn-primary"
-                  style={{ width: '100%', justifyContent: 'center', padding: '0.82rem 1rem', fontSize: '0.95rem', background: '#0BA4DB' }}
+                  style={{ width: '100%', justifyContent: 'center', padding: '0.85rem 1rem', fontSize: '0.95rem' }}
                   disabled={!selectedSeat || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
                   onClick={bookTrip}
                 >
@@ -683,10 +778,15 @@ export const IntercityPage: React.FC = () => {
                     ? 'Initializing Paystack Checkout...'
                     : verifyingPaystack
                       ? 'Verifying Paystack Payment...'
-                      : selectedSeat
-                        ? `Pay ₦${Number(activeTrip.fare_ngn).toLocaleString()} with Paystack · Seat #${selectedSeat}`
-                        : 'Trip Sold Out'}
+                      : paymentMethod === 'pay_at_terminal'
+                        ? `Reserve Seat #${selectedSeat} · Pay at Terminal`
+                        : selectedSeat
+                          ? `Pay ₦${totalDueNgn.toLocaleString()} securely on Paystack`
+                          : 'Trip Sold Out'}
                 </button>
+                <div style={{ textAlign: 'center', fontSize: '0.72rem', color: '#5C6B82' }}>
+                  Secured by Paystack · We never store your card details
+                </div>
               </>
             )}
           </div>
@@ -695,21 +795,29 @@ export const IntercityPage: React.FC = () => {
 
       {bookings.length > 0 && (
         <div className="nv-card">
-          <h3 style={{ margin: '0 0 0.75rem' }}>My Intercity Tickets</h3>
+          <h3 style={{ margin: '0 0 0.75rem', color: '#0F1E3D' }}>My Intercity Tickets</h3>
           <div className="nv-table-wrap">
             <table className="nv-table">
               <thead>
-                <tr><th>Ticket Code</th><th>Itinerary</th><th>Route</th><th>Departure</th><th>Seat</th><th>Status</th></tr>
+                <tr><th>Ticket Ref</th><th>Route</th><th>Departure</th><th>Seat</th><th>Status</th><th></th></tr>
               </thead>
               <tbody>
                 {bookings.map((b) => (
                   <tr key={String(b.id)}>
                     <td><strong>{String(b.ticket_code)}</strong></td>
-                    <td><code>{String(b.itinerary_id || '—')}</code></td>
                     <td>{String(b.route_name)}</td>
                     <td>{formatDateTime(b.departure_time)}</td>
                     <td><strong>Seat #{String(b.seat_number)}</strong></td>
-                    <td><span className={`nv-badge ${b.checked_in ? 'nv-badge-green' : ''}`}>{b.checked_in ? 'Checked In' : 'Confirmed'}</span></td>
+                    <td>
+                      <span className={`nv-badge ${b.payment_status === 'cancelled' ? 'nv-badge-red' : b.checked_in || b.payment_status === 'paid' ? 'nv-badge-green' : 'nv-badge-amber'}`}>
+                        {b.checked_in ? 'Checked In' : formatLabel(b.payment_status || 'confirmed')}
+                      </span>
+                    </td>
+                    <td>
+                      <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }} onClick={() => setConfirmedTicket(b)}>
+                        View Ticket
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

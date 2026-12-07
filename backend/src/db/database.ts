@@ -64,8 +64,24 @@ function runMigrations(db: DatabaseSync): void {
   }
 
   const intercityCols = (db.prepare(`PRAGMA table_info(intercity_bookings)`).all() as Array<{ name: string }>).map((c) => c.name);
-  if (!intercityCols.includes('payment_reference')) {
-    db.exec(`ALTER TABLE intercity_bookings ADD COLUMN payment_reference TEXT`);
+  const intercityMigrations: Array<[string, string]> = [
+    ['payment_reference', 'TEXT'],
+    ['passenger_phone', 'TEXT'],
+    ['passenger_email', 'TEXT'],
+    ['passenger_gender', 'TEXT'],
+    ['next_of_kin_name', 'TEXT'],
+    ['next_of_kin_phone', 'TEXT'],
+    ['travel_insurance', 'INTEGER NOT NULL DEFAULT 0'],
+    ['extra_luggage', 'INTEGER NOT NULL DEFAULT 0'],
+    ['promo_code', 'TEXT'],
+    ['discount_ngn', 'REAL NOT NULL DEFAULT 0'],
+    ['refund_status', 'TEXT'],
+    ['refund_amount_ngn', 'REAL NOT NULL DEFAULT 0']
+  ];
+  for (const [col, def] of intercityMigrations) {
+    if (!intercityCols.includes(col)) {
+      db.exec(`ALTER TABLE intercity_bookings ADD COLUMN ${col} ${def}`);
+    }
   }
 
   // Upgrade legacy 7-seat seeded intercity trips in-place on persistent databases:
@@ -517,12 +533,23 @@ function initSchema(db: DatabaseSync): void {
       trip_id TEXT NOT NULL REFERENCES intercity_trips(id),
       customer_user_id TEXT NOT NULL REFERENCES users(id),
       passenger_name TEXT NOT NULL,
+      passenger_phone TEXT,
+      passenger_email TEXT,
+      passenger_gender TEXT,
+      next_of_kin_name TEXT,
+      next_of_kin_phone TEXT,
       seat_number INTEGER NOT NULL,
       ticket_code TEXT UNIQUE NOT NULL,
       fare_ngn REAL NOT NULL,
+      travel_insurance INTEGER NOT NULL DEFAULT 0,
+      extra_luggage INTEGER NOT NULL DEFAULT 0,
+      promo_code TEXT,
+      discount_ngn REAL NOT NULL DEFAULT 0,
       payment_method TEXT NOT NULL,
       payment_status TEXT NOT NULL DEFAULT 'paid',
       payment_reference TEXT,
+      refund_status TEXT,
+      refund_amount_ngn REAL NOT NULL DEFAULT 0,
       checked_in INTEGER NOT NULL DEFAULT 0,
       checked_in_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))

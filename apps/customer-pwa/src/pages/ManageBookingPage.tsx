@@ -1,0 +1,194 @@
+import React, { useEffect, useState } from 'react';
+import { Search, ShieldCheck, RefreshCw, XCircle, CheckCircle2 } from 'lucide-react';
+import { api } from '../api';
+import { ETicketCard, TicketBooking } from '../components/ETicketCard';
+import { formatLabel } from '../format';
+
+interface LookupResponse {
+  verified: boolean;
+  booking: TicketBooking & { refund_status?: string; refund_amount_ngn?: number };
+  availableSeatNumbers: number[];
+  policies: {
+    rescheduleFeeNgn: number;
+    cancelRefundPct: number;
+    estimatedRefundNgn: number;
+  };
+}
+
+export const ManageBookingPage: React.FC = () => {
+  const [refCode, setRefCode] = useState('');
+  const [phone, setPhone] = useState('');
+  const [result, setResult] = useState<LookupResponse | null>(null);
+  const [newSeat, setNewSeat] = useState<number>(1);
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const lookup = async (targetRef = refCode) => {
+    const clean = targetRef.trim().toUpperCase();
+    if (!clean) {
+      setErr('Enter your ticket code (e.g. NVT-123456) or itinerary ID.');
+      return;
+    }
+    setErr('');
+    setMsg('');
+    setLoading(true);
+    try {
+      const res = await api<LookupResponse>(`/api/mobility/intercity/lookup?ref=${encodeURIComponent(clean)}&phone=${encodeURIComponent(phone)}`);
+      setResult(res);
+      if (res.availableSeatNumbers.length > 0) {
+        setNewSeat(res.availableSeatNumbers[0]);
+      }
+    } catch (e) {
+      setResult(null);
+      setErr((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('ref');
+    if (q) {
+      setRefCode(q);
+      lookup(q);
+    }
+  }, []);
+
+  const changeSeat = async () => {
+    if (!result) return;
+    setErr('');
+    setMsg('');
+    try {
+      await api(`/api/mobility/intercity/bookings/${result.booking.id}/change-seat`, {
+        method: 'POST',
+        body: JSON.stringify({ seatNumber: newSeat })
+      });
+      setMsg(`Seat updated to Seat #${newSeat}!`);
+      await lookup(result.booking.ticket_code);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const cancelBooking = async () => {
+    if (!result) return;
+    setErr('');
+    setMsg('');
+    try {
+      const res = await api<{ refundAmountNgn: number; refundStatus: string }>(`/api/mobility/intercity/bookings/${result.booking.id}/cancel`, {
+        method: 'POST'
+      });
+      setMsg(`Booking cancelled. Refund of ₦${res.refundAmountNgn.toLocaleString()} is now ${formatLabel(res.refundStatus)} in the Refund Tracker.`);
+      await lookup(result.booking.ticket_code);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '1.2rem' }}>
+      <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <h2 style={{ margin: 0, color: '#0F1E3D' }}>Manage Booking & Verify Ticket</h2>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.86rem', color: '#5C6B82' }}>
+              Look up any booking with your ticket reference — no password required. Verify genuine tickets, change seat, cancel, or track refunds.
+            </p>
+          </div>
+          <span className="nv-badge nv-badge-green"><ShieldCheck size={14} /> Public Ticket Verifier</span>
+        </div>
+
+        {err && <div className="nv-banner nv-banner-error" style={{ margin: 0 }}>{err}</div>}
+        {msg && <div className="nv-banner nv-banner-ok" style={{ margin: 0 }}>{msg}</div>}
+
+        <div className="nv-grid-3" style={{ alignItems: 'end' }}>
+          <div>
+            <label className="nv-label">BOOKING REF / TICKET CODE</label>
+            <input
+              className="nv-input"
+              placeholder="e.g. NVT-765871 or ITIN-..."
+              value={refCode}
+              onChange={(e) => setRefCode(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="nv-label">PHONE NUMBER (OPTIONAL)</label>
+            <input
+              className="nv-input"
+              placeholder="0803..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+          <button type="button" className="nv-btn nv-btn-primary" style={{ height: 46 }} disabled={loading} onClick={() => lookup()}>
+            <Search size={16} /> {loading ? 'Looking up...' : 'Find & Verify Ticket'}
+          </button>
+        </div>
+      </div>
+
+      {result && (
+        <>
+          <div className="nv-card" style={{ display: 'grid', gap: '0.95rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <CheckCircle2 size={20} color="#0E9F86" />
+                <strong style={{ color: '#0F1E3D' }}>Genuine Novara Ticket Verified</strong>
+              </div>
+              <span className={`nv-badge ${result.booking.payment_status === 'cancelled' ? 'nv-badge-red' : 'nv-badge-green'}`}>
+                {formatLabel(result.booking.payment_status || 'confirmed')}
+              </span>
+            </div>
+
+            {result.booking.payment_status !== 'cancelled' ? (
+              <div className="nv-grid-2" style={{ gap: '0.9rem' }}>
+                <div style={{ background: '#F4F6FA', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
+                  <strong style={{ fontSize: '0.88rem', color: '#0F1E3D' }}>Change Seat (Free)</strong>
+                  {result.availableSeatNumbers.length > 0 ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <select className="nv-select" value={newSeat} onChange={(e) => setNewSeat(Number(e.target.value))}>
+                        {result.availableSeatNumbers.map((s) => (
+                          <option key={s} value={s}>Seat #{s}</option>
+                        ))}
+                      </select>
+                      <button type="button" className="nv-btn nv-btn-navy" onClick={changeSeat}>
+                        <RefreshCw size={14} /> Move Seat
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.8rem', color: '#5C6B82' }}>No other open seats on this departure.</div>
+                  )}
+                </div>
+
+                <div style={{ background: '#FEF5E4', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
+                  <strong style={{ fontSize: '0.88rem', color: '#9A5B06' }}>Cancel & Refund Policy</strong>
+                  <div style={{ fontSize: '0.8rem', color: '#1B2540' }}>
+                    Cancelling now refunds <strong>{result.policies.cancelRefundPct}% (₦{result.policies.estimatedRefundNgn.toLocaleString()})</strong> automatically to your card or Novara Wallet.
+                  </div>
+                  <button type="button" className="nv-btn nv-btn-danger" style={{ justifySelf: 'start' }} onClick={cancelBooking}>
+                    <XCircle size={15} /> Cancel Trip & Request Refund
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ background: '#E6F7F4', border: '1px solid #99E2D4', borderRadius: 12, padding: '0.95rem', display: 'grid', gap: '0.5rem' }}>
+                <strong style={{ color: '#0B6E5C' }}>Refund Tracker · ₦{Number(result.booking.refund_amount_ngn || 0).toLocaleString()}</strong>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.82rem', fontWeight: 700 }}>
+                  <span style={{ color: '#0E9F86' }}>✔ Requested</span>
+                  <span>→</span>
+                  <span style={{ color: '#0E9F86' }}>✔ Approved (Auto-matched)</span>
+                  <span>→</span>
+                  <span style={{ color: result.booking.refund_status === 'paid' ? '#0E9F86' : '#9A5B06' }}>
+                    {result.booking.refund_status === 'paid' ? '✔ Paid' : '● Processing to Card / Wallet (< 48 hrs)'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <ETicketCard booking={result.booking} />
+        </>
+      )}
+    </div>
+  );
+};

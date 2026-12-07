@@ -1,277 +1,302 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Car, Bus, Plane, Package, Briefcase, CalendarClock, ShieldCheck, ArrowRight, Calculator, Gift } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeftRight, Car, Bus, Package, Briefcase, Plane, ShieldCheck, Gift, Ticket, CheckCircle2, Clock, MapPin } from 'lucide-react';
+import { AuthUser } from '../api';
 
-export const HomePage: React.FC<{
-  isAdmin?: boolean;
-  isRegistered?: boolean;
-  onOpenPortalSignIn?: () => void;
-  onOpenRegister?: () => void;
-}> = ({
-  isAdmin = false,
-  isRegistered = false,
-  onOpenPortalSignIn,
-  onOpenRegister
-}) => {
-  const [activeDrivers, setActiveDrivers] = useState(100);
-  const [dailyRides, setDailyRides] = useState(5);
-  const [avgFare, setAvgFare] = useState(2500);
-  const [commissionPct, setCommissionPct] = useState(15);
-  const [operatingDays, setOperatingDays] = useState(26);
+export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
+  const navigate = useNavigate();
+  const [tripMode, setTripMode] = useState<'one_way' | 'return' | 'charter'>('one_way');
+  const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
+  const [travelDate, setTravelDate] = useState('2026-12-08');
+  const [passengers, setPassengers] = useState(1);
 
-  const monthlyRides = activeDrivers * dailyRides * operatingDays;
-  const monthlyGross = monthlyRides * avgFare;
-  const monthlyCommission = Math.round((monthlyGross * commissionPct) / 100);
-  const driverShare = monthlyGross - monthlyCommission;
-  const annualCommission = monthlyCommission * 12;
+  const toCity = fromCity === 'Jos' ? 'Abuja' : 'Jos';
 
-  const services = [
-    {
-      title: 'Novara Ride',
-      desc: 'On-demand city rides in Jos & Abuja with verified drivers, live tracking, and PIN security.',
-      to: '/ride',
-      icon: Car,
-      badge: 'Jos & Abuja'
-    },
-    {
-      title: 'Scheduled Rides',
-      desc: 'Pre-book local pickups in advance for early commutes, meetings, and terminal connections.',
-      to: '/ride/schedule',
-      icon: CalendarClock,
-      badge: 'Advance Booking'
-    },
-    {
-      title: 'Intercity Travel',
-      desc: 'Scheduled Jos ↔ Abuja Toyota Sienna departures with QR tickets and doorstep pickup links.',
-      to: '/intercity',
-      icon: Bus,
-      badge: '₦22,000 Fixed Fare'
-    },
-    {
-      title: 'Airport Transfers',
-      desc: 'Yakubu Gowon (JOS) & Nnamdi Azikiwe (ABV) pickups with flight tracking & meet-and-greet.',
-      to: '/airport',
-      icon: Plane,
-      badge: 'Flight Linked'
-    },
-    {
-      title: 'Parcel Delivery',
-      desc: 'On-demand intra-city parcel pickup & delivery with sender/receiver PIN verification.',
-      to: '/delivery',
-      icon: Package,
-      badge: 'Same-Day Dispatch'
-    },
-    {
-      title: 'Private Charter',
-      desc: 'Dedicated vehicle hire for corporate teams, family events, and multi-hour itineraries.',
-      to: '/charter',
-      icon: Briefcase,
-      badge: 'Custom Quote'
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (tripMode === 'charter') {
+      navigate('/charter');
+      return;
     }
-  ];
+    navigate(`/intercity?from=${fromCity}&to=${toCity}&date=${travelDate}&pax=${passengers}&mode=${tripMode}`);
+  };
 
   return (
-    <div style={{ display: 'grid', gap: '1.5rem' }}>
+    <div style={{ display: 'grid', gap: '1.35rem' }}>
+      {/* Night Navy Above-the-Fold Hero + Search Form (Design Concept Page 4) */}
       <section
-        className="nv-card"
         style={{
-          background: 'linear-gradient(135deg, #081B2D 0%, #102C46 60%, #065F46 100%)',
-          color: '#fff',
-          padding: '2.1rem 1.75rem',
-          border: 'none'
+          background: 'radial-gradient(circle at 82% 20%, #1C3566 0%, #0F1E3D 62%)',
+          color: '#FFFFFF',
+          borderRadius: 22,
+          padding: 'clamp(1.35rem, 3vw, 2.25rem)',
+          boxShadow: '0 20px 44px rgba(15, 30, 61, 0.2)',
+          display: 'grid',
+          gap: '1.35rem'
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '1.35rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.25rem' }}>
           <div style={{ maxWidth: 620 }}>
-            <span className="nv-badge" style={{ background: 'rgba(0,184,124,0.22)', color: '#6EE7B7', marginBottom: '0.75rem' }}>
-              <ShieldCheck size={14} /> Unified Mobility Platform · Jos & Abuja
-            </span>
-            <h1 style={{ margin: '0.25rem 0 0.7rem', fontSize: 'clamp(1.55rem, 3.2vw, 2.15rem)', lineHeight: 1.18, letterSpacing: '-0.02em' }}>
-              City rides, Jos–Abuja Sienna travel & same-day delivery in one place.
-            </h1>
-            <p style={{ margin: 0, color: 'rgba(255,255,255,0.84)', lineHeight: 1.58, fontSize: '0.95rem' }}>
-              Request a nearby verified driver, book an intercity seat with linked doorstep pickup, schedule an airport transfer, or send a parcel across town with PIN-verified handoff.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.3rem' }}>
-              <Link to="/ride" className="nv-btn nv-btn-primary">
-                Request a Ride <ArrowRight size={16} />
-              </Link>
-              <Link to="/intercity" className="nv-btn" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff' }}>
-                Book Jos ↔ Abuja Intercity
-              </Link>
+            <div style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.14em', color: '#F4A62A', textTransform: 'uppercase', marginBottom: '0.6rem' }}>
+              DAILY DEPARTURES · JOS ⇄ ABUJA
             </div>
+            <h1 style={{ margin: '0 0 0.55rem', fontSize: 'clamp(1.75rem, 3.8vw, 2.55rem)', lineHeight: 1.12, fontWeight: 800, letterSpacing: '-0.025em' }}>
+              Your seat between Jos and Abuja, sorted.
+            </h1>
+            <p style={{ margin: 0, color: '#CBD5E1', fontSize: '0.96rem', lineHeight: 1.55 }}>
+              Pick your seat on a live vehicle map, pay securely on Paystack, and meet your verified driver before you leave — no account required.
+            </p>
           </div>
+
+          {/* Crisp Novara Vehicle Illustration */}
+          <div style={{ flexShrink: 0, display: 'grid', placeItems: 'center' }} aria-hidden="true">
+            <svg width="210" height="106" viewBox="0 0 210 106" fill="none">
+              <rect x="8" y="14" width="194" height="72" rx="18" fill="#FFFFFF" />
+              <path d="M8 32C8 22.0589 16.0589 14 26 14H184C193.941 14 202 22.0589 202 32V34H8V32Z" fill="#F4A62A" />
+              <text x="24" y="28" fill="#0F1E3D" fontSize="11" fontWeight="900" fontFamily="Plus Jakarta Sans, sans-serif" letterSpacing="1.5">NOVARA</text>
+              <rect x="20" y="42" width="32" height="22" rx="6" fill="#CBD5E1" />
+              <rect x="60" y="42" width="32" height="22" rx="6" fill="#CBD5E1" />
+              <rect x="100" y="42" width="32" height="22" rx="6" fill="#CBD5E1" />
+              <rect x="140" y="42" width="46" height="22" rx="6" fill="#94A3B8" />
+              <circle cx="52" cy="86" r="13" fill="#0F1E3D" />
+              <circle cx="52" cy="86" r="5" fill="#CBD5E1" />
+              <circle cx="158" cy="86" r="13" fill="#0F1E3D" />
+              <circle cx="158" cy="86" r="5" fill="#CBD5E1" />
+            </svg>
+          </div>
+        </div>
+
+        {/* Search Card sitting above the fold */}
+        <form
+          onSubmit={handleSearch}
+          style={{
+            background: '#FFFFFF',
+            color: '#1B2540',
+            borderRadius: 18,
+            padding: '1.1rem',
+            boxShadow: '0 14px 32px rgba(0, 0, 0, 0.18)',
+            display: 'grid',
+            gap: '0.9rem'
+          }}
+        >
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {[
+              { id: 'one_way', label: 'One way' },
+              { id: 'return', label: 'Return' },
+              { id: 'charter', label: 'Charter a vehicle' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setTripMode(tab.id as 'one_way' | 'return' | 'charter')}
+                style={{
+                  border: tripMode === tab.id ? 'none' : '1px solid #E2E8F0',
+                  background: tripMode === tab.id ? '#0F1E3D' : '#F8FAFC',
+                  color: tripMode === tab.id ? '#FFFFFF' : '#475569',
+                  padding: '0.42rem 0.9rem',
+                  borderRadius: 999,
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(255,255,255,0.16)',
-              borderRadius: 16,
-              padding: '1.15rem 1.25rem',
-              flex: '1 1 250px',
-              maxWidth: 320
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+              gap: '0.65rem',
+              alignItems: 'end'
             }}
           >
-            <div style={{ fontSize: '0.76rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6EE7B7', fontWeight: 700, marginBottom: '0.35rem' }}>
-              Drive With Novara
+            <div>
+              <label className="nv-label">FROM</label>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
+                <button
+                  type="button"
+                  title="Swap origin and destination"
+                  onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
+                  style={{
+                    flexShrink: 0,
+                    width: 40,
+                    height: 44,
+                    borderRadius: 10,
+                    border: '1px solid #CBD5E1',
+                    background: '#FEF5E4',
+                    color: '#9A5B06',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <ArrowLeftRight size={16} />
+                </button>
+              </div>
             </div>
-            <div style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: '0.4rem' }}>Novara Driver App</div>
-            <p style={{ fontSize: '0.83rem', opacity: 0.86, margin: '0 0 0.85rem', lineHeight: 1.45 }}>
-              Dedicated driver PWA with live dispatch offers, Wake Lock, foreground GPS, PIN check-in & instant payout requests.
-            </p>
-            <a
-              href="/driver-app/"
-              className="nv-btn nv-btn-primary"
-              style={{ width: '100%', fontSize: '0.84rem' }}
-            >
-              Launch Driver App
-            </a>
+
+            <div>
+              <label className="nv-label">TO</label>
+              <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
+            </div>
+
+            <div>
+              <label className="nv-label">DATE</label>
+              <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="nv-label">PASSENGERS</label>
+              <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>{n} {n === 1 ? 'adult' : 'adults'}</option>
+                ))}
+              </select>
+            </div>
+
+            <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.94rem' }}>
+              Find trips
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 4-Column Trust Strip */}
+      <section className="nv-card" style={{ padding: '1rem 1.25rem' }}>
+        <div className="nv-grid-4">
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <Ticket size={20} color="#0E9F86" />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>From ₦16,000</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Today's fares</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <Clock size={20} color="#F4A62A" />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>Daily departures</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Bus (12+1), Sienna (5+1), 406 (3+1)</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <MapPin size={20} color="#0E9F86" />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>Pick your seat</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>On a live cabin seat map</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <ShieldCheck size={20} color="#0F1E3D" />
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>Verified drivers</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>ID-checked & GPS tracked</div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Guest-friendly & 10-for-1 Loyalty Banner */}
+      {/* Warm Amber "Already Booked?" Strip */}
       <section
-        className="nv-card"
         style={{
+          background: '#FEF5E4',
+          border: '1px solid #F9DC9E',
+          borderRadius: 16,
+          padding: '0.95rem 1.2rem',
           display: 'flex',
-          flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '1rem',
-          background: '#F0FDF9',
-          border: '1px solid #A7F3D0',
-          padding: '1.1rem 1.35rem'
+          flexWrap: 'wrap',
+          gap: '0.8rem'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 280px' }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: '#00B87C', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Gift size={21} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, color: '#081B2D', fontSize: '0.98rem' }}>
-              Ride instantly without registering — or join Novara Rewards: 10 Rides = 1 Free Ride
-            </div>
-            <div style={{ fontSize: '0.84rem', color: '#065F46' }}>
-              {isRegistered
-                ? 'You are enrolled in Novara Rewards! Every 10th paid ride automatically unlocks 1 free ride.'
-                : 'Book any ride right away as a guest. Register an account anytime to earn 1 free ride for every 10 completed rides.'}
-            </div>
-          </div>
+        <div style={{ fontSize: '0.88rem', color: '#1B2540' }}>
+          <strong style={{ color: '#9A5B06' }}>Already booked?</strong> Enter your booking reference to view your QR ticket, driver card, change seat, or track a refund.
         </div>
-        {!isRegistered && onOpenRegister && (
-          <button type="button" className="nv-btn nv-btn-primary" onClick={onOpenRegister}>
-            Register for Free Rides
-          </button>
-        )}
+        <Link to="/manage" className="nv-btn nv-btn-outline" style={{ fontWeight: 800 }}>
+          Manage booking
+        </Link>
       </section>
 
-      <section>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.9rem', flexWrap: 'wrap', gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Explore Novara Services</h2>
-          <span style={{ fontSize: '0.82rem', color: '#64748B' }}>Shared account across all 6 mobility services</span>
+      {/* Novara Miles (10 Rides = 1 Free Ride) Strip */}
+      <section
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid rgba(15, 30, 61, 0.09)',
+          borderRadius: 16,
+          padding: '1rem 1.2rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.8rem'
+        }}
+      >
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <Gift size={20} color="#0E9F86" />
+          <div style={{ fontSize: '0.86rem' }}>
+            <strong style={{ color: '#0F1E3D' }}>Novara Miles:</strong> Book as a guest anytime — or register to earn <strong>10 rides for 1 free ride</strong>.
+          </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '1.05rem' }}>
-          {services.map((s) => {
-            const Icon = s.icon;
-            return (
-              <Link key={s.to} to={s.to} className="nv-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 12,
-                      background: '#E6F9F2',
-                      color: '#047857',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Icon size={21} />
-                  </div>
-                  <span className="nv-badge nv-badge-green">{s.badge}</span>
-                </div>
-                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#081B2D' }}>{s.title}</div>
-                <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B', lineHeight: 1.48 }}>{s.desc}</p>
-              </Link>
-            );
-          })}
-        </div>
+        <Link to={user && !user.isGuest ? '/ride' : '/login'} className="nv-btn nv-btn-green" style={{ padding: '0.5rem 0.95rem', fontSize: '0.82rem' }}>
+          {user && !user.isGuest ? 'View My Rewards' : 'Join Novara Miles'}
+        </Link>
       </section>
 
-      {isAdmin && (
-        <section className="nv-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.65rem' }}>
-            <Calculator size={20} color="#00B87C" />
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Management Commission Revenue Simulator</h2>
-          </div>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.84rem', color: '#64748B' }}>
-            Illustrative gross revenue model (excludes payment processing, infrastructure, incentives, taxes and operating costs).
+      {/* All Novara Mobility Services */}
+      <section className="nv-grid-3">
+        <Link to="/ride" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
+          <Car size={24} color="#F4A62A" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Local Ride-Hailing</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            On-demand city rides across Jos & Abuja with upfront fares, 4-digit boarding PIN & live tracking.
           </p>
-          <div className="nv-grid-2">
-            <div style={{ display: 'grid', gap: '0.75rem' }}>
-              <div>
-                <label className="nv-label">Active independent drivers: <strong>{activeDrivers}</strong></label>
-                <input type="range" min={10} max={500} value={activeDrivers} onChange={(e) => setActiveDrivers(Number(e.target.value))} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label className="nv-label">Daily rides per driver: <strong>{dailyRides}</strong></label>
-                <input type="range" min={1} max={20} value={dailyRides} onChange={(e) => setDailyRides(Number(e.target.value))} style={{ width: '100%' }} />
-              </div>
-              <div>
-                <label className="nv-label">Average ride fare: <strong>₦{avgFare.toLocaleString()}</strong></label>
-                <input type="range" min={1000} max={10000} step={250} value={avgFare} onChange={(e) => setAvgFare(Number(e.target.value))} style={{ width: '100%' }} />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem' }}>
-                <div>
-                  <label className="nv-label">Commission: <strong>{commissionPct}%</strong></label>
-                  <input type="range" min={5} max={30} value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value))} style={{ width: '100%' }} />
-                </div>
-                <div>
-                  <label className="nv-label">Days / month: <strong>{operatingDays}</strong></label>
-                  <input type="range" min={15} max={31} value={operatingDays} onChange={(e) => setOperatingDays(Number(e.target.value))} style={{ width: '100%' }} />
-                </div>
-              </div>
-            </div>
+        </Link>
 
-            <div className="nv-grid-2" style={{ alignContent: 'start' }}>
-              <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0' }}>
-                <div className="nv-label">Monthly Novara Commission</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#047857' }}>₦{monthlyCommission.toLocaleString()}</div>
-              </div>
-              <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0' }}>
-                <div className="nv-label">Driver Share</div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#081B2D' }}>₦{driverShare.toLocaleString()}</div>
-              </div>
-              <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0' }}>
-                <div className="nv-label">Monthly Rides / Gross Value</div>
-                <div style={{ fontSize: '1.02rem', fontWeight: 700 }}>{monthlyRides.toLocaleString()} rides · ₦{monthlyGross.toLocaleString()}</div>
-              </div>
-              <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0' }}>
-                <div className="nv-label">Annualised Commission</div>
-                <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#081B2D' }}>₦{annualCommission.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+        <Link to="/delivery" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
+          <Package size={24} color="#0E9F86" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Parcel Delivery & Waybills</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            Send Small, Medium, or Cargo parcels via buses, Hi-Jet & dispatch bikes with receiver PIN verification.
+          </p>
+        </Link>
 
-      <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '0.5rem 0.25rem', color: '#64748B', fontSize: '0.8rem' }}>
-        <span>Novara Transport & Mobility · Jos & Abuja</span>
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          <a href="/driver-app/" style={{ fontWeight: 600, color: '#081B2D' }}>Driver App</a>
-          {onOpenPortalSignIn && (
-            <button
-              type="button"
-              onClick={onOpenPortalSignIn}
-              style={{ background: 'none', border: 'none', padding: 0, color: '#081B2D', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem', fontFamily: 'inherit' }}
-            >
-              Staff & Fleet Portals
-            </button>
-          )}
-        </div>
-      </footer>
+        <Link to="/charter" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
+          <Briefcase size={24} color="#0F1E3D" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Private Charter & Hire</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            Hire a full Sienna, 12-Seater Bus, or Peugeot 406 for weddings, corporate trips & airport runs.
+          </p>
+        </Link>
+
+        <Link to="/airport" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
+          <Plane size={24} color="#0E9F86" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Airport Transfers</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            Yakubu Gowon (Jos) & Nnamdi Azikiwe (Abuja) transfers with flight number tracking.
+          </p>
+        </Link>
+
+        <Link to="/help" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
+          <CheckCircle2 size={24} color="#F4A62A" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Terminals, Policies & Help</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            Jos & Abuja terminal directions, 20kg luggage rules, refund policy & 24/7 hotline 0800-NOVARA.
+          </p>
+        </Link>
+
+        <a href="/driver-app/" className="nv-card" style={{ display: 'grid', gap: '0.4rem', border: '1.5px solid #F4A62A', background: '#FFFDF8' }}>
+          <Bus size={24} color="#0F1E3D" />
+          <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Novara Driver App</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
+            Standalone installable Driver PWA for QR boarding, live trip GPS, pre-trip checks & earnings.
+          </p>
+        </a>
+      </section>
     </div>
   );
 };

@@ -1,12 +1,13 @@
 :root {
-  --drv-bg: #071B2F;
-  --drv-surface: #0F2942;
+  --drv-bg: #0F1E3D;
+  --drv-surface: #1B2E55;
   --drv-card: #FFFFFF;
-  --drv-emerald: #00B87C;
-  --drv-danger: #E11D48;
-  --drv-border: rgba(15, 23, 42, 0.08);
-  --drv-text: #0F172A;
-  --drv-muted: #64748B;
+  --drv-amber: #F4A62A;
+  --drv-emerald: #0E9F86;
+  --drv-danger: #D6455D;
+  --drv-border: rgba(15, 30, 61, 0.09);
+  --drv-text: #1B2540;
+  --drv-muted: #5C6B82;
 }
 
 * { box-sizing: border-box; }
@@ -75,9 +76,9 @@ code {
 }
 
 .drv-tabs a.active {
-  background: linear-gradient(135deg, #00C484 0%, #009F6B 100%);
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(0, 184, 124, 0.3);
+  background: var(--drv-amber);
+  color: var(--drv-bg);
+  box-shadow: 0 3px 10px rgba(244, 166, 42, 0.3);
 }
 
 .drv-main {
@@ -116,9 +117,10 @@ code {
 .drv-btn:active { transform: scale(0.98); }
 
 .drv-btn-primary {
-  background: linear-gradient(135deg, #00C484 0%, #009F6B 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(0, 184, 124, 0.25);
+  background: var(--drv-amber);
+  color: var(--drv-bg);
+  min-height: 44px;
+  box-shadow: 0 4px 12px rgba(244, 166, 42, 0.28);
 }
 
 .drv-btn-navy { background: var(--drv-bg); color: #fff; }

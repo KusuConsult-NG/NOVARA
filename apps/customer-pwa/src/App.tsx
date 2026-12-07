@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Home, Car, Bus, Package, Plane, LayoutDashboard, Shield, Gift } from 'lucide-react';
+import { LogOut, WifiOff, Download, Home, Car, Bus, Package, HelpCircle, LayoutDashboard, Shield, Ticket, Phone, MessageCircle } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
 import { RidePage } from './pages/RidePage';
 import { AirportPage, CharterPage, DeliveryPage, IntercityPage, TerminalPortalPage } from './pages/MobilityPages';
+import { ManageBookingPage } from './pages/ManageBookingPage';
+import { HelpPage } from './pages/HelpPage';
 import { AdminPortal } from './pages/AdminPortal';
 import { FleetPortal } from './pages/FleetPortal';
 
@@ -160,11 +162,12 @@ const Shell: React.FC = () => {
 
         <nav className="nv-nav">
           <div className="nv-nav-links">
+            <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}>Book a trip</Link>
+            <Link to="/manage" className={location.pathname === '/manage' ? 'active' : ''}>Manage booking</Link>
             <Link to="/ride" className={location.pathname.startsWith('/ride') ? 'active' : ''}>Ride</Link>
-            <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}>Intercity</Link>
-            <Link to="/airport" className={location.pathname === '/airport' ? 'active' : ''}>Airport</Link>
-            <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}>Delivery</Link>
             <Link to="/charter" className={location.pathname === '/charter' ? 'active' : ''}>Charter</Link>
+            <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}>Parcels</Link>
+            <Link to="/help" className={location.pathname === '/help' ? 'active' : ''}>Help</Link>
             {canSeeAdmin && (
               <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}>Admin</Link>
             )}
@@ -175,6 +178,10 @@ const Shell: React.FC = () => {
               <Link to="/terminal" className={location.pathname === '/terminal' ? 'active' : ''}>Terminal</Link>
             )}
           </div>
+
+          <a href="tel:0800668272" className="nv-nav-links" style={{ fontSize: '0.78rem', color: '#F4A62A', fontWeight: 700, padding: '0.35rem 0.55rem' }}>
+            <Phone size={13} style={{ marginRight: 4 }} /> 0800-NOVARA
+          </a>
 
           {installEvent && (
             <button onClick={() => installEvent.prompt()}>
@@ -192,12 +199,12 @@ const Shell: React.FC = () => {
           ) : (
             <button
               onClick={() => {
-                setAuthMode('register');
+                setAuthMode('login');
                 setShowAuth(true);
               }}
-              style={{ background: '#00B87C', color: '#fff' }}
+              style={{ background: '#F4A62A', color: '#0F1E3D', fontWeight: 800 }}
             >
-              <Gift size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Join Rewards / Sign In
+              Sign in
             </button>
           )}
         </nav>
@@ -256,21 +263,19 @@ const Shell: React.FC = () => {
 
       <main className="nv-container" key={user?.isGuest ? 'guest-rider' : user?.id || 'guest'}>
         <Routes>
+          <Route path="/" element={<HomePage user={user} />} />
+          <Route path="/manage" element={<ManageBookingPage />} />
+          <Route path="/help" element={<HelpPage />} />
           <Route
-            path="/"
+            path="/login"
             element={
-              <HomePage
-                isAdmin={canSeeAdmin}
-                isRegistered={Boolean(user && !user.isGuest)}
-                onOpenPortalSignIn={() => {
-                  setAuthMode('login');
-                  setShowAuth(true);
-                }}
-                onOpenRegister={() => {
-                  setAuthMode('register');
-                  setShowAuth(true);
-                }}
-              />
+              <div className="nv-card" style={{ maxWidth: 440, margin: '1rem auto', display: 'grid', gap: '0.8rem' }}>
+                <h2 style={{ margin: 0, color: '#0F1E3D' }}>Join Novara Miles / Sign In</h2>
+                <p style={{ margin: 0, fontSize: '0.85rem', color: '#5C6B82' }}>
+                  No account needed to book seats or rides. Sign in or register to unlock <strong>10 rides = 1 free ride</strong>.
+                </p>
+                <button className="nv-btn nv-btn-primary" onClick={() => setShowAuth(true)}>Open Sign In / Register</button>
+              </div>
             }
           />
           {/* Customer Ride-Hailing Routes (Section 65) */}
@@ -337,12 +342,22 @@ const Shell: React.FC = () => {
         </Routes>
       </main>
 
+      <a
+        href="https://wa.me/234800668272?text=Hello%20Novara%20Transport%2C%20I%20need%20help%20with%20my%20trip."
+        target="_blank"
+        rel="noreferrer"
+        className="nv-whatsapp-fab"
+        aria-label="WhatsApp us"
+      >
+        <MessageCircle size={16} /> WhatsApp us
+      </a>
+
       <nav className="nv-mobile-bar" aria-label="Mobile Navigation">
         <Link to="/" className={location.pathname === '/' ? 'active' : ''}><Home size={18} />Home</Link>
-        <Link to="/ride" className={location.pathname.startsWith('/ride') ? 'active' : ''}><Car size={18} />Ride</Link>
-        <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}><Bus size={18} />Intercity</Link>
-        <Link to="/airport" className={location.pathname === '/airport' ? 'active' : ''}><Plane size={18} />Airport</Link>
-        <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}><Package size={18} />Delivery</Link>
+        <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}><Bus size={18} />Book</Link>
+        <Link to="/manage" className={location.pathname === '/manage' ? 'active' : ''}><Ticket size={18} />Trips</Link>
+        <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}><Package size={18} />Parcels</Link>
+        <Link to="/help" className={location.pathname === '/help' ? 'active' : ''}><HelpCircle size={18} />Help</Link>
         {canSeeAdmin && (
           <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}><LayoutDashboard size={18} />Admin</Link>
         )}

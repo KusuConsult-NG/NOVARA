@@ -696,7 +696,7 @@ const DriverShell: React.FC = () => {
               <div style={{ display: 'grid', gap: '1rem' }}>
                 <div className="drv-card" style={{ display: 'grid', gap: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <QrCode size={20} color="#00A86B" />
+                    <QrCode size={20} color="#F4A62A" />
                     <h2 style={{ margin: 0, fontSize: '1.1rem' }}>QR Ticket Scanner & Check-In</h2>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -707,6 +707,25 @@ const DriverShell: React.FC = () => {
                   {qrScanning && (
                     <video ref={videoRef} style={{ width: '100%', maxHeight: 220, borderRadius: 10, background: '#000' }} muted playsInline />
                   )}
+                </div>
+
+                {/* Pre-Trip Vehicle Checklist & Delay / Breakdown Controls (Design Concept Page 10) */}
+                <div className="drv-card" style={{ display: 'grid', gap: '0.7rem' }}>
+                  <strong style={{ fontSize: '0.94rem', color: '#0F1E3D' }}>Pre-Trip Vehicle Checklist & Incident Controls</strong>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.82rem' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Tyres & Spare</label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Lights & Brakes</label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Fuel Level</label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Papers & Manifest</label>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button className="drv-btn drv-btn-outline" onClick={() => setMsg('Delay alert dispatched to passengers & Novara Operations Desk.')}>
+                      Report Delay
+                    </button>
+                    <button className="drv-btn drv-btn-danger" onClick={() => setMsg('Breakdown assistance requested! Operations Desk notified with live GPS.')}>
+                      Breakdown
+                    </button>
+                  </div>
                 </div>
                 {manifests.map((m) => (
                   <div key={String(m.id)} className="drv-card">
