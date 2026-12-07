@@ -7,6 +7,7 @@ import {
   CarFront,
   KeyRound,
   Truck,
+  Plane,
   ShieldCheck,
   Gift,
   Ticket,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 import { AuthUser } from '../api';
 
-type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'car_hire' | 'logistics';
+type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'airport' | 'car_hire' | 'logistics';
 
 // Crisp native-style vector icons inside branded medallions
 const ServiceIconArt: Record<ServiceCategory, { icon: React.ReactNode; bg: string; color: string }> = {
@@ -36,6 +37,11 @@ const ServiceIconArt: Record<ServiceCategory, { icon: React.ReactNode; bg: strin
     bg: 'linear-gradient(135deg, #1E3A6E 0%, #0F1E3D 100%)',
     color: '#22D3EE'
   },
+  airport: {
+    icon: <Plane size={28} strokeWidth={2.1} />,
+    bg: 'linear-gradient(135deg, #0891B2 0%, #0F1E3D 100%)',
+    color: '#F4A62A'
+  },
   car_hire: {
     icon: <KeyRound size={27} strokeWidth={2.1} />,
     bg: 'linear-gradient(135deg, #F4A62A 0%, #D98A12 100%)',
@@ -52,6 +58,7 @@ const SERVICE_TILES: Array<{ id: ServiceCategory; label: string; tag: string }> 
   { id: 'intercity', label: 'Inter-City', tag: 'From ₦16k' },
   { id: 'shuttle', label: 'Shuttle', tag: '₦200/drop' },
   { id: 'city_ride', label: 'City Ride', tag: '₦100/km' },
+  { id: 'airport', label: 'Airport', tag: 'Pickup/Drop' },
   { id: 'car_hire', label: 'Car Hire', tag: 'Charter' },
   { id: 'logistics', label: 'Logistics', tag: 'Dispatch' }
 ];
@@ -69,7 +76,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [shuttleDirection, setShuttleDirection] = useState<'jos_bukuru' | 'bukuru_jos'>('jos_bukuru');
   const [shuttleSeats, setShuttleSeats] = useState(1);
 
-  const [cityService, setCityService] = useState<'on_demand' | 'doorstep_pickup' | 'scheduled' | 'airport'>('on_demand');
+  const [cityService, setCityService] = useState<'on_demand' | 'doorstep_pickup' | 'scheduled'>('on_demand');
+  const [airportDirection, setAirportDirection] = useState<'pickup' | 'dropoff'>('pickup');
+  const [airportCity, setAirportCity] = useState<'Abuja' | 'Jos'>('Abuja');
   const [hireOption, setHireOption] = useState<'sienna' | 'shuttle' | 'bus12' | 'peugeot406'>('sienna');
   const [logisticsOption, setLogisticsOption] = useState<'dispatch_bike' | 'intercity_parcel' | 'cargo_hijet' | 'doorstep_parcel'>('dispatch_bike');
 
@@ -91,10 +100,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       return;
     }
     if (category === 'city_ride') {
-      if (cityService === 'airport') navigate('/airport');
-      else if (cityService === 'scheduled') navigate('/ride/schedule');
+      if (cityService === 'scheduled') navigate('/ride/schedule');
       else if (cityService === 'doorstep_pickup') navigate('/intercity?pickup=1');
       else navigate('/ride');
+      return;
+    }
+    if (category === 'airport') {
+      navigate(`/airport?direction=${airportDirection}&city=${airportCity}`);
       return;
     }
     if (category === 'car_hire') {
@@ -216,11 +228,32 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <option value="on_demand">On-Demand City Ride (Jos & Abuja)</option>
               <option value="doorstep_pickup">Doorstep Pickup to Terminal (₦100/km)</option>
               <option value="scheduled">Scheduled Local Ride (Pre-book)</option>
-              <option value="airport">Airport Transfer (Jos JOS / Abuja ABV)</option>
             </select>
           </div>
           <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
             Continue <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
+      {category === 'airport' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+          <div>
+            <label className="nv-label">AIRPORT SERVICE TYPE</label>
+            <select className="nv-select" value={airportDirection} onChange={(e) => setAirportDirection(e.target.value as typeof airportDirection)}>
+              <option value="pickup">Airport Pickup (Airport → City)</option>
+              <option value="dropoff">Airport Drop-off (City → Airport)</option>
+            </select>
+          </div>
+          <div>
+            <label className="nv-label">AIRPORT</label>
+            <select className="nv-select" value={airportCity} onChange={(e) => setAirportCity(e.target.value as typeof airportCity)}>
+              <option value="Abuja">Abuja — Nnamdi Azikiwe Int'l (ABV)</option>
+              <option value="Jos">Jos — Yakubu Gowon Airport (JOS)</option>
+            </select>
+          </div>
+          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+            {airportDirection === 'pickup' ? 'Book Airport Pickup' : 'Book Airport Drop-off'} <ChevronRight size={16} />
           </button>
         </div>
       )}

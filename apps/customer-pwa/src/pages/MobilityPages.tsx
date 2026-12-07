@@ -1087,8 +1087,14 @@ export const IntercityPage: React.FC = () => {
 };
 
 export const AirportPage: React.FC = () => {
-  const [city, setCity] = useState<'Jos' | 'Abuja'>('Abuja');
-  const [destinationAddress, setDestinationAddress] = useState('');
+  const initialParams = new URLSearchParams(window.location.search);
+  const [direction, setDirection] = useState<'pickup' | 'dropoff'>(
+    initialParams.get('direction') === 'dropoff' ? 'dropoff' : 'pickup'
+  );
+  const [city, setCity] = useState<'Jos' | 'Abuja'>(
+    initialParams.get('city') === 'Jos' ? 'Jos' : 'Abuja'
+  );
+  const [cityAddress, setCityAddress] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
   const [flightInfo, setFlightInfo] = useState<{ airline: string; airport: string; status: string } | null>(null);
   const [luggageCount, setLuggageCount] = useState(1);
@@ -1102,12 +1108,19 @@ export const AirportPage: React.FC = () => {
       : { address: 'Yakubu Gowon Airport (JOS)', lat: 9.6398, lng: 8.8691 };
   const cityStop =
     city === 'Abuja'
-      ? { address: destinationAddress || 'Wuse II, Abuja FCT', lat: 9.0765, lng: 7.4792 }
-      : { address: destinationAddress || 'Rayfield, Jos South, Plateau', lat: 9.8524, lng: 8.9022 };
+      ? { address: cityAddress || 'Abuja City Address', lat: 9.0765, lng: 7.4792 }
+      : { address: cityAddress || 'Jos City Address', lat: 9.8524, lng: 8.9022 };
+
+  const pickupStop = direction === 'pickup' ? airportStop : cityStop;
+  const dropoffStop = direction === 'pickup' ? cityStop : airportStop;
 
   const requestAirportRide = async () => {
     setErr('');
     setMsg('');
+    if (cityAddress.trim().length < 3) {
+      setErr(direction === 'pickup' ? 'Please enter your drop-off address in the city.' : 'Please enter your pickup address in the city.');
+      return;
+    }
     try {
       const res = await api<{ ride: { reference_code: string; estimated_fare_ngn: number } }>('/api/rides/request', {
         method: 'POST',
@@ -1116,11 +1129,13 @@ export const AirportPage: React.FC = () => {
           categoryCode: 'airport',
           serviceType: 'airport',
           paymentMethod: 'debit_card',
-          stops: [airportStop, cityStop],
-          metadata: { flightNumber, luggageCount, meetAndGreet: meetGreet }
+          stops: [pickupStop, dropoffStop],
+          metadata: { direction, flightNumber, luggageCount, meetAndGreet: meetGreet }
         })
       });
-      setMsg(`Airport transfer ${res.ride.reference_code} requested (Est. ₦${res.ride.estimated_fare_ngn.toLocaleString()} incl. airport surcharge).`);
+      setMsg(
+        `Airport ${direction === 'pickup' ? 'Pickup' : 'Drop-off'} ${res.ride.reference_code} requested (Est. ₦${res.ride.estimated_fare_ngn.toLocaleString()} incl. airport surcharge).`
+      );
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -1131,11 +1146,30 @@ export const AirportPage: React.FC = () => {
       <div className="nv-card" style={{ display: 'grid', gap: '0.9rem', alignContent: 'start' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Plane size={20} color="#0891B2" />
-          <h2 style={{ margin: 0 }}>Novara Airport Transfers</h2>
+          <h2 style={{ margin: 0 }}>Novara Airport Pickup & Drop-off</h2>
         </div>
         <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>
-          Dedicated airport pickups and drop-offs with flight arrival tracking, luggage allowance, and arrivals terminal meet-and-greet.
+          Choose Airport Pickup (from arrivals to your destination) or Airport Drop-off (from your home/hotel straight to departures).
         </p>
+
+        {/* Pickup vs Drop-off Toggle */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            type="button"
+            className={`nv-btn ${direction === 'pickup' ? 'nv-btn-primary' : 'nv-btn-outline'}`}
+            onClick={() => setDirection('pickup')}
+          >
+            Airport Pickup (From Airport)
+          </button>
+          <button
+            type="button"
+            className={`nv-btn ${direction === 'dropoff' ? 'nv-btn-primary' : 'nv-btn-outline'}`}
+            onClick={() => setDirection('dropoff')}
+          >
+            Airport Drop-off (To Airport)
+          </button>
+        </div>
+
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
         <div className="nv-grid-2">
@@ -1144,23 +1178,20 @@ export const AirportPage: React.FC = () => {
             <select
               className="nv-select"
               value={city}
-              onChange={(e) => {
-                const c = e.target.value as 'Jos' | 'Abuja';
-                setCity(c);
-                setDestinationAddress(c === 'Abuja' ? 'Wuse II, Abuja FCT' : 'Rayfield, Jos South, Plateau');
-              }}
+              onChange={(e) => setCity(e.target.value as 'Jos' | 'Abuja')}
             >
               <option value="Abuja">Abuja — Nnamdi Azikiwe (ABV)</option>
               <option value="Jos">Jos — Yakubu Gowon (JOS)</option>
             </select>
           </div>
           <div>
-            <label className="nv-label">Flight Number</label>
+            <label className="nv-label">Flight Number (Optional)</label>
             <div style={{ display: 'flex', gap: 6 }}>
-              <input className="nv-input" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} />
+              <input className="nv-input" placeholder="e.g. P4-7122" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} />
               <button
                 type="button"
                 className="nv-btn nv-btn-outline"
+                disabled={!flightNumber.trim()}
                 onClick={async () => {
                   const res = await api<{ flight: { airline: string; airport: string; status: string } }>(`/api/mobility/flights/${encodeURIComponent(flightNumber)}`);
                   setFlightInfo(res.flight);
@@ -1177,8 +1208,15 @@ export const AirportPage: React.FC = () => {
           </div>
         </div>
         <div>
-          <label className="nv-label">Drop-off / City Destination</label>
-          <input className="nv-input" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
+          <label className="nv-label">
+            {direction === 'pickup' ? 'Drop-off Address in City' : 'Pickup Address in City'}
+          </label>
+          <input
+            className="nv-input"
+            placeholder={direction === 'pickup' ? `Enter where you're heading in ${city}` : `Enter where we should pick you up in ${city}`}
+            value={cityAddress}
+            onChange={(e) => setCityAddress(e.target.value)}
+          />
         </div>
         <div className="nv-grid-2">
           <div>
@@ -1186,11 +1224,20 @@ export const AirportPage: React.FC = () => {
             <input type="number" className="nv-input" min={0} max={10} value={luggageCount} onChange={(e) => setLuggageCount(Number(e.target.value))} />
           </div>
           <div>
-            <label className="nv-label">Meet & Greet Instructions</label>
-            <input className="nv-input" value={meetGreet} onChange={(e) => setMeetGreet(e.target.value)} />
+            <label className="nv-label">
+              {direction === 'pickup' ? 'Meet & Greet Note' : 'Pickup / Departure Note'}
+            </label>
+            <input
+              className="nv-input"
+              placeholder={direction === 'pickup' ? 'e.g. Hold name board at arrivals' : 'e.g. Gate code or departure time'}
+              value={meetGreet}
+              onChange={(e) => setMeetGreet(e.target.value)}
+            />
           </div>
         </div>
-        <button className="nv-btn nv-btn-primary" onClick={requestAirportRide}>Request Airport Transfer</button>
+        <button className="nv-btn nv-btn-primary" onClick={requestAirportRide}>
+          {direction === 'pickup' ? 'Request Airport Pickup' : 'Request Airport Drop-off'}
+        </button>
       </div>
 
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
@@ -1198,8 +1245,8 @@ export const AirportPage: React.FC = () => {
           city={city}
           height={290}
           markers={[
-            { id: 'ap-pickup', lat: airportStop.lat, lng: airportStop.lng, label: airportStop.address, kind: 'pickup' },
-            { id: 'ap-dest', lat: cityStop.lat, lng: cityStop.lng, label: cityStop.address, kind: 'destination' }
+            { id: 'ap-pickup', lat: pickupStop.lat, lng: pickupStop.lng, label: pickupStop.address, kind: 'pickup' },
+            { id: 'ap-dest', lat: dropoffStop.lat, lng: dropoffStop.lng, label: dropoffStop.address, kind: 'destination' }
           ]}
         />
         <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0', fontSize: '0.84rem', display: 'grid', gap: 6 }}>
