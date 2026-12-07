@@ -12,9 +12,10 @@ import {
   Bookmark,
   History,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Gift
 } from 'lucide-react';
-import { api, getToken } from '../api';
+import { api, getStoredUser, getToken, LoyaltySummary } from '../api';
 import { formatLabel } from '../format';
 import { MapMarker, NovaraMap } from '../components/NovaraMap';
 
@@ -76,8 +77,12 @@ interface ActiveRide {
   messages: Array<{ id: string; sender_name: string; body: string; created_at: string }>;
 }
 
-export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 'history' | 'saved' }> = ({
-  initialTab = 'book'
+export const RidePage: React.FC<{
+  initialTab?: 'book' | 'active' | 'schedule' | 'history' | 'saved';
+  onOpenRegister?: () => void;
+}> = ({
+  initialTab = 'book',
+  onOpenRegister
 }) => {
   const [tab, setTab] = useState(initialTab);
   const [city, setCity] = useState<'Jos' | 'Abuja'>('Jos');
@@ -85,6 +90,17 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
   const [nearbyDrivers, setNearbyDrivers] = useState<Array<{ anonId: string; lat: number; lng: number }>>([]);
   const [savedPlaces, setSavedPlaces] = useState<Array<{ id: string; label: string; address: string; city: string; lat: number; lng: number }>>([]);
   const [history, setHistory] = useState<ActiveRide[]>([]);
+  const [loyalty, setLoyalty] = useState<LoyaltySummary>({
+    enrolled: false,
+    isGuest: true,
+    completedPaidRides: 0,
+    stampsInCycle: 0,
+    ridesUntilFreeRide: 10,
+    freeRideCredits: 0
+  });
+  const [redeemFreeRide, setRedeemFreeRide] = useState(false);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
 
   // Booking form state
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
@@ -153,8 +169,10 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
   };
 
   const loadHistoryAndPlaces = async () => {
-    if (!getToken()) return;
     try {
+      const loy = await api<{ loyalty: LoyaltySummary }>('/api/rides/loyalty');
+      setLoyalty(loy.loyalty);
+      if (!getToken()) return;
       const [h, p] = await Promise.all([
         api<{ rides: ActiveRide[] }>('/api/rides/history'),
         api<{ places: Array<{ id: string; label: string; address: string; city: string; lat: number; lng: number }> }>('/api/rides/saved-places')
@@ -258,26 +276,33 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
     setLoading(true);
     try {
       const endpoint = isScheduled ? '/api/rides/schedule' : '/api/rides/request';
+      const storedUser = getStoredUser();
+      const isGuestBooking = !storedUser || storedUser.isGuest;
       const body = isScheduled
         ? {
             city,
             categoryCode: 'scheduled',
             paymentMethod,
             scheduledFor,
-            stops: buildStops()
+            stops: buildStops(),
+            ...(isGuestBooking ? { guestName: guestName || undefined, guestPhone: guestPhone || undefined } : {})
           }
         : {
             city,
             categoryCode: selectedCategory,
             paymentMethod,
             promoCode: promoCode || undefined,
-            stops: buildStops()
+            redeemFreeRide: loyalty.enrolled && loyalty.freeRideCredits > 0 ? redeemFreeRide : false,
+            stops: buildStops(),
+            ...(isGuestBooking ? { guestName: guestName || undefined, guestPhone: guestPhone || undefined } : {})
           };
 
-      const res = await api<{ ride: ActiveRide; notice?: string }>(endpoint, {
+      const res = await api<{ ride: ActiveRide; notice?: string; loyalty?: LoyaltySummary }>(endpoint, {
         method: 'POST',
         body: JSON.stringify(body)
       });
+      if (res.loyalty) setLoyalty(res.loyalty);
+      setRedeemFreeRide(false);
       setActiveRide(res.ride);
       setNotice(res.notice || `Ride ${res.ride.reference_code} requested! Searching for nearby approved drivers.`);
       setTab('active');
@@ -443,6 +468,45 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
       {error && <div className="nv-banner nv-banner-error">{error}</div>}
       {notice && <div className="nv-banner nv-banner-ok">{notice}</div>}
 
+      {/* Novara Rewards 10-for-1 Loyalty Strip */}
+      <div
+        className="nv-card"
+        style={{
+          padding: '0.9rem 1.15rem',
+          background: loyalty.enrolled ? '#081B2D' : '#F0FDF9',
+          color: loyalty.enrolled ? '#fff' : '#081B2D',
+          border: loyalty.enrolled ? 'none' : '1px solid #A7F3D0',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <Gift size={19} color={loyalty.enrolled ? '#5CF2BE' : '#00B87C'} />
+          {loyalty.enrolled ? (
+            <div style={{ fontSize: '0.85rem' }}>
+              <strong>Novara Rewards:</strong> {loyalty.stampsInCycle}/10 paid rides in current cycle ({loyalty.ridesUntilFreeRide} more for 1 Free Ride)
+              {loyalty.freeRideCredits > 0 && (
+                <span className="nv-badge nv-badge-green" style={{ marginLeft: 8 }}>
+                  {loyalty.freeRideCredits} Free {loyalty.freeRideCredits === 1 ? 'Ride' : 'Rides'} Ready!
+                </span>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.85rem' }}>
+              <strong>Ride instantly with no signup!</strong> Want <strong>1 Free Ride for every 10 rides</strong>? Register a free Novara Rewards account anytime.
+            </div>
+          )}
+        </div>
+        {!loyalty.enrolled && onOpenRegister && (
+          <button type="button" className="nv-btn nv-btn-primary" style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }} onClick={onOpenRegister}>
+            Join Rewards Free
+          </button>
+        )}
+      </div>
+
       {(tab === 'book' || tab === 'schedule') && (
         <div className="nv-grid-2">
           <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
@@ -568,6 +632,26 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
               </div>
             )}
 
+            {!loyalty.enrolled && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.65rem', background: '#F8FAFC', padding: '0.75rem', borderRadius: 12, border: '1px solid #E2E8F0' }}>
+                <div>
+                  <label className="nv-label">Your name (optional guest info)</label>
+                  <input className="nv-input" placeholder="e.g. Musa Danjuma" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+                </div>
+                <div>
+                  <label className="nv-label">Phone (optional, for driver contact)</label>
+                  <input className="nv-input" placeholder="+23480..." value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+                </div>
+              </div>
+            )}
+
+            {loyalty.enrolled && loyalty.freeRideCredits > 0 && tab === 'book' && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#ECFDF5', border: '1px solid #00B87C', padding: '0.7rem 0.85rem', borderRadius: 12, fontSize: '0.86rem', fontWeight: 700, color: '#065F46', cursor: 'pointer' }}>
+                <input type="checkbox" checked={redeemFreeRide} onChange={(e) => setRedeemFreeRide(e.target.checked)} />
+                Redeem 1 Free Loyalty Ride on this trip (Pay ₦0 — {loyalty.freeRideCredits} available)
+              </label>
+            )}
+
             <button className="nv-btn nv-btn-navy" onClick={fetchEstimates} disabled={loading}>
               {loading ? 'Calculating...' : 'Calculate Fare Estimates'}
             </button>
@@ -603,8 +687,17 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                         {est.airportSurcharge > 0 ? ` · Incl. ₦${est.airportSurcharge} airport fee` : ''}
                       </div>
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#081B2D' }}>
-                      ₦{est.totalEstimated.toLocaleString()}
+                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#081B2D', textAlign: 'right' }}>
+                      {redeemFreeRide && loyalty.enrolled && loyalty.freeRideCredits > 0 ? (
+                        <>
+                          <span style={{ textDecoration: 'line-through', color: '#94A3B8', fontSize: '0.82rem', marginRight: 6 }}>
+                            ₦{est.totalEstimated.toLocaleString()}
+                          </span>
+                          <span style={{ color: '#047857' }}>FREE (₦0)</span>
+                        </>
+                      ) : (
+                        `₦${est.totalEstimated.toLocaleString()}`
+                      )}
                     </div>
                   </button>
                 ))}

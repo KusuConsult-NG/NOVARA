@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK (role IN ('customer', 'driver', 'admin', 'terminal_ops', 'fleet_partner')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'inactive')),
   preferred_city TEXT DEFAULT 'Jos',
+  is_guest BOOLEAN NOT NULL DEFAULT FALSE,
+  completed_paid_rides INT NOT NULL DEFAULT 0,
+  free_ride_credits INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -259,6 +262,7 @@ CREATE TABLE IF NOT EXISTS rides (
   cancellation_reason TEXT,
   cancelled_by TEXT,
   share_token TEXT UNIQUE,
+  is_free_loyalty_ride BOOLEAN NOT NULL DEFAULT FALSE,
   metadata_json JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

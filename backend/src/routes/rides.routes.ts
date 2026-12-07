@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { v4 as uuid } from 'uuid';
 import { z } from 'zod';
 import { getDb } from '../db/database.js';
-import { requireAuth } from '../modules/auth/auth.js';
+import { allowGuestOrAuth, getLoyaltySummary, optionalAuth, requireAuth } from '../modules/auth/auth.js';
 import { calculateFareEstimate } from '../modules/pricing/pricing.service.js';
 import { dispatchRideOffers, RideStatus, transitionRideStatus } from '../modules/dispatch/dispatch.service.js';
 import { settleRidePayment } from '../modules/payments/ledger.service.js';
@@ -96,10 +96,32 @@ export function createRidesRouter(): Router {
     res.json({ categories });
   });
 
+  // Loyalty summary ("10 Rides for 1 Free Ride" — registered accounts only)
+  router.get('/loyalty', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({
+        loyalty: {
+          enrolled: false,
+          isGuest: true,
+          completedPaidRides: 0,
+          stampsInCycle: 0,
+          ridesUntilFreeRide: 10,
+          freeRideCredits: 0
+        }
+      });
+      return;
+    }
+    res.json({ loyalty: getLoyaltySummary(req.user.id) });
+  });
+
   // Saved places (Section 39 & 49)
-  router.get('/saved-places', requireAuth, (req, res) => {
+  router.get('/saved-places', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({ places: [] });
+      return;
+    }
     const db = getDb();
-    const places = db.prepare('SELECT * FROM saved_places WHERE user_id = ? ORDER BY created_at DESC').all(req.user!.id);
+    const places = db.prepare('SELECT * FROM saved_places WHERE user_id = ? ORDER BY created_at DESC').all(req.user.id);
     res.json({ places });
   });
 
@@ -130,8 +152,8 @@ export function createRidesRouter(): Router {
     res.status(201).json({ place: db.prepare('SELECT * FROM saved_places WHERE id = ?').get(id) });
   });
 
-  // POST /api/rides/estimate (Section 63)
-  router.post('/estimate', requireAuth, (req, res) => {
+  // POST /api/rides/estimate (Section 63 — open to guests & registered riders alike)
+  router.post('/estimate', optionalAuth, (req, res) => {
     const schema = z.object({
       city: z.string().default('Jos'),
       categoryCode: z.string().optional(),
@@ -148,7 +170,7 @@ export function createRidesRouter(): Router {
       const db = getDb();
       if (parsed.data.categoryCode) {
         const estimate = calculateFareEstimate({
-          customerUserId: req.user!.id,
+          customerUserId: req.user?.id,
           city: parsed.data.city,
           categoryCode: parsed.data.categoryCode,
           stops: parsed.data.stops,
@@ -168,7 +190,7 @@ export function createRidesRouter(): Router {
         try {
           estimates.push(
             calculateFareEstimate({
-              customerUserId: req.user!.id,
+              customerUserId: req.user?.id,
               city: parsed.data.city,
               categoryCode: cat.code,
               stops: parsed.data.stops,
@@ -190,8 +212,8 @@ export function createRidesRouter(): Router {
     }
   });
 
-  // POST /api/rides/request (Section 63)
-  router.post('/request', requireAuth, (req, res) => {
+  // POST /api/rides/request (Section 63 — works without registration; registered riders earn/redeem 10-for-1 free rides)
+  router.post('/request', allowGuestOrAuth, (req, res) => {
     const schema = z.object({
       city: z.string().default('Jos'),
       categoryCode: z.string().default('economy'),
@@ -199,6 +221,9 @@ export function createRidesRouter(): Router {
       paymentMethod: z.enum(['cash', 'debit_card', 'bank_transfer', 'wallet', 'corporate', 'promo_credits']).default('cash'),
       stops: z.array(stopSchema).min(2),
       promoCode: z.string().optional(),
+      redeemFreeRide: z.boolean().optional(),
+      guestName: z.string().optional(),
+      guestPhone: z.string().optional(),
       itineraryId: z.string().optional(),
       metadata: z.record(z.unknown()).optional()
     });
@@ -208,6 +233,23 @@ export function createRidesRouter(): Router {
       return;
     }
     try {
+      const db = getDb();
+      let isFreeLoyaltyRide = false;
+      if (parsed.data.redeemFreeRide) {
+        if (req.user!.isGuest) {
+          res.status(403).json({ error: 'Register a free Novara Rewards account to earn and redeem 10-for-1 free rides' });
+          return;
+        }
+        const dec = db
+          .prepare(`UPDATE users SET free_ride_credits = free_ride_credits - 1, updated_at = datetime('now') WHERE id = ? AND is_guest = 0 AND free_ride_credits >= 1`)
+          .run(req.user!.id);
+        if (dec.changes === 0) {
+          res.status(400).json({ error: 'No free ride credits available yet (complete 10 paid rides to earn 1 free ride)' });
+          return;
+        }
+        isFreeLoyaltyRide = true;
+      }
+
       const estimate = calculateFareEstimate({
         customerUserId: req.user!.id,
         city: parsed.data.city,
@@ -217,11 +259,16 @@ export function createRidesRouter(): Router {
         isAirportOverride: parsed.data.serviceType === 'airport'
       });
 
-      const db = getDb();
       const requestId = uuid();
       const rideId = uuid();
       const refCode = `NVR-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
       const pin = generatePin();
+      const effectivePaymentMethod = isFreeLoyaltyRide ? 'promo_credits' : parsed.data.paymentMethod;
+      const effectiveEstimatedFare = isFreeLoyaltyRide ? 0 : estimate.totalEstimated;
+      const mergedMetadata = {
+        ...(parsed.data.metadata || {}),
+        ...(isFreeLoyaltyRide ? { originalEstimatedFare: estimate.totalEstimated, freeLoyaltyRide: true } : {})
+      };
 
       db.prepare(
         `INSERT INTO ride_requests (id, customer_user_id, city, category_code, service_type, payment_method, promo_code, fare_estimate_id, status, itinerary_id)
@@ -232,15 +279,15 @@ export function createRidesRouter(): Router {
         parsed.data.city,
         parsed.data.categoryCode,
         parsed.data.serviceType,
-        parsed.data.paymentMethod,
+        effectivePaymentMethod,
         parsed.data.promoCode || null,
         estimate.estimateId,
         parsed.data.itineraryId || null
       );
 
       db.prepare(
-        `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn, metadata_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?)`
+        `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn, is_free_loyalty_ride, metadata_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?)`
       ).run(
         rideId,
         requestId,
@@ -250,9 +297,10 @@ export function createRidesRouter(): Router {
         parsed.data.categoryCode,
         parsed.data.serviceType,
         pin,
-        parsed.data.paymentMethod,
-        estimate.totalEstimated,
-        parsed.data.metadata ? JSON.stringify(parsed.data.metadata) : null
+        effectivePaymentMethod,
+        effectiveEstimatedFare,
+        isFreeLoyaltyRide ? 1 : 0,
+        Object.keys(mergedMetadata).length > 0 ? JSON.stringify(mergedMetadata) : null
       );
 
       const insertStop = db.prepare(
@@ -266,24 +314,30 @@ export function createRidesRouter(): Router {
 
       db.prepare(
         `INSERT INTO ride_status_events (id, ride_id, from_status, to_status, actor_user_id, note)
-         VALUES (?, ?, NULL, 'requested', ?, 'Customer requested ride')`
-      ).run(uuid(), rideId, req.user!.id);
+         VALUES (?, ?, NULL, 'requested', ?, ?)`
+      ).run(uuid(), rideId, req.user!.id, isFreeLoyaltyRide ? 'Customer requested ride (10-for-1 Free Loyalty Ride)' : 'Customer requested ride');
 
       const dispatchResult = dispatchRideOffers(rideId);
+      // If no driver was available on a redeemed free ride, restore the credit immediately
+      if (isFreeLoyaltyRide && !dispatchResult.dispatched) {
+        db.prepare(`UPDATE users SET free_ride_credits = free_ride_credits + 1 WHERE id = ?`).run(req.user!.id);
+      }
       emitToAdminOps('ride:created', { rideId, city: parsed.data.city, categoryCode: parsed.data.categoryCode });
 
       res.status(201).json({
         ride: hydrateRide(rideId),
-        estimate,
-        dispatch: dispatchResult
+        estimate: isFreeLoyaltyRide ? { ...estimate, discount: estimate.totalEstimated, totalEstimated: 0 } : estimate,
+        dispatch: dispatchResult,
+        loyalty: getLoyaltySummary(req.user!.id),
+        ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
       });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
     }
   });
 
-  // POST /api/rides/schedule (Section 49 & 63)
-  router.post('/schedule', requireAuth, (req, res) => {
+  // POST /api/rides/schedule (Section 49 & 63 — works for guests & registered riders)
+  router.post('/schedule', allowGuestOrAuth, (req, res) => {
     const schema = z.object({
       city: z.string().default('Jos'),
       categoryCode: z.string().default('scheduled'),
@@ -346,7 +400,8 @@ export function createRidesRouter(): Router {
       res.status(201).json({
         ride: hydrateRide(rideId),
         estimate,
-        notice: 'This is a scheduled booking request. Driver assignment is confirmed prior to pickup time.'
+        notice: 'This is a scheduled booking request. Driver assignment is confirmed prior to pickup time.',
+        ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
       });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
@@ -354,7 +409,11 @@ export function createRidesRouter(): Router {
   });
 
   // GET /api/rides/active (Section 63)
-  router.get('/active', requireAuth, (req, res) => {
+  router.get('/active', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({ ride: null });
+      return;
+    }
     const db = getDb();
     const active = db
       .prepare(
@@ -363,17 +422,21 @@ export function createRidesRouter(): Router {
            AND status IN ('requested','searching_for_driver','driver_assigned','driver_approaching','driver_arrived','waiting_for_passenger','passenger_verified','ride_in_progress','ride_completed','payment_pending')
          ORDER BY created_at DESC LIMIT 1`
       )
-      .get(req.user!.id) as { id: string } | undefined;
+      .get(req.user.id) as { id: string } | undefined;
 
     res.json({ ride: active ? hydrateRide(active.id) : null });
   });
 
   // GET /api/rides/history (Section 63)
-  router.get('/history', requireAuth, (req, res) => {
+  router.get('/history', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({ rides: [] });
+      return;
+    }
     const db = getDb();
     const rows = db
       .prepare('SELECT id FROM rides WHERE customer_user_id = ? ORDER BY created_at DESC LIMIT 50')
-      .all(req.user!.id) as Array<{ id: string }>;
+      .all(req.user.id) as Array<{ id: string }>;
     res.json({ rides: rows.map((r) => hydrateRide(r.id)) });
   });
 
@@ -458,6 +521,9 @@ export function createRidesRouter(): Router {
         req.user!.role,
         ride.id
       );
+      if ((ride as unknown as { is_free_loyalty_ride?: number }).is_free_loyalty_ride === 1 && ride.status !== 'no_driver_available') {
+        db.prepare(`UPDATE users SET free_ride_credits = free_ride_credits + 1 WHERE id = ?`).run(ride.customer_user_id);
+      }
       if (ride.driver_user_id) {
         db.prepare(`UPDATE driver_availability SET is_available = 1, current_ride_id = NULL, idle_since = datetime('now') WHERE driver_user_id = ?`).run(
           ride.driver_user_id

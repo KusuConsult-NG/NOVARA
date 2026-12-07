@@ -506,4 +506,158 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.equal(deepDriverDocs.status, 200);
     assert.ok((await deepDriverDocs.text()).includes('<div id="root">'));
   });
+
+  await t.test('23. Guest zero-registration ride booking & Registered 10-for-1 Free Ride Loyalty Program', async () => {
+    // 1. Unauthenticated guest can estimate & book a ride WITHOUT registering
+    const guestEst = await req<{ estimates: Array<{ totalEstimated: number }> }>('/api/rides/estimate', {
+      method: 'POST',
+      body: {
+        city: 'Jos',
+        stops: [
+          { address: 'Rayfield, Jos', lat: 9.8524, lng: 8.9022 },
+          { address: 'Terminus, Jos', lat: 9.9182, lng: 8.8895 }
+        ]
+      }
+    });
+    assert.equal(guestEst.status, 200);
+    assert.ok(guestEst.data.estimates.length >= 4);
+
+    // Ensure driver 1 is free of any earlier test rides and online in Jos
+    getDb().prepare(`UPDATE rides SET status = 'cancelled' WHERE driver_user_id = 'u-driver-1' AND status NOT IN ('paid','cancelled')`).run();
+    getDb().prepare(`UPDATE driver_availability SET is_online = 1, is_available = 1, current_ride_id = NULL, location_stale = 0, last_location_at = ?, last_heartbeat_at = ? WHERE driver_user_id = 'u-driver-1'`).run(new Date().toISOString(), new Date().toISOString());
+
+    const guestRide = await req<{
+      ride: { id: string; verification_pin: string };
+      guestToken: string;
+      guestUser: { id: string; isGuest: boolean };
+      loyalty: { enrolled: boolean; freeRideCredits: number };
+    }>('/api/rides/request', {
+      method: 'POST',
+      body: {
+        city: 'Jos',
+        categoryCode: 'economy',
+        paymentMethod: 'cash',
+        guestName: 'Walk-in Guest Rider',
+        guestPhone: '+2348055512345',
+        stops: [
+          { address: 'Rayfield, Jos', lat: 9.8524, lng: 8.9022 },
+          { address: 'Terminus, Jos', lat: 9.9182, lng: 8.8895 }
+        ]
+      }
+    });
+    assert.equal(guestRide.status, 201);
+    assert.ok(guestRide.data.guestToken, 'Guest booking must return an automatic guest session token');
+    assert.equal(guestRide.data.guestUser.isGuest, true);
+    assert.equal(guestRide.data.loyalty.enrolled, false);
+
+    // Guest cannot redeem free loyalty rides without registering
+    const guestRedeem = await req('/api/rides/request', {
+      method: 'POST',
+      token: guestRide.data.guestToken,
+      body: {
+        city: 'Jos',
+        categoryCode: 'economy',
+        redeemFreeRide: true,
+        stops: [
+          { address: 'Rayfield, Jos', lat: 9.8524, lng: 8.9022 },
+          { address: 'Terminus, Jos', lat: 9.9182, lng: 8.8895 }
+        ]
+      }
+    });
+    assert.equal(guestRedeem.status, 403);
+
+    // Guest upgrades in-place to a registered Novara Rewards account (preserving user ID & ride history!)
+    const upgraded = await req<{ token: string; user: { id: string; isGuest: boolean }; loyalty: { enrolled: boolean } }>('/api/auth/register', {
+      method: 'POST',
+      token: guestRide.data.guestToken,
+      body: {
+        fullName: 'Upgraded Loyalty Member',
+        email: 'loyaltymember@novara.ng',
+        phone: '+2348055512345',
+        password: 'password123',
+        role: 'customer',
+        preferredCity: 'Jos'
+      }
+    });
+    assert.equal(upgraded.status, 201);
+    assert.equal(upgraded.data.user.id, guestRide.data.guestUser.id, 'In-place guest upgrade must preserve user ID and ride history');
+    assert.equal(upgraded.data.user.isGuest, false);
+    assert.equal(upgraded.data.loyalty.enrolled, true);
+
+    // Cancel the earlier pending guest ride so we can test 10th paid ride -> 1 Free Ride cleanly
+    await req(`/api/rides/${guestRide.data.ride.id}/cancel`, { method: 'POST', token: upgraded.data.token });
+    getDb().prepare(`UPDATE driver_availability SET is_online = 1, is_available = 1, current_ride_id = NULL, location_stale = 0, last_location_at = ? WHERE driver_user_id = 'u-driver-1'`).run(new Date().toISOString());
+
+    // Set member to 9 completed paid rides, then complete & pay their 10th ride -> earns +1 Free Ride!
+    getDb().prepare(`UPDATE users SET completed_paid_rides = 9, free_ride_credits = 0 WHERE id = ?`).run(upgraded.data.user.id);
+
+    const tenthReq = await req<{ ride: { id: string; verification_pin: string } }>('/api/rides/request', {
+      method: 'POST',
+      token: upgraded.data.token,
+      body: {
+        city: 'Jos',
+        categoryCode: 'economy',
+        paymentMethod: 'debit_card',
+        stops: [
+          { address: 'Rayfield, Jos', lat: 9.8524, lng: 8.9022 },
+          { address: 'Terminus, Jos', lat: 9.9182, lng: 8.8895 }
+        ]
+      }
+    });
+    const offers10 = await req<{ offers: Array<{ id: string; ride_id: string }> }>('/api/driver/ride-offers', { token: driver1Token });
+    const off10 = offers10.data.offers.find((o) => o.ride_id === tenthReq.data.ride.id)!;
+    await req(`/api/driver/ride-offers/${off10.id}/accept`, { method: 'POST', token: driver1Token });
+    await req(`/api/driver/rides/${tenthReq.data.ride.id}/arrived`, { method: 'POST', token: driver1Token });
+    await req(`/api/driver/rides/${tenthReq.data.ride.id}/verify-pin`, { method: 'POST', token: driver1Token, body: { pin: tenthReq.data.ride.verification_pin } });
+    await req(`/api/driver/rides/${tenthReq.data.ride.id}/start`, { method: 'POST', token: driver1Token });
+    await req(`/api/driver/rides/${tenthReq.data.ride.id}/complete`, { method: 'POST', token: driver1Token });
+    const pay10 = await req<{ settlement: { loyaltyRewardEarned: boolean } }>(`/api/rides/${tenthReq.data.ride.id}/pay`, {
+      method: 'POST',
+      token: upgraded.data.token
+    });
+    assert.equal(pay10.status, 200);
+    assert.equal(pay10.data.settlement.loyaltyRewardEarned, true, '10th paid ride must unlock 1 Free Ride credit');
+
+    const loyAfter10 = await req<{ loyalty: { completedPaidRides: number; freeRideCredits: number } }>('/api/rides/loyalty', {
+      token: upgraded.data.token
+    });
+    assert.equal(loyAfter10.data.loyalty.completedPaidRides, 10);
+    assert.equal(loyAfter10.data.loyalty.freeRideCredits, 1);
+
+    // Redeem the 1 Free Ride on the 11th trip -> customer pays ₦0 while driver still earns net fare!
+    const driverBalBefore = (await req<{ balance: { available_earnings_ngn: number } }>('/api/driver/earnings', { token: driver1Token })).data.balance.available_earnings_ngn;
+
+    const freeReq = await req<{ ride: { id: string; verification_pin: string; estimated_fare_ngn: number } }>('/api/rides/request', {
+      method: 'POST',
+      token: upgraded.data.token,
+      body: {
+        city: 'Jos',
+        categoryCode: 'economy',
+        redeemFreeRide: true,
+        stops: [
+          { address: 'Rayfield, Jos', lat: 9.8524, lng: 8.9022 },
+          { address: 'Terminus, Jos', lat: 9.9182, lng: 8.8895 }
+        ]
+      }
+    });
+    assert.equal(freeReq.status, 201);
+    assert.equal(freeReq.data.ride.estimated_fare_ngn, 0, 'Redeemed loyalty free ride must cost customer ₦0');
+
+    const offers11 = await req<{ offers: Array<{ id: string; ride_id: string }> }>('/api/driver/ride-offers', { token: driver1Token });
+    const off11 = offers11.data.offers.find((o) => o.ride_id === freeReq.data.ride.id)!;
+    await req(`/api/driver/ride-offers/${off11.id}/accept`, { method: 'POST', token: driver1Token });
+    await req(`/api/driver/rides/${freeReq.data.ride.id}/arrived`, { method: 'POST', token: driver1Token });
+    await req(`/api/driver/rides/${freeReq.data.ride.id}/verify-pin`, { method: 'POST', token: driver1Token, body: { pin: freeReq.data.ride.verification_pin } });
+    await req(`/api/driver/rides/${freeReq.data.ride.id}/start`, { method: 'POST', token: driver1Token });
+    const compFree = await req<{ finalFare: number; ride: { status: string } }>(`/api/driver/rides/${freeReq.data.ride.id}/complete`, {
+      method: 'POST',
+      token: driver1Token
+    });
+    assert.equal(compFree.status, 200);
+    assert.equal(compFree.data.finalFare, 0);
+    assert.equal(compFree.data.ride.status, 'paid');
+
+    const driverBalAfter = (await req<{ balance: { available_earnings_ngn: number } }>('/api/driver/earnings', { token: driver1Token })).data.balance.available_earnings_ngn;
+    assert.ok(driverBalAfter > driverBalBefore, 'Driver must still earn net payout on a redeemed loyalty free ride');
+  });
 });

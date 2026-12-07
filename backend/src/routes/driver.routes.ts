@@ -586,16 +586,20 @@ export function createDriverRouter(): Router {
       return;
     }
     try {
-      const { finalFare, fareDifferenceReason } = calculateFinalFare({
-        city: ride.city,
-        categoryCode: ride.category_code,
-        estimatedFare: ride.estimated_fare_ngn,
-        waitingMinutes: typeof req.body?.waitingMinutes === 'number' ? req.body.waitingMinutes : 0,
-        actualDistanceKm: typeof req.body?.actualDistanceKm === 'number' ? req.body.actualDistanceKm : undefined,
-        actualDurationMins: typeof req.body?.actualDurationMins === 'number' ? req.body.actualDurationMins : undefined,
-        estimatedDistanceKm: typeof req.body?.estimatedDistanceKm === 'number' ? req.body.estimatedDistanceKm : undefined,
-        estimatedDurationMins: typeof req.body?.estimatedDurationMins === 'number' ? req.body.estimatedDurationMins : undefined
-      });
+      const isFreeLoyalty = (ride as unknown as { is_free_loyalty_ride?: number }).is_free_loyalty_ride === 1;
+      const computed = isFreeLoyalty
+        ? { finalFare: 0, fareDifferenceReason: 'Novara Rewards 10-for-1 Free Ride redeemed (₦0)' }
+        : calculateFinalFare({
+            city: ride.city,
+            categoryCode: ride.category_code,
+            estimatedFare: ride.estimated_fare_ngn,
+            waitingMinutes: typeof req.body?.waitingMinutes === 'number' ? req.body.waitingMinutes : 0,
+            actualDistanceKm: typeof req.body?.actualDistanceKm === 'number' ? req.body.actualDistanceKm : undefined,
+            actualDurationMins: typeof req.body?.actualDurationMins === 'number' ? req.body.actualDurationMins : undefined,
+            estimatedDistanceKm: typeof req.body?.estimatedDistanceKm === 'number' ? req.body.estimatedDistanceKm : undefined,
+            estimatedDurationMins: typeof req.body?.estimatedDurationMins === 'number' ? req.body.estimatedDurationMins : undefined
+          });
+      const { finalFare, fareDifferenceReason } = computed;
 
       transitionRideStatus({ rideId: ride.id, toStatus: 'ride_completed', actorUserId: req.user!.id, note: 'Journey completed' });
       db.prepare(`UPDATE rides SET final_fare_ngn = ?, fare_difference_reason = ?, waiting_minutes = ? WHERE id = ?`).run(
@@ -613,13 +617,13 @@ export function createDriverRouter(): Router {
 
       transitionRideStatus({ rideId: ride.id, toStatus: 'payment_pending', actorUserId: req.user!.id, note: 'Awaiting payment confirmation' });
 
-      // If driver confirms cash collected on completion, settle immediately
+      // Settle immediately if cash confirmed OR if this is a 10-for-1 Free Loyalty Ride
       let settlement = null;
-      if (req.body?.confirmCashPayment && ride.payment_method === 'cash') {
+      if (isFreeLoyalty || (req.body?.confirmCashPayment && ride.payment_method === 'cash')) {
         settlement = settleRidePayment({
           rideId: ride.id,
-          paymentEventId: `cash-${ride.id}`,
-          paymentMethod: 'cash',
+          paymentEventId: isFreeLoyalty ? `loyalty-free-${ride.id}` : `cash-${ride.id}`,
+          paymentMethod: isFreeLoyalty ? 'promo_credits' : 'cash',
           amountNgn: finalFare
         });
       }

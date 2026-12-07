@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { v4 as uuid } from 'uuid';
 import { z } from 'zod';
 import { getDb } from '../db/database.js';
-import { requireAuth } from '../modules/auth/auth.js';
+import { allowGuestOrAuth, optionalAuth, requireAuth } from '../modules/auth/auth.js';
 import { calculateFareEstimate } from '../modules/pricing/pricing.service.js';
 import { dispatchRideOffers } from '../modules/dispatch/dispatch.service.js';
 import { CITY_LANDMARKS } from '../lib/geo.js';
@@ -29,7 +29,7 @@ export function createMobilityRouter(): Router {
     res.json({ trips });
   });
 
-  router.post('/intercity/book', requireAuth, (req, res) => {
+  router.post('/intercity/book', allowGuestOrAuth, (req, res) => {
     const schema = z.object({
       tripId: z.string(),
       passengerName: z.string().min(2),
@@ -113,10 +113,19 @@ export function createMobilityRouter(): Router {
     }
 
     const booking = db.prepare('SELECT * FROM intercity_bookings WHERE id = ?').get(bookingId);
-    res.status(201).json({ itineraryId, booking, pickupRide });
+    res.status(201).json({
+      itineraryId,
+      booking,
+      pickupRide,
+      ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
+    });
   });
 
-  router.get('/intercity/my-bookings', requireAuth, (req, res) => {
+  router.get('/intercity/my-bookings', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({ bookings: [] });
+      return;
+    }
     const bookings = getDb()
       .prepare(
         `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type
@@ -132,7 +141,7 @@ export function createMobilityRouter(): Router {
   // =========================================================================
   // ON-DEMAND PARCEL DELIVERY (Section 61 — shares dispatch engine)
   // =========================================================================
-  router.post('/delivery/request', requireAuth, (req, res) => {
+  router.post('/delivery/request', allowGuestOrAuth, (req, res) => {
     const schema = z.object({
       city: z.string().default('Jos'),
       pickupAddress: z.string().min(2),
@@ -196,7 +205,8 @@ export function createMobilityRouter(): Router {
         ride: db.prepare('SELECT * FROM rides WHERE id = ?').get(rideId),
         parcel: db.prepare('SELECT * FROM parcel_deliveries WHERE id = ?').get(parcelId),
         estimate: { ...estimate, sizeSurcharge, totalEstimated },
-        dispatch
+        dispatch,
+        ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
       });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
@@ -206,7 +216,7 @@ export function createMobilityRouter(): Router {
   // =========================================================================
   // PRIVATE CHARTER REQUESTS
   // =========================================================================
-  router.post('/charter/request', requireAuth, (req, res) => {
+  router.post('/charter/request', allowGuestOrAuth, (req, res) => {
     const schema = z.object({
       city: z.string().default('Jos'),
       vehicleType: z.string().min(2),
@@ -229,10 +239,17 @@ export function createMobilityRouter(): Router {
       `INSERT INTO charter_requests (id, customer_user_id, city, vehicle_type, pickup_address, destination_address, trip_date, duration_hours, passengers, notes, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested')`
     ).run(id, req.user!.id, d.city, d.vehicleType, d.pickupAddress, d.destinationAddress, d.tripDate, d.durationHours, d.passengers, d.notes || null);
-    res.status(201).json({ charter: db.prepare('SELECT * FROM charter_requests WHERE id = ?').get(id) });
+    res.status(201).json({
+      charter: db.prepare('SELECT * FROM charter_requests WHERE id = ?').get(id),
+      ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})
+    });
   });
 
-  router.get('/charter/my-requests', requireAuth, (req, res) => {
+  router.get('/charter/my-requests', optionalAuth, (req, res) => {
+    if (!req.user) {
+      res.json({ charters: [] });
+      return;
+    }
     res.json({
       charters: getDb().prepare('SELECT * FROM charter_requests WHERE customer_user_id = ? ORDER BY created_at DESC').all(req.user!.id)
     });

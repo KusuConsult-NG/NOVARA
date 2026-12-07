@@ -6,6 +6,16 @@ export interface AuthUser {
   fullName: string;
   role: 'customer' | 'driver' | 'admin' | 'terminal_ops' | 'fleet_partner';
   preferredCity: string;
+  isGuest?: boolean;
+}
+
+export interface LoyaltySummary {
+  enrolled: boolean;
+  isGuest: boolean;
+  completedPaidRides: number;
+  stampsInCycle: number;
+  ridesUntilFreeRide: number;
+  freeRideCredits: number;
 }
 
 export function getToken(): string | null {
@@ -15,6 +25,7 @@ export function getToken(): string | null {
 export function setSession(token: string, user: AuthUser): void {
   localStorage.setItem('novara_token', token);
   localStorage.setItem('novara_user', JSON.stringify(user));
+  window.dispatchEvent(new CustomEvent('novara:session'));
 }
 
 export function getStoredUser(): AuthUser | null {
@@ -30,6 +41,7 @@ export function getStoredUser(): AuthUser | null {
 export function clearSession(): void {
   localStorage.removeItem('novara_token');
   localStorage.removeItem('novara_user');
+  window.dispatchEvent(new CustomEvent('novara:session'));
 }
 
 export async function api<T = Record<string, unknown>>(
@@ -49,6 +61,13 @@ export async function api<T = Record<string, unknown>>(
   if (!res.ok) {
     throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
   }
+
+  // Automatically persist guest session when a guest rider books without registering
+  const maybeGuest = data as { guestToken?: string; guestUser?: AuthUser };
+  if (maybeGuest.guestToken && maybeGuest.guestUser) {
+    setSession(maybeGuest.guestToken, maybeGuest.guestUser);
+  }
+
   return data as T;
 }
 

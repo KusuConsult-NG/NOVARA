@@ -87,6 +87,7 @@ export function settleRidePayment(params: {
   platformCommission: number;
   driverEarnings: number;
   fleetEarnings: number;
+  loyaltyRewardEarned?: boolean;
 } {
   const db = getDb();
   const baseKey = `ride:${params.rideId}:settlement`;
@@ -109,6 +110,8 @@ export function settleRidePayment(params: {
         platform_commission_ngn: number | null;
         driver_earnings_ngn: number | null;
         fleet_earnings_ngn: number | null;
+        is_free_loyalty_ride: number;
+        metadata_json: string | null;
       }
     | undefined;
 
@@ -128,14 +131,28 @@ export function settleRidePayment(params: {
     };
   }
 
-  const fare = params.amountNgn || ride.final_fare_ngn || ride.estimated_fare_ngn;
-  const split = computeCommission({
-    grossFare: fare,
+  const isFreeLoyalty = ride.is_free_loyalty_ride === 1;
+  let originalEst = 0;
+  if (isFreeLoyalty && ride.metadata_json) {
+    try {
+      originalEst = Number((JSON.parse(ride.metadata_json) as { originalEstimatedFare?: number }).originalEstimatedFare || 0);
+    } catch {
+      originalEst = 0;
+    }
+  }
+
+  const fare = isFreeLoyalty ? 0 : (params.amountNgn ?? ride.final_fare_ngn ?? ride.estimated_fare_ngn);
+  const commissionBasis = isFreeLoyalty ? (originalEst || 1500) : fare;
+  const rawSplit = computeCommission({
+    grossFare: commissionBasis,
     city: ride.city,
     categoryCode: ride.category_code,
     driverUserId: ride.driver_user_id,
     fleetPartnerId: ride.fleet_partner_id
   });
+  const split = isFreeLoyalty
+    ? { ...rawSplit, platformCommission: 0 }
+    : rawSplit;
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -159,18 +176,34 @@ export function settleRidePayment(params: {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    // 1. Customer fare entry
+    // 1. Customer fare entry (₦0 when redeeming a 10-for-1 Free Loyalty Ride)
     insertLedger.run(
       uuid(),
       `${baseKey}:customer_fare`,
       ride.id,
       ride.customer_user_id,
       'customer_fare',
-      params.paymentMethod,
+      isFreeLoyalty ? 'promo_credits' : params.paymentMethod,
       fare,
       'debit',
-      `Ride fare (${params.paymentMethod}) [event:${params.paymentEventId}]`
+      isFreeLoyalty
+        ? `Novara Rewards Free Ride redeemed (10-for-1 loyalty benefit)`
+        : `Ride fare (${params.paymentMethod}) [event:${params.paymentEventId}]`
     );
+
+    if (isFreeLoyalty) {
+      insertLedger.run(
+        uuid(),
+        `${baseKey}:loyalty_discount`,
+        ride.id,
+        ride.customer_user_id,
+        'discount',
+        'promo_credits',
+        commissionBasis,
+        'debit',
+        `Novara-sponsored 10-for-1 Free Ride subsidy`
+      );
+    }
 
     // 2. Platform commission entry
     insertLedger.run(
@@ -219,7 +252,7 @@ export function settleRidePayment(params: {
     // Ensure driver_balances row exists
     db.prepare('INSERT OR IGNORE INTO driver_balances (driver_user_id) VALUES (?)').run(ride.driver_user_id);
 
-    if (params.paymentMethod === 'cash') {
+    if (!isFreeLoyalty && params.paymentMethod === 'cash') {
       // Cash ride: driver collected full cash fare, owes Novara the platform commission (Section 52)
       insertLedger.run(
         uuid(),
@@ -277,10 +310,35 @@ export function settleRidePayment(params: {
        WHERE id = ?`
     ).run(fare, split.platformCommission, split.driverEarnings, split.fleetEarnings, ride.id);
 
+    // 5. Loyalty accrual: Registered riders (is_guest = 0) earn +1 stamp per paid ride; every 10th ride grants +1 Free Ride!
+    let loyaltyRewardEarned = false;
+    if (!isFreeLoyalty) {
+      const cust = db
+        .prepare('SELECT is_guest, completed_paid_rides FROM users WHERE id = ?')
+        .get(ride.customer_user_id) as { is_guest: number; completed_paid_rides: number } | undefined;
+      if (cust && cust.is_guest === 0) {
+        const nextCount = cust.completed_paid_rides + 1;
+        const freeCreditDelta = nextCount % 10 === 0 ? 1 : 0;
+        loyaltyRewardEarned = freeCreditDelta > 0;
+        db.prepare(
+          `UPDATE users
+           SET completed_paid_rides = ?,
+               free_ride_credits = free_ride_credits + ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(nextCount, freeCreditDelta, ride.customer_user_id);
+      }
+    }
+
     db.prepare(
       `INSERT INTO ride_status_events (id, ride_id, from_status, to_status, actor_user_id, note)
        VALUES (?, ?, 'payment_pending', 'paid', ?, ?)`
-    ).run(uuid(), ride.id, ride.customer_user_id, `Payment verified via ${params.paymentMethod}`);
+    ).run(
+      uuid(),
+      ride.id,
+      ride.customer_user_id,
+      isFreeLoyalty ? 'Settled via Novara Rewards Free Ride credit' : `Payment verified via ${params.paymentMethod}`
+    );
 
     db.exec('COMMIT');
 
@@ -288,7 +346,8 @@ export function settleRidePayment(params: {
       alreadySettled: false,
       platformCommission: split.platformCommission,
       driverEarnings: split.driverEarnings,
-      fleetEarnings: split.fleetEarnings
+      fleetEarnings: split.fleetEarnings,
+      loyaltyRewardEarned
     };
   } catch (err) {
     db.exec('ROLLBACK');

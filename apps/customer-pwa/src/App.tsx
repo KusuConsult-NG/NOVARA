@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Home, Car, Bus, Package, Plane, LayoutDashboard, Shield } from 'lucide-react';
+import { LogOut, WifiOff, Download, Home, Car, Bus, Package, Plane, LayoutDashboard, Shield, Gift } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -86,16 +86,19 @@ const Shell: React.FC = () => {
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
+    const onSession = () => setUser(getStoredUser());
     const onInstall = (e: Event) => {
       e.preventDefault();
       setInstallEvent(e as BeforeInstallPromptEvent);
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('novara:session', onSession);
     window.addEventListener('beforeinstallprompt', onInstall);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('novara:session', onSession);
       window.removeEventListener('beforeinstallprompt', onInstall);
     };
   }, []);
@@ -178,7 +181,7 @@ const Shell: React.FC = () => {
               <Download size={14} style={{ verticalAlign: 'middle' }} /> Install
             </button>
           )}
-          {user ? (
+          {user && !user.isGuest ? (
             <button
               onClick={logout}
               style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}
@@ -187,7 +190,15 @@ const Shell: React.FC = () => {
               {user.fullName.split(' ')[0]} · {formatLabel(user.role)} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
             </button>
           ) : (
-            <button onClick={() => setShowAuth(true)} style={{ background: '#00B87C', color: '#fff' }}>Sign In</button>
+            <button
+              onClick={() => {
+                setAuthMode('register');
+                setShowAuth(true);
+              }}
+              style={{ background: '#00B87C', color: '#fff' }}
+            >
+              <Gift size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Join Rewards / Sign In
+            </button>
           )}
         </nav>
       </header>
@@ -202,8 +213,11 @@ const Shell: React.FC = () => {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,27,45,0.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1rem' }}>
           <div className="nv-card" style={{ width: '100%', maxWidth: 430, display: 'grid', gap: '0.8rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>{authMode === 'login' ? 'Sign in to Novara' : 'Create Novara Account'}</h3>
+              <h3 style={{ margin: 0 }}>{authMode === 'login' ? 'Sign in to Novara' : 'Join Novara Rewards (10 = 1 Free)'}</h3>
               <button className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem' }} onClick={() => setShowAuth(false)}>✕</button>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#047857', background: '#ECFDF5', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
+              No account is required to book a ride. Register free to earn <strong>1 Free Ride for every 10 completed rides</strong>!
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button className={`nv-btn ${authMode === 'login' ? 'nv-btn-navy' : 'nv-btn-outline'}`} style={{ flex: 1, padding: '0.42rem' }} onClick={() => setAuthMode('login')}>Sign In</button>
@@ -240,21 +254,37 @@ const Shell: React.FC = () => {
         </div>
       )}
 
-      <main className="nv-container" key={user?.id || 'guest'}>
+      <main className="nv-container" key={user?.isGuest ? 'guest-rider' : user?.id || 'guest'}>
         <Routes>
-          <Route path="/" element={<HomePage isAdmin={canSeeAdmin} onOpenPortalSignIn={() => setShowAuth(true)} />} />
+          <Route
+            path="/"
+            element={
+              <HomePage
+                isAdmin={canSeeAdmin}
+                isRegistered={Boolean(user && !user.isGuest)}
+                onOpenPortalSignIn={() => {
+                  setAuthMode('login');
+                  setShowAuth(true);
+                }}
+                onOpenRegister={() => {
+                  setAuthMode('register');
+                  setShowAuth(true);
+                }}
+              />
+            }
+          />
           {/* Customer Ride-Hailing Routes (Section 65) */}
-          <Route path="/ride" element={<RidePage initialTab="book" />} />
-          <Route path="/ride/destination" element={<RidePage initialTab="book" />} />
-          <Route path="/ride/estimate" element={<RidePage initialTab="book" />} />
-          <Route path="/ride/select-vehicle" element={<RidePage initialTab="book" />} />
-          <Route path="/ride/searching" element={<RidePage initialTab="active" />} />
-          <Route path="/ride/active" element={<RidePage initialTab="active" />} />
-          <Route path="/ride/receipt" element={<RidePage initialTab="history" />} />
-          <Route path="/ride/rating" element={<RidePage initialTab="active" />} />
-          <Route path="/ride/schedule" element={<RidePage initialTab="schedule" />} />
-          <Route path="/ride/history" element={<RidePage initialTab="history" />} />
-          <Route path="/saved-places" element={<RidePage initialTab="saved" />} />
+          <Route path="/ride" element={<RidePage initialTab="book" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/destination" element={<RidePage initialTab="book" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/estimate" element={<RidePage initialTab="book" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/select-vehicle" element={<RidePage initialTab="book" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/searching" element={<RidePage initialTab="active" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/active" element={<RidePage initialTab="active" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/receipt" element={<RidePage initialTab="history" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/rating" element={<RidePage initialTab="active" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/schedule" element={<RidePage initialTab="schedule" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/ride/history" element={<RidePage initialTab="history" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
+          <Route path="/saved-places" element={<RidePage initialTab="saved" onOpenRegister={() => { setAuthMode('register'); setShowAuth(true); }} />} />
           <Route path="/shared/:token" element={<SharedRideViewer />} />
 
           {/* Unified Mobility Routes */}

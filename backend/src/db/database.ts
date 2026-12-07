@@ -22,6 +22,7 @@ export function getDb(customPath?: string): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   initSchema(db);
+  runMigrations(db);
   seedDefaults(db);
 
   if (!customPath) {
@@ -45,6 +46,24 @@ export function resetDbForTests(): DatabaseSync {
   return dbInstance;
 }
 
+function runMigrations(db: DatabaseSync): void {
+  const userCols = (db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>).map((c) => c.name);
+  if (!userCols.includes('is_guest')) {
+    db.exec(`ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!userCols.includes('completed_paid_rides')) {
+    db.exec(`ALTER TABLE users ADD COLUMN completed_paid_rides INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!userCols.includes('free_ride_credits')) {
+    db.exec(`ALTER TABLE users ADD COLUMN free_ride_credits INTEGER NOT NULL DEFAULT 0`);
+  }
+
+  const rideCols = (db.prepare(`PRAGMA table_info(rides)`).all() as Array<{ name: string }>).map((c) => c.name);
+  if (!rideCols.includes('is_free_loyalty_ride')) {
+    db.exec(`ALTER TABLE rides ADD COLUMN is_free_loyalty_ride INTEGER NOT NULL DEFAULT 0`);
+  }
+}
+
 function initSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -56,6 +75,9 @@ function initSchema(db: DatabaseSync): void {
       role TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
       preferred_city TEXT DEFAULT 'Jos',
+      is_guest INTEGER NOT NULL DEFAULT 0,
+      completed_paid_rides INTEGER NOT NULL DEFAULT 0,
+      free_ride_credits INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -277,6 +299,7 @@ function initSchema(db: DatabaseSync): void {
       cancellation_reason TEXT,
       cancelled_by TEXT,
       share_token TEXT UNIQUE,
+      is_free_loyalty_ride INTEGER NOT NULL DEFAULT 0,
       metadata_json TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))

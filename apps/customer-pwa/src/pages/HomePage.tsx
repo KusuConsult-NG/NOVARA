@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Car, Bus, Plane, Package, Briefcase, CalendarClock, ShieldCheck, ArrowRight, Calculator } from 'lucide-react';
+import { Car, Bus, Plane, Package, Briefcase, CalendarClock, ShieldCheck, ArrowRight, Calculator, Gift } from 'lucide-react';
 
-export const HomePage: React.FC<{ isAdmin?: boolean; onOpenPortalSignIn?: () => void }> = ({
+export const HomePage: React.FC<{
+  isAdmin?: boolean;
+  isRegistered?: boolean;
+  onOpenPortalSignIn?: () => void;
+  onOpenRegister?: () => void;
+}> = ({
   isAdmin = false,
-  onOpenPortalSignIn
+  isRegistered = false,
+  onOpenPortalSignIn,
+  onOpenRegister
 }) => {
   const [activeDrivers, setActiveDrivers] = useState(100);
   const [dailyRides, setDailyRides] = useState(5);
@@ -120,6 +127,42 @@ export const HomePage: React.FC<{ isAdmin?: boolean; onOpenPortalSignIn?: () => 
             </a>
           </div>
         </div>
+      </section>
+
+      {/* Guest-friendly & 10-for-1 Loyalty Banner */}
+      <section
+        className="nv-card"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1rem',
+          background: '#F0FDF9',
+          border: '1px solid #A7F3D0',
+          padding: '1.1rem 1.35rem'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 280px' }}>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: '#00B87C', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Gift size={21} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 800, color: '#081B2D', fontSize: '0.98rem' }}>
+              Ride instantly without registering — or join Novara Rewards: 10 Rides = 1 Free Ride
+            </div>
+            <div style={{ fontSize: '0.84rem', color: '#065F46' }}>
+              {isRegistered
+                ? 'You are enrolled in Novara Rewards! Every 10th paid ride automatically unlocks 1 free ride.'
+                : 'Book any ride right away as a guest. Register an account anytime to earn 1 free ride for every 10 completed rides.'}
+            </div>
+          </div>
+        </div>
+        {!isRegistered && onOpenRegister && (
+          <button type="button" className="nv-btn nv-btn-primary" onClick={onOpenRegister}>
+            Register for Free Rides
+          </button>
+        )}
       </section>
 
       <section>
