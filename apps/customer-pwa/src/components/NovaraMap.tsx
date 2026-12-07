@@ -75,7 +75,7 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
           [pickup.lat, pickup.lng],
           [dest.lat, dest.lng]
         ],
-        { color: '#0A2540', weight: 4, dashArray: '8, 6' }
+        { color: '#00B87C', weight: 4, opacity: 0.9 }
       ).addTo(group);
     }
 
@@ -85,23 +85,23 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
           [driver.lat, driver.lng],
           [pickup.lat, pickup.lng]
         ],
-        { color: '#00A86B', weight: 3 }
+        { color: '#0EA5E9', weight: 3.5, dashArray: '6, 6' }
       ).addTo(group);
     }
 
     for (const m of markers) {
       const color =
         m.kind === 'pickup'
-          ? '#00A86B'
+          ? '#00B87C'
           : m.kind === 'destination'
-          ? '#D93025'
+          ? '#E11D48'
           : m.kind === 'driver'
           ? m.stale
-            ? '#F5A623'
-            : '#0A2540'
+            ? '#64748B'
+            : '#081B2D'
           : m.kind === 'nearby'
           ? '#0EA5E9'
-          : '#64748B';
+          : '#475569';
 
       const radius = m.kind === 'nearby' ? 6 : m.kind === 'landmark' ? 5 : 9;
       const circle = L.circleMarker([m.lat, m.lng], {

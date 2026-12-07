@@ -431,24 +431,33 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text("Today's Earnings", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    Text('₦$todayEarnings', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF008F5B))),
-                    Text('$todayCount completed rides', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("Today's Earnings", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('₦$todayEarnings', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF008F5B))),
+                      Text('$todayCount completed rides', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Chip(
-                      label: Text(_isOnline ? 'ONLINE' : 'OFFLINE'),
-                      backgroundColor: _isOnline ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
-                    ),
-                    if (vehicle != null)
-                      Text('${vehicle['make']} ${vehicle['model']} (${vehicle['plate_number']})', style: const TextStyle(fontSize: 12)),
-                  ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Chip(
+                        label: Text(_isOnline ? 'ONLINE' : 'OFFLINE'),
+                        backgroundColor: _isOnline ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
+                      ),
+                      if (vehicle != null)
+                        Text(
+                          '${vehicle['make']} ${vehicle['model']} (${vehicle['plate_number']})',
+                          style: const TextStyle(fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -481,7 +490,14 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('${offer['category_code']}'.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Flexible(
+                          child: Text(
+                            '${offer['category_code']}'.toUpperCase(),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text('Est. ₦${offer['estimated_driver_earnings_ngn']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF008F5B))),
                       ],
                     ),
@@ -769,7 +785,8 @@ class _DriverHomeShellState extends State<DriverHomeShell> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Driver Onboarding', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Flexible(child: Text('Driver Onboarding', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+                    const SizedBox(width: 8),
                     Chip(label: Text('$status')),
                   ],
                 ),

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download } from 'lucide-react';
+import { LogOut, WifiOff, Download, Home, Car, Bus, Package, LayoutDashboard } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { HomePage } from './pages/HomePage';
 import { RidePage } from './pages/RidePage';
@@ -137,7 +137,7 @@ const Shell: React.FC = () => {
       </header>
 
       {isOffline && (
-        <div style={{ background: '#FEF3C7', color: '#92400E', padding: '0.5rem 1rem', textAlign: 'center', fontSize: '0.84rem' }}>
+        <div style={{ background: '#0F2942', color: '#E2E8F0', padding: '0.55rem 1rem', textAlign: 'center', fontSize: '0.84rem' }}>
           <WifiOff size={14} style={{ verticalAlign: 'middle' }} /> You are currently offline. Live ride tracking and booking will resume automatically when connectivity returns.
         </div>
       )}
@@ -228,6 +228,14 @@ const Shell: React.FC = () => {
           <Route path="/fleet/reports" element={<FleetPortal />} />
         </Routes>
       </main>
+
+      <nav className="nv-mobile-bar" aria-label="Mobile Navigation">
+        <Link to="/" className={location.pathname === '/' ? 'active' : ''}><Home size={18} />Home</Link>
+        <Link to="/ride" className={location.pathname.startsWith('/ride') ? 'active' : ''}><Car size={18} />Ride</Link>
+        <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}><Bus size={18} />Intercity</Link>
+        <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}><Package size={18} />Delivery</Link>
+        <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}><LayoutDashboard size={18} />Admin</Link>
+      </nav>
     </div>
   );
 };
