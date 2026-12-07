@@ -25,7 +25,35 @@ export function createMobilityRouter(): Router {
   // INTERCITY TRANSPORTATION & COMBINED ITINERARY (Section 59)
   // =========================================================================
   router.get('/intercity/trips', (_req, res) => {
-    const trips = getDb().prepare('SELECT * FROM intercity_trips ORDER BY departure_time ASC').all();
+    const db = getDb();
+    const rawTrips = db.prepare('SELECT * FROM intercity_trips ORDER BY departure_time ASC').all() as Array<
+      Record<string, unknown> & { id: string; total_seats: number }
+    >;
+    const bookedRows = db
+      .prepare("SELECT trip_id, seat_number FROM intercity_bookings WHERE payment_status != 'cancelled' ORDER BY seat_number ASC")
+      .all() as Array<{ trip_id: string; seat_number: number }>;
+
+    const bookedByTrip = new Map<string, number[]>();
+    for (const row of bookedRows) {
+      const list = bookedByTrip.get(row.trip_id) || [];
+      list.push(Number(row.seat_number));
+      bookedByTrip.set(row.trip_id, list);
+    }
+
+    const trips = rawTrips.map((t) => {
+      const totalSeats = Number(t.total_seats || 7);
+      const bookedSeats = Array.from(new Set(bookedByTrip.get(t.id) || [])).sort((a, b) => a - b);
+      const bookedSet = new Set(bookedSeats);
+      const availableSeatNumbers = Array.from({ length: totalSeats }, (_, i) => i + 1).filter((n) => !bookedSet.has(n));
+      return {
+        ...t,
+        total_seats: totalSeats,
+        available_seats: availableSeatNumbers.length,
+        booked_seats: bookedSeats,
+        available_seat_numbers: availableSeatNumbers
+      };
+    });
+
     res.json({ trips });
   });
 
@@ -33,7 +61,7 @@ export function createMobilityRouter(): Router {
     const schema = z.object({
       tripId: z.string(),
       passengerName: z.string().min(2),
-      seatNumber: z.number().int().min(1).max(18).default(1),
+      seatNumber: z.number().int().min(1).max(18).optional(),
       paymentMethod: z.string().default('debit_card'),
       includePickupRide: z
         .object({
@@ -57,6 +85,7 @@ export function createMobilityRouter(): Router {
           origin_terminal: string;
           destination_city: string;
           fare_ngn: number;
+          total_seats: number;
           available_seats: number;
         }
       | undefined;
@@ -64,9 +93,34 @@ export function createMobilityRouter(): Router {
       res.status(404).json({ error: 'Intercity trip not found' });
       return;
     }
-    if (trip.available_seats <= 0) {
+
+    const totalSeats = Number(trip.total_seats || 7);
+    const existingRows = db
+      .prepare("SELECT seat_number FROM intercity_bookings WHERE trip_id = ? AND payment_status != 'cancelled'")
+      .all(trip.id) as Array<{ seat_number: number }>;
+    const bookedSet = new Set(existingRows.map((r) => Number(r.seat_number)));
+    const availableSeatNumbers = Array.from({ length: totalSeats }, (_, i) => i + 1).filter((n) => !bookedSet.has(n));
+
+    if (availableSeatNumbers.length === 0) {
       res.status(400).json({ error: 'No seats available on this trip' });
       return;
+    }
+
+    let chosenSeat: number;
+    if (parsed.data.seatNumber !== undefined) {
+      if (parsed.data.seatNumber < 1 || parsed.data.seatNumber > totalSeats) {
+        res.status(400).json({ error: `Seat number must be between 1 and ${totalSeats}` });
+        return;
+      }
+      if (bookedSet.has(parsed.data.seatNumber)) {
+        res.status(409).json({
+          error: `Seat ${parsed.data.seatNumber} is already booked. Available seats: ${availableSeatNumbers.join(', ')}`
+        });
+        return;
+      }
+      chosenSeat = parsed.data.seatNumber;
+    } else {
+      chosenSeat = availableSeatNumbers[0];
     }
 
     const itineraryId = `ITIN-${Date.now().toString(36).toUpperCase()}`;
@@ -76,9 +130,9 @@ export function createMobilityRouter(): Router {
     db.prepare(
       `INSERT INTO intercity_bookings (id, itinerary_id, trip_id, customer_user_id, passenger_name, seat_number, ticket_code, fare_ngn, payment_method, payment_status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid')`
-    ).run(bookingId, itineraryId, trip.id, req.user!.id, parsed.data.passengerName, parsed.data.seatNumber, ticketCode, trip.fare_ngn, parsed.data.paymentMethod);
+    ).run(bookingId, itineraryId, trip.id, req.user!.id, parsed.data.passengerName, chosenSeat, ticketCode, trip.fare_ngn, parsed.data.paymentMethod);
 
-    db.prepare('UPDATE intercity_trips SET available_seats = available_seats - 1 WHERE id = ?').run(trip.id);
+    db.prepare('UPDATE intercity_trips SET available_seats = ? WHERE id = ?').run(availableSeatNumbers.length - 1, trip.id);
 
     // Optional linked local ride segment from home to origin terminal (Section 59)
     let pickupRide = null;

@@ -394,6 +394,25 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.ok(itin.data.booking.ticket_code.startsWith('NVT-'));
     assert.ok(itin.data.pickupRide.id);
 
+    // Live seat availability reflects Seat 2 booked and rejects duplicate booking of Seat 2
+    const tripsAfter = await req<{
+      trips: Array<{ id: string; booked_seats: number[]; available_seat_numbers: number[]; available_seats: number }>;
+    }>('/api/mobility/intercity/trips');
+    const josTrip = tripsAfter.data.trips.find((tr) => tr.id === 'trip-jos-abj-1')!;
+    assert.deepEqual(josTrip.booked_seats, [2]);
+    assert.deepEqual(josTrip.available_seat_numbers, [1, 3, 4, 5, 6, 7]);
+    assert.equal(josTrip.available_seats, 6);
+
+    const dupSeat = await req<{ error: string }>('/api/mobility/intercity/book', {
+      method: 'POST',
+      body: {
+        tripId: 'trip-jos-abj-1',
+        passengerName: 'Guest Rider',
+        seatNumber: 2
+      }
+    });
+    assert.equal(dupSeat.status, 409);
+
     // Driver checks in intercity QR ticket
     const checkin = await req<{ checkedIn: boolean }>('/api/driver/intercity/check-in', {
       method: 'POST',

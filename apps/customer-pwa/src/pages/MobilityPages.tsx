@@ -4,19 +4,84 @@ import { api } from '../api';
 import { formatDateTime, formatLabel } from '../format';
 import { NovaraMap } from '../components/NovaraMap';
 
+interface IntercityTrip {
+  id: string;
+  route_name: string;
+  origin_city: string;
+  origin_terminal: string;
+  destination_city: string;
+  destination_terminal: string;
+  vehicle_type: string;
+  departure_time: string;
+  fare_ngn: number;
+  total_seats: number;
+  available_seats: number;
+  booked_seats?: number[];
+  available_seat_numbers?: number[];
+  status: string;
+}
+
+function getSeatPositionLabel(seatNum: number, totalSeats: number): { short: string; detail: string } {
+  if (totalSeats <= 7) {
+    switch (seatNum) {
+      case 1:
+        return { short: 'Co-Pilot', detail: 'Front Row · Right Window' };
+      case 2:
+        return { short: 'Window', detail: 'Middle Row · Left Window' };
+      case 3:
+        return { short: 'Middle', detail: 'Middle Row · Center' };
+      case 4:
+        return { short: 'Window', detail: 'Middle Row · Right Window' };
+      case 5:
+        return { short: 'Window', detail: 'Rear Row · Left Window' };
+      case 6:
+        return { short: 'Middle', detail: 'Rear Row · Center' };
+      case 7:
+        return { short: 'Window', detail: 'Rear Row · Right Window' };
+    }
+  }
+  if (seatNum === 1) return { short: 'Co-Pilot', detail: 'Front Row · Right Window' };
+  const row = Math.ceil((seatNum - 1) / 3) + 1;
+  const col = (seatNum - 2) % 3;
+  const pos = col === 1 ? 'Middle' : 'Window';
+  return { short: pos, detail: `Row ${row} · ${col === 0 ? 'Left Window' : col === 1 ? 'Center' : 'Right Window'}` };
+}
+
 export const IntercityPage: React.FC = () => {
-  const [trips, setTrips] = useState<Array<Record<string, unknown>>>([]);
+  const [trips, setTrips] = useState<IntercityTrip[]>([]);
   const [bookings, setBookings] = useState<Array<Record<string, unknown>>>([]);
+  const [selectedTripId, setSelectedTripId] = useState<string>('');
+  const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
   const [passengerName, setPassengerName] = useState('Chinedu Okafor');
   const [includeLocalPickup, setIncludeLocalPickup] = useState(true);
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const load = async () => {
+  const computeAvailableSeats = (trip: IntercityTrip): number[] => {
+    if (Array.isArray(trip.available_seat_numbers)) {
+      return trip.available_seat_numbers;
+    }
+    const total = Number(trip.total_seats || 7);
+    const booked = new Set(trip.booked_seats || []);
+    return Array.from({ length: total }, (_, i) => i + 1).filter((n) => !booked.has(n));
+  };
+
+  const load = async (preferredTripId?: string) => {
     try {
-      const t = await api<{ trips: Array<Record<string, unknown>> }>('/api/mobility/intercity/trips');
+      const t = await api<{ trips: IntercityTrip[] }>('/api/mobility/intercity/trips');
       setTrips(t.trips);
+      if (t.trips.length > 0) {
+        const targetId = preferredTripId || selectedTripId;
+        const activeTrip =
+          t.trips.find((tr) => tr.id === targetId) ||
+          t.trips.find((tr) => computeAvailableSeats(tr).length > 0) ||
+          t.trips[0];
+        setSelectedTripId(activeTrip.id);
+        const openSeats = computeAvailableSeats(activeTrip);
+        setSelectedSeat((prev) => (prev && openSeats.includes(prev) ? prev : openSeats[0] ?? null));
+      }
       const b = await api<{ bookings: Array<Record<string, unknown>> }>('/api/mobility/intercity/my-bookings');
       setBookings(b.bookings);
     } catch {
@@ -28,88 +93,477 @@ export const IntercityPage: React.FC = () => {
     load();
   }, []);
 
-  const bookTrip = async (tripId: string, originCity: string) => {
+  const selectTrip = (trip: IntercityTrip, preferredSeat?: number) => {
+    setSelectedTripId(trip.id);
+    const openSeats = computeAvailableSeats(trip);
+    if (preferredSeat && openSeats.includes(preferredSeat)) {
+      setSelectedSeat(preferredSeat);
+    } else if (!selectedSeat || !openSeats.includes(selectedSeat)) {
+      setSelectedSeat(openSeats[0] ?? null);
+    }
+    if (trip.origin_city === 'Abuja' && pickupAddress.includes('Jos')) {
+      setPickupAddress('Wuse II, Abuja FCT');
+    } else if (trip.origin_city === 'Jos' && pickupAddress.includes('Abuja')) {
+      setPickupAddress('Rayfield, Jos South, Plateau');
+    }
+  };
+
+  const activeTrip = trips.find((t) => t.id === selectedTripId) || trips[0] || null;
+  const activeBookedSet = new Set<number>(activeTrip?.booked_seats || []);
+  const activeAvailableSeats = activeTrip ? computeAvailableSeats(activeTrip) : [];
+  const activeTotalSeats = Number(activeTrip?.total_seats || 7);
+
+  // Build cabin rows beyond Seat 1 (Front Co-Pilot): groups of 3 seats per row
+  const rearRows: number[][] = [];
+  for (let s = 2; s <= activeTotalSeats; s += 3) {
+    const row: number[] = [];
+    for (let k = s; k < s + 3 && k <= activeTotalSeats; k += 1) {
+      row.push(k);
+    }
+    rearRows.push(row);
+  }
+
+  const bookTrip = async () => {
+    if (!activeTrip) return;
+    if (!selectedSeat) {
+      setErr('Please choose an available seat from the cabin map before booking.');
+      return;
+    }
+    if (!passengerName.trim() || passengerName.trim().length < 2) {
+      setErr('Please enter the passenger full name.');
+      return;
+    }
     setErr('');
     setMsg('');
+    setSubmitting(true);
     try {
-      const res = await api<{ itineraryId: string; booking: { ticket_code: string }; pickupRide: { reference_code: string } | null }>(
-        '/api/mobility/intercity/book',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            tripId,
-            passengerName,
-            seatNumber: Math.floor(Math.random() * 6) + 1,
-            includePickupRide: includeLocalPickup
-              ? {
-                  pickupAddress,
-                  pickupLat: originCity === 'Abuja' ? 9.0765 : 9.8524,
-                  pickupLng: originCity === 'Abuja' ? 7.4792 : 8.9022
-                }
-              : undefined
-          })
-        }
-      );
+      const res = await api<{
+        itineraryId: string;
+        booking: { ticket_code: string; seat_number: number };
+        pickupRide: { reference_code: string } | null;
+      }>('/api/mobility/intercity/book', {
+        method: 'POST',
+        body: JSON.stringify({
+          tripId: activeTrip.id,
+          passengerName: passengerName.trim(),
+          seatNumber: selectedSeat,
+          includePickupRide: includeLocalPickup
+            ? {
+                pickupAddress,
+                pickupLat: activeTrip.origin_city === 'Abuja' ? 9.0765 : 9.8524,
+                pickupLng: activeTrip.origin_city === 'Abuja' ? 7.4792 : 8.9022
+              }
+            : undefined
+        })
+      });
       setMsg(
-        `Booked! Itinerary ${res.itineraryId} · Ticket ${res.booking.ticket_code}` +
-          (res.pickupRide ? ` · Linked doorstep pickup ride ${res.pickupRide.reference_code} dispatched.` : '')
+        `Seat ${res.booking.seat_number} confirmed! Itinerary ${res.itineraryId} · Ticket ${res.booking.ticket_code}` +
+          (res.pickupRide ? ` · Doorstep pickup ride ${res.pickupRide.reference_code} dispatched.` : '')
       );
-      load();
+      await load(activeTrip.id);
     } catch (e) {
       setErr((e as Error).message);
+      await load(activeTrip.id);
+    } finally {
+      setSubmitting(false);
     }
+  };
+
+  const renderCabinSeatButton = (seatNum: number) => {
+    const isBooked = activeBookedSet.has(seatNum);
+    const isSelected = !isBooked && selectedSeat === seatNum;
+    const pos = getSeatPositionLabel(seatNum, activeTotalSeats);
+
+    return (
+      <button
+        key={seatNum}
+        type="button"
+        disabled={isBooked}
+        onClick={() => setSelectedSeat(seatNum)}
+        aria-label={`Seat ${seatNum} ${isBooked ? 'Booked' : isSelected ? 'Selected' : 'Available'}`}
+        style={{
+          padding: '0.65rem 0.45rem',
+          borderRadius: 12,
+          border: isSelected
+            ? '2px solid #047857'
+            : isBooked
+              ? '1.5px solid #CBD5E1'
+              : '1.5px solid #10B981',
+          background: isSelected ? '#00B87C' : isBooked ? '#E2E8F0' : '#FFFFFF',
+          color: isSelected ? '#FFFFFF' : isBooked ? '#94A3B8' : '#081B2D',
+          cursor: isBooked ? 'not-allowed' : 'pointer',
+          display: 'grid',
+          gap: 2,
+          justifyItems: 'center',
+          boxShadow: isSelected ? '0 6px 14px rgba(0, 184, 124, 0.26)' : 'none',
+          transition: 'all 0.14s ease'
+        }}
+      >
+        <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>Seat {seatNum}</span>
+        <span
+          style={{
+            fontSize: '0.68rem',
+            fontWeight: 700,
+            color: isSelected ? '#ECFDF5' : isBooked ? '#94A3B8' : '#047857'
+          }}
+        >
+          {isBooked ? 'Booked' : isSelected ? 'Selected ✓' : pos.short}
+        </span>
+      </button>
+    );
   };
 
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
       <div className="nv-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '0.5rem' }}>
-          <Bus size={20} color="#00B87C" />
-          <h2 style={{ margin: 0 }}>Intercity Scheduled Travel & Combined Itinerary</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: '0.75rem' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '0.35rem' }}>
+              <Bus size={20} color="#00B87C" />
+              <h2 style={{ margin: 0 }}>Intercity Scheduled Travel & Seat Selection</h2>
+            </div>
+            <p style={{ margin: 0, color: '#64748B', fontSize: '0.88rem' }}>
+              Pick your departure below, view real-time open seats inside the Toyota Sienna cabin, and book immediately — no registration required.
+            </p>
+          </div>
+          <span className="nv-badge nv-badge-green">Guest Checkout Ready</span>
         </div>
-        <p style={{ margin: '0 0 1rem', color: '#64748B', fontSize: '0.88rem' }}>
-          Book a fixed-fare Jos ↔ Abuja Toyota Sienna seat and optionally attach a Novara Ride local pickup straight to the terminal.
-        </p>
+
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
 
-        <div className="nv-grid-2" style={{ marginBottom: '1.1rem' }}>
-          <div>
-            <label className="nv-label">Passenger full name</label>
-            <input className="nv-input" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Doorstep pickup address (optional local ride segment)</label>
-            <input className="nv-input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} disabled={!includeLocalPickup} />
-            <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-              <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
-              Include local Novara Ride from home to origin terminal
-            </label>
-          </div>
+        <div style={{ fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#475569', marginBottom: '0.6rem' }}>
+          1. Choose Departure Trip
         </div>
-
         <div className="nv-grid-3">
-          {trips.map((t) => (
-            <div key={String(t.id)} style={{ border: '1px solid #E2E8F0', borderRadius: 14, padding: '1.1rem', display: 'grid', gap: '0.5rem', background: '#FAFBFD' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <div style={{ fontWeight: 800, color: '#081B2D' }}>{String(t.route_name)}</div>
-                <span className="nv-badge nv-badge-green">{formatLabel(t.status)}</span>
+          {trips.map((t) => {
+            const openSeats = computeAvailableSeats(t);
+            const bookedSet = new Set(t.booked_seats || []);
+            const totalSeats = Number(t.total_seats || 7);
+            const isSelectedTrip = activeTrip?.id === t.id;
+
+            return (
+              <div
+                key={t.id}
+                onClick={() => selectTrip(t)}
+                style={{
+                  border: isSelectedTrip ? '2px solid #00B87C' : '1px solid #E2E8F0',
+                  borderRadius: 14,
+                  padding: '1.05rem',
+                  display: 'grid',
+                  gap: '0.55rem',
+                  background: isSelectedTrip ? '#F0FDF8' : '#FAFBFD',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontWeight: 800, color: '#081B2D' }}>{t.route_name}</div>
+                  <span className={`nv-badge ${isSelectedTrip ? 'nv-badge-green' : ''}`}>
+                    {isSelectedTrip ? 'Selected' : formatLabel(t.status)}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.8rem', color: '#047857', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Clock size={13} /> Departs: {formatDateTime(t.departure_time)}
+                </div>
+                <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                  {t.origin_terminal} → {t.destination_terminal}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.81rem' }}>
+                  <span style={{ fontWeight: 600, color: '#334155' }}>{t.vehicle_type}</span>
+                  <span style={{ fontWeight: 800, color: openSeats.length > 0 ? '#047857' : '#DC2626' }}>
+                    {openSeats.length} of {totalSeats} seats open
+                  </span>
+                </div>
+
+                {/* Live per-seat availability pills on every departure card */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, paddingTop: 2 }}>
+                  {Array.from({ length: totalSeats }, (_, idx) => idx + 1).map((seatNum) => {
+                    const taken = bookedSet.has(seatNum);
+                    const pickedHere = isSelectedTrip && !taken && selectedSeat === seatNum;
+                    return (
+                      <button
+                        key={seatNum}
+                        type="button"
+                        disabled={taken}
+                        title={taken ? `Seat ${seatNum} is booked` : `Select Seat ${seatNum}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectTrip(t, seatNum);
+                        }}
+                        style={{
+                          width: 28,
+                          height: 26,
+                          borderRadius: 7,
+                          fontSize: '0.73rem',
+                          fontWeight: 800,
+                          border: pickedHere
+                            ? '1.5px solid #047857'
+                            : taken
+                              ? '1px solid #CBD5E1'
+                              : '1px solid #10B981',
+                          background: pickedHere ? '#00B87C' : taken ? '#E2E8F0' : '#FFFFFF',
+                          color: pickedHere ? '#FFFFFF' : taken ? '#94A3B8' : '#047857',
+                          textDecoration: taken ? 'line-through' : 'none',
+                          cursor: taken ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {seatNum}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                  <div style={{ fontWeight: 800, fontSize: '1.15rem', color: '#081B2D' }}>
+                    ₦{Number(t.fare_ngn).toLocaleString()}
+                  </div>
+                  <button
+                    type="button"
+                    className={`nv-btn ${isSelectedTrip ? 'nv-btn-primary' : 'nv-btn-outline'}`}
+                    style={{ padding: '0.42rem 0.8rem', fontSize: '0.8rem' }}
+                    disabled={openSeats.length === 0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectTrip(t);
+                    }}
+                  >
+                    {openSeats.length === 0
+                      ? 'Sold Out'
+                      : isSelectedTrip
+                        ? `Seat #${selectedSeat ?? openSeats[0]} Active`
+                        : 'Select Seat'}
+                  </button>
+                </div>
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#047857', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Clock size={13} /> Departs: {formatDateTime(t.departure_time)}
-              </div>
-              <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
-                {String(t.origin_terminal)} → {String(t.destination_terminal)}
-              </div>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>{String(t.vehicle_type)} · {String(t.available_seats)} seats left</div>
-              <div style={{ fontWeight: 800, fontSize: '1.2rem', color: '#047857' }}>₦{Number(t.fare_ngn).toLocaleString()}</div>
-              <button className="nv-btn nv-btn-primary" onClick={() => bookTrip(String(t.id), String(t.origin_city))}>
-                Book Seat
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
+
+      {activeTrip && (
+        <div className="nv-grid-2" style={{ alignItems: 'start' }}>
+          {/* Interactive Cabin Seat Map */}
+          <div className="nv-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
+              <div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#047857' }}>
+                  2. Select Your Seat
+                </div>
+                <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.05rem' }}>
+                  {activeTrip.route_name} · {activeTrip.vehicle_type} Cabin
+                </h3>
+              </div>
+              <span className="nv-badge nv-badge-green">
+                {activeAvailableSeats.length} / {activeTotalSeats} Available
+              </span>
+            </div>
+
+            {/* Seat Legend */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '0.9rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 14, height: 14, borderRadius: 4, background: '#FFFFFF', border: '1.5px solid #10B981', display: 'inline-block' }} />
+                Available ({activeAvailableSeats.length})
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 14, height: 14, borderRadius: 4, background: '#00B87C', border: '1.5px solid #047857', display: 'inline-block' }} />
+                Your Selection
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 14, height: 14, borderRadius: 4, background: '#E2E8F0', border: '1.5px solid #CBD5E1', display: 'inline-block' }} />
+                Booked ({activeBookedSet.size})
+              </span>
+            </div>
+
+            {/* Top-Down Vehicle Silhouette */}
+            <div
+              style={{
+                maxWidth: 360,
+                margin: '0 auto',
+                background: '#F8FAFC',
+                border: '2px solid #CBD5E1',
+                borderRadius: '34px 34px 18px 18px',
+                padding: '1rem 1.05rem 1.15rem',
+                display: 'grid',
+                gap: '0.75rem'
+              }}
+            >
+              <div
+                style={{
+                  textAlign: 'center',
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.1em',
+                  color: '#64748B',
+                  borderBottom: '1.5px dashed #CBD5E1',
+                  paddingBottom: '0.45rem'
+                }}
+              >
+                FRONT WINDSHIELD
+              </div>
+
+              {/* Front Row: Driver (Left) + Console + Seat 1 (Right) */}
+              <div>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', marginBottom: 5 }}>Front Cabin</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.55rem' }}>
+                  <div
+                    style={{
+                      padding: '0.65rem 0.45rem',
+                      borderRadius: 12,
+                      background: '#0F172A',
+                      color: '#94A3B8',
+                      display: 'grid',
+                      gap: 2,
+                      justifyItems: 'center',
+                      alignContent: 'center'
+                    }}
+                  >
+                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#F8FAFC' }}>DRIVER</span>
+                    <span style={{ fontSize: '0.65rem' }}>Cockpit</span>
+                  </div>
+                  <div
+                    style={{
+                      borderRadius: 10,
+                      border: '1px dashed #CBD5E1',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: '0.66rem',
+                      color: '#94A3B8',
+                      fontWeight: 600
+                    }}
+                  >
+                    Console
+                  </div>
+                  {renderCabinSeatButton(1)}
+                </div>
+              </div>
+
+              {/* Middle & Rear Passenger Rows */}
+              {rearRows.map((rowSeats, rIdx) => (
+                <div key={rIdx}>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', marginBottom: 5 }}>
+                    {rIdx === 0 ? 'Middle Row' : rIdx === 1 ? 'Rear Row' : `Row ${rIdx + 2}`}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.55rem' }}>
+                    {rowSeats.map((seatNum) => renderCabinSeatButton(seatNum))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Available seats summary strip */}
+            <div
+              style={{
+                marginTop: '0.95rem',
+                padding: '0.75rem 0.9rem',
+                borderRadius: 12,
+                background: '#F0FDF8',
+                border: '1px solid #A7F3D0',
+                fontSize: '0.82rem',
+                display: 'grid',
+                gap: 4
+              }}
+            >
+              <div>
+                <strong style={{ color: '#065F46' }}>Open seat numbers:</strong>{' '}
+                {activeAvailableSeats.length > 0 ? activeAvailableSeats.map((n) => `#${n}`).join(', ') : 'None (Trip Sold Out)'}
+              </div>
+              {selectedSeat && (
+                <div style={{ color: '#047857', fontWeight: 700 }}>
+                  Selected: Seat #{selectedSeat} ({getSeatPositionLabel(selectedSeat, activeTotalSeats).detail})
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Passenger & Combined Doorstep Pickup Checkout */}
+          <div className="nv-card" style={{ display: 'grid', gap: '0.95rem' }}>
+            <div>
+              <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#047857' }}>
+                3. Passenger & Pickup Details
+              </div>
+              <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.05rem' }}>Complete Seat Reservation</h3>
+            </div>
+
+            <div>
+              <label className="nv-label">Passenger full name</label>
+              <input
+                className="nv-input"
+                placeholder="Enter full name for manifest & QR ticket"
+                value={passengerName}
+                onChange={(e) => setPassengerName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="nv-label">Doorstep pickup address (optional local ride segment)</label>
+              <input
+                className="nv-input"
+                value={pickupAddress}
+                onChange={(e) => setPickupAddress(e.target.value)}
+                disabled={!includeLocalPickup}
+              />
+              <label style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={includeLocalPickup}
+                  onChange={(e) => setIncludeLocalPickup(e.target.checked)}
+                />
+                Include local Novara Ride from home to {activeTrip.origin_terminal}
+              </label>
+            </div>
+
+            <div
+              style={{
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                borderRadius: 12,
+                padding: '0.85rem 0.95rem',
+                display: 'grid',
+                gap: '0.45rem',
+                fontSize: '0.84rem'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#64748B' }}>Route</span>
+                <strong>{activeTrip.route_name}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#64748B' }}>Departure</span>
+                <strong>{formatDateTime(activeTrip.departure_time)}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#64748B' }}>Assigned Seat</span>
+                <strong style={{ color: '#047857' }}>
+                  {selectedSeat
+                    ? `Seat #${selectedSeat} · ${getSeatPositionLabel(selectedSeat, activeTotalSeats).short}`
+                    : 'None selected'}
+                </strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '0.45rem', marginTop: 2 }}>
+                <span style={{ fontWeight: 700, color: '#081B2D' }}>Intercity Seat Fare</span>
+                <strong style={{ fontSize: '1.1rem', color: '#047857' }}>
+                  ₦{Number(activeTrip.fare_ngn).toLocaleString()}
+                </strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="nv-btn nv-btn-primary"
+              style={{ width: '100%', justifyContent: 'center', padding: '0.8rem 1rem', fontSize: '0.95rem' }}
+              disabled={!selectedSeat || activeAvailableSeats.length === 0 || submitting}
+              onClick={bookTrip}
+            >
+              {submitting
+                ? 'Reserving Seat...'
+                : selectedSeat
+                  ? `Book Seat #${selectedSeat} — ₦${Number(activeTrip.fare_ngn).toLocaleString()}`
+                  : 'Trip Sold Out'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {bookings.length > 0 && (
         <div className="nv-card">
@@ -126,7 +580,7 @@ export const IntercityPage: React.FC = () => {
                     <td><code>{String(b.itinerary_id || '—')}</code></td>
                     <td>{String(b.route_name)}</td>
                     <td>{formatDateTime(b.departure_time)}</td>
-                    <td>Seat {String(b.seat_number)}</td>
+                    <td><strong>Seat #{String(b.seat_number)}</strong></td>
                     <td><span className={`nv-badge ${b.checked_in ? 'nv-badge-green' : ''}`}>{b.checked_in ? 'Checked In' : 'Confirmed'}</span></td>
                   </tr>
                 ))}
