@@ -62,6 +62,31 @@ function runMigrations(db: DatabaseSync): void {
   if (!rideCols.includes('is_free_loyalty_ride')) {
     db.exec(`ALTER TABLE rides ADD COLUMN is_free_loyalty_ride INTEGER NOT NULL DEFAULT 0`);
   }
+
+  // Upgrade legacy 7-seat seeded intercity trips in-place on persistent databases:
+  // Toyota Sienna (5 + driver), 12-Seater Bus (12 + driver), Peugeot 406 (3 + driver)
+  const tripUpgrades: Array<{ id: string; routeName: string; vehicleType: string; fareNgn: number; totalSeats: number }> = [
+    { id: 'trip-jos-abj-1', routeName: 'Jos → Abuja Express', vehicleType: 'Toyota Sienna', fareNgn: 22000, totalSeats: 5 },
+    { id: 'trip-jos-abj-2', routeName: 'Jos → Abuja Coach', vehicleType: '12-Seater Bus', fareNgn: 16000, totalSeats: 12 },
+    { id: 'trip-abj-jos-1', routeName: 'Abuja → Jos Executive', vehicleType: 'Peugeot 406', fareNgn: 25000, totalSeats: 3 }
+  ];
+  for (const u of tripUpgrades) {
+    const existing = db.prepare('SELECT id, total_seats FROM intercity_trips WHERE id = ?').get(u.id) as
+      | { id: string; total_seats: number }
+      | undefined;
+    if (existing && Number(existing.total_seats) !== u.totalSeats) {
+      const bookedCount = (
+        db
+          .prepare("SELECT COUNT(*) as c FROM intercity_bookings WHERE trip_id = ? AND payment_status != 'cancelled' AND seat_number <= ?")
+          .get(u.id, u.totalSeats) as { c: number }
+      ).c;
+      db.prepare(
+        `UPDATE intercity_trips
+         SET route_name = ?, vehicle_type = ?, fare_ngn = ?, total_seats = ?, available_seats = ?
+         WHERE id = ?`
+      ).run(u.routeName, u.vehicleType, u.fareNgn, u.totalSeats, Math.max(0, u.totalSeats - bookedCount), u.id);
+    }
+  }
 }
 
 function initSchema(db: DatabaseSync): void {
