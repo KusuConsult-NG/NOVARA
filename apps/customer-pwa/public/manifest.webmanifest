@@ -1,0 +1,21 @@
+{
+  "id": "/novara-customer",
+  "name": "Novara Transport & Ride",
+  "short_name": "Novara",
+  "description": "Book on-demand rides, intercity Sienna trips, airport transfers, charter and parcel delivery across Jos and Abuja.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0A2540",
+  "background_color": "#F6F8FB",
+  "categories": ["travel", "navigation", "transportation"],
+  "icons": [
+    {
+      "src": "/icon-customer.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

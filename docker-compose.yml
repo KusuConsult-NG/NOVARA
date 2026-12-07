@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: novara-postgres
+    environment:
+      POSTGRES_DB: novara_transport
+      POSTGRES_USER: novara
+      POSTGRES_PASSWORD: novara_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - novara_pgdata:/var/lib/postgresql/data
+      - ./backend/src/db/postgres-postgis-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: novara-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+
+volumes:
+  novara_pgdata:

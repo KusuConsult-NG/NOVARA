@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Novara Driver</string>
+	<key>CFBundleName</key>
+	<string>novara_driver</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Novara Driver uses your location to match nearby ride requests and show your arrival ETA to passengers.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Novara Driver tracks active rides in the background so passengers receive accurate arrival and journey updates.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Novara Driver uses the camera to scan intercity QR tickets and upload driver verification documents.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,729 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { io } from 'socket.io-client';
+import {
+  Power,
+  Navigation,
+  ShieldAlert,
+  QrCode,
+  Wallet,
+  FileCheck,
+  AlertTriangle,
+  WifiOff,
+  Sun,
+  MapPin,
+  Download,
+  LogOut
+} from 'lucide-react';
+import { clearDriverSession, driverApi, DriverUser, getDriverToken, getStoredDriver, setDriverSession } from './api';
+import { useDriverRuntime } from './hooks/useDriverRuntime';
+
+interface RideOffer {
+  id: string;
+  ride_id: string;
+  reference_code: string;
+  category_code: string;
+  pickup_address: string;
+  destination_address: string;
+  pickup_distance_km: number;
+  eta_minutes: number;
+  estimated_driver_earnings_ngn: number;
+  expires_at: string;
+}
+
+interface DashboardData {
+  profile: Record<string, unknown> | null;
+  availability: { is_online: number; is_available: number; city: string; location_stale: number; last_location_at: string | null } | null;
+  vehicle: Record<string, unknown> | null;
+  balance: Record<string, number> | null;
+  documents: Array<Record<string, unknown>>;
+  expiryAlerts: Array<{ doc_type: string; expiry_date: string }>;
+  activeRide: {
+    id: string;
+    reference_code: string;
+    status: string;
+    city: string;
+    category_code: string;
+    payment_method: string;
+    estimated_fare_ngn: number;
+    final_fare_ngn: number | null;
+    stops: Array<{ stop_type: string; address: string; lat: number; lng: number }>;
+    customer: { full_name: string; phone: string } | null;
+  } | null;
+  todayEarnings: number;
+  todayCompletedRides: number;
+}
+
+const DriverShell: React.FC = () => {
+  const [user, setUser] = useState<DriverUser | null>(getStoredDriver());
+  const [email, setEmail] = useState('driver@novara.ng');
+  const [password, setPassword] = useState('novara123');
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [offers, setOffers] = useState<RideOffer[]>([]);
+  const [earningsData, setEarningsData] = useState<{ balance: Record<string, number> | null; ledger: Array<Record<string, unknown>>; payouts: Array<Record<string, unknown>>; ratings: Array<Record<string, unknown>> } | null>(null);
+  const [manifests, setManifests] = useState<Array<Record<string, unknown>>>([]);
+  const [pinInput, setPinInput] = useState('');
+  const [deliveryPinInput, setDeliveryPinInput] = useState('');
+  const [nowTick, setNowTick] = useState(Date.now());
+  const [cancelReason, setCancelReason] = useState('');
+  const [payoutAmount, setPayoutAmount] = useState('2000');
+  const [ticketCode, setTicketCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void> } | null>(null);
+
+  // Onboarding form state
+  const [address, setAddress] = useState('Rayfield, Jos');
+  const [govId, setGovId] = useState('NIN-99887766');
+  const [licenseNo, setLicenseNo] = useState('JOS-DL-2026');
+  const [licenseExp, setLicenseExp] = useState('2029-12-31');
+  const [bankName, setBankName] = useState('GTBank');
+  const [bankAcct, setBankAcct] = useState('0123456789');
+  const [bankAcctName, setBankAcctName] = useState('Driver Account');
+  const [emName, setEmName] = useState('Emergency Contact');
+  const [emPhone, setEmPhone] = useState('+2348090000000');
+  const [docType, setDocType] = useState('drivers_license');
+  const [docFileName, setDocFileName] = useState('drivers_license.pdf');
+
+  const location = useLocation();
+
+  const refreshAll = useCallback(async () => {
+    if (!getDriverToken()) return;
+    try {
+      const [d, o, e, m] = await Promise.all([
+        driverApi<DashboardData>('/api/driver/dashboard'),
+        driverApi<{ offers: RideOffer[] }>('/api/driver/ride-offers'),
+        driverApi<NonNullable<typeof earningsData>>('/api/driver/earnings'),
+        driverApi<{ manifests: Array<Record<string, unknown>> }>('/api/driver/intercity/manifests')
+      ]);
+      setDashboard(d);
+      setOffers(o.offers);
+      setEarningsData(e);
+      setManifests(m.manifests);
+    } catch {
+      // ignore if not signed in as driver
+    }
+  }, []);
+
+  const isOnline = dashboard?.availability?.is_online === 1;
+  const hasActiveRide = Boolean(dashboard?.activeRide);
+  const runtime = useDriverRuntime(isOnline, hasActiveRide, refreshAll);
+
+  useEffect(() => {
+    const onInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void> });
+    };
+    window.addEventListener('beforeinstallprompt', onInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onInstall);
+  }, []);
+
+  useEffect(() => {
+    refreshAll();
+    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [user, refreshAll]);
+
+  // Realtime incoming ride offers & status updates
+  useEffect(() => {
+    const token = getDriverToken();
+    if (!token || !user) return;
+    const socket = io({ auth: { token } });
+    socket.on('ride:offer', () => refreshAll());
+    socket.on('ride:assigned', () => refreshAll());
+    socket.on('ride:cancelled', () => refreshAll());
+    socket.on('driver:stale', () => refreshAll());
+    return () => {
+      socket.disconnect();
+    };
+  }, [user, refreshAll]);
+
+  const login = async () => {
+    setErr('');
+    try {
+      const res = await driverApi<{ token: string; user: DriverUser }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password })
+      });
+      setDriverSession(res.token, res.user);
+      setUser(res.user);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const toggleOnline = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      if (isOnline) {
+        await driverApi('/api/driver/offline', { method: 'POST' });
+        setMsg('You are now offline. Foreground GPS tracking has stopped.');
+      } else {
+        await driverApi('/api/driver/online', {
+          method: 'POST',
+          body: JSON.stringify({
+            city: user?.preferredCity || 'Jos',
+            lat: runtime.lastPosition?.lat ?? (user?.preferredCity === 'Abuja' ? 9.075 : 9.9145),
+            lng: runtime.lastPosition?.lng ?? (user?.preferredCity === 'Abuja' ? 7.475 : 8.887),
+            accuracyMeters: runtime.lastPosition?.accuracyMeters ?? 15
+          })
+        });
+        setMsg('You are now online! Keep Novara Driver in the foreground for reliable GPS & ride alerts.');
+      }
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const acceptOffer = async (offerId: string) => {
+    setErr('');
+    try {
+      await driverApi(`/api/driver/ride-offers/${offerId}/accept`, { method: 'POST' });
+      setMsg('Ride accepted! Navigate to pickup and verify the passenger PIN.');
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+      refreshAll();
+    }
+  };
+
+  const declineOffer = async (offerId: string) => {
+    await driverApi(`/api/driver/ride-offers/${offerId}/decline`, { method: 'POST' });
+    refreshAll();
+  };
+
+  const rideAction = async (path: string, body?: Record<string, unknown>, successMsg?: string) => {
+    setErr('');
+    setMsg('');
+    try {
+      await driverApi(path, { method: 'POST', body: JSON.stringify(body || {}) });
+      if (successMsg) setMsg(successMsg);
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const submitPayout = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      await driverApi('/api/driver/payouts/request', {
+        method: 'POST',
+        body: JSON.stringify({ amountNgn: Number(payoutAmount) })
+      });
+      setMsg('Payout request submitted for settlement.');
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const checkInTicket = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      const res = await driverApi<{ booking: { passenger_name: string; seat_number: number } }>('/api/driver/intercity/check-in', {
+        method: 'POST',
+        body: JSON.stringify({ ticketCode })
+      });
+      setMsg(`Checked in ${res.booking.passenger_name} (Seat ${res.booking.seat_number}).`);
+      setTicketCode('');
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const submitOnboarding = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      await driverApi('/api/driver/onboarding', {
+        method: 'POST',
+        body: JSON.stringify({
+          operatingModel: 'independent_driver',
+          residentialAddress: address,
+          governmentIdNumber: govId,
+          driversLicenseNumber: licenseNo,
+          driversLicenseExpiry: licenseExp,
+          bankName,
+          bankAccountNumber: bankAcct,
+          bankAccountName: bankAcctName,
+          emergencyContactName: emName,
+          emergencyContactPhone: emPhone,
+          preferredCity: user?.preferredCity || 'Jos'
+        })
+      });
+      setMsg('Onboarding profile submitted for administrative review.');
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const uploadDoc = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      await driverApi('/api/driver/documents', {
+        method: 'POST',
+        body: JSON.stringify({ docType, fileName: docFileName, expiryDate: '2029-12-31' })
+      });
+      setMsg('Document securely uploaded to restricted driver storage.');
+      refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  if (!user) {
+    return (
+      <div style={{ minHeight: '100vh', background: '#071B2F', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+        <div className="drv-card" style={{ width: '100%', maxWidth: 400, display: 'grid', gap: '0.8rem' }}>
+          <div style={{ fontWeight: 900, fontSize: '1.25rem', color: '#071B2F' }}>NOVARA DRIVER PWA</div>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748B' }}>
+            Sign in with your approved driver account to accept rides, stream foreground GPS, and manage intercity manifests.
+          </p>
+          {err && <div className="drv-banner drv-banner-err">{err}</div>}
+          <div>
+            <label className="drv-label">Driver Email</label>
+            <input className="drv-input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <label className="drv-label">Password</label>
+            <input type="password" className="drv-input" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <button className="drv-btn drv-btn-primary" onClick={login}>Sign In to Driver App</button>
+          <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+            Demo Jos Driver: <code>driver@novara.ng</code> / <code>novara123</code><br />
+            Demo Abuja Driver: <code>driver2@novara.ng</code> / <code>novara123</code>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const activeRide = dashboard?.activeRide;
+  const pickupStop = activeRide?.stops.find((s) => s.stop_type === 'pickup');
+  const destStop = activeRide?.stops.find((s) => s.stop_type === 'destination');
+
+  return (
+    <div>
+      <header className="drv-header">
+        <div>
+          <div style={{ fontWeight: 800, fontSize: '1rem' }}>NOVARA DRIVER</div>
+          <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>{user.fullName} · {user.preferredCity}</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <button
+            className={`drv-btn ${isOnline ? 'drv-btn-danger' : 'drv-btn-primary'}`}
+            style={{ padding: '0.45rem 0.8rem', fontSize: '0.82rem' }}
+            onClick={toggleOnline}
+          >
+            <Power size={15} /> {isOnline ? 'Go Offline' : 'Go Online'}
+          </button>
+          {installPrompt && (
+            <button className="drv-btn drv-btn-outline" style={{ padding: '0.45rem 0.7rem', fontSize: '0.78rem' }} onClick={() => installPrompt.prompt()}>
+              <Download size={14} /> Install
+            </button>
+          )}
+          <button
+            className="drv-btn"
+            style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', padding: '0.45rem 0.65rem' }}
+            onClick={() => { clearDriverSession(); setUser(null); }}
+            aria-label="Sign out"
+          >
+            <LogOut size={15} />
+          </button>
+        </div>
+      </header>
+
+      <nav className="drv-tabs">
+        <Link to="/driver/ride-requests" className={location.pathname === '/driver/ride-requests' ? 'active' : ''}>Dispatch ({offers.length})</Link>
+        <Link to="/driver/active-ride" className={location.pathname === '/driver/active-ride' ? 'active' : ''}>Active Ride {activeRide ? '●' : ''}</Link>
+        <Link to="/driver/intercity" className={location.pathname === '/driver/intercity' ? 'active' : ''}>Intercity & QR</Link>
+        <Link to="/driver/earnings" className={location.pathname === '/driver/earnings' ? 'active' : ''}>Earnings</Link>
+        <Link to="/driver/payouts" className={location.pathname === '/driver/payouts' ? 'active' : ''}>Payouts</Link>
+        <Link to="/driver/onboarding" className={location.pathname === '/driver/onboarding' ? 'active' : ''}>Onboarding</Link>
+        <Link to="/driver/documents" className={location.pathname === '/driver/documents' ? 'active' : ''}>Documents</Link>
+      </nav>
+
+      <main className="drv-main">
+        {/* Honest PWA Runtime Telemetry Bar (Wake Lock + Foreground GPS + Connectivity) */}
+        <div className="drv-card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <span className={`drv-pill ${isOnline ? 'drv-pill-green' : ''}`}>
+              {isOnline ? 'ONLINE' : 'OFFLINE'}
+            </span>
+            <span className={`drv-pill ${runtime.gpsState === 'tracking_foreground' ? 'drv-pill-green' : runtime.gpsState === 'permission_denied' ? 'drv-pill-red' : 'drv-pill-amber'}`}>
+              <MapPin size={12} /> GPS: {runtime.gpsState.replace(/_/g, ' ')}
+            </span>
+            <span className={`drv-pill ${runtime.wakeLockState === 'active' ? 'drv-pill-green' : ''}`}>
+              <Sun size={12} /> Wake Lock: {runtime.wakeLockState}
+            </span>
+            {dashboard?.availability?.location_stale === 1 && isOnline && (
+              <span className="drv-pill drv-pill-red"><AlertTriangle size={12} /> Location Stale</span>
+            )}
+          </div>
+          <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
+            Foreground tracking only — keep screen unlocked while online
+          </div>
+        </div>
+
+        {runtime.isOffline && (
+          <div className="drv-banner drv-banner-warn">
+            <WifiOff size={14} /> Offline — active ride state will automatically recover when network returns.
+          </div>
+        )}
+        {runtime.gpsState === 'permission_denied' && (
+          <div className="drv-banner drv-banner-err">
+            Location permission denied. Enable browser location permission to receive nearby ride dispatches.
+          </div>
+        )}
+        {(dashboard?.expiryAlerts?.length || 0) > 0 && (
+          <div className="drv-banner drv-banner-warn">
+            <AlertTriangle size={14} /> Document expiry alert: {dashboard?.expiryAlerts.map((a) => `${a.doc_type} (${a.expiry_date})`).join(', ')}
+          </div>
+        )}
+        {err && <div className="drv-banner drv-banner-err">{err}</div>}
+        {msg && <div className="drv-banner drv-banner-ok">{msg}</div>}
+
+        <Routes>
+          <Route path="/" element={<Navigate to="/driver/ride-requests" replace />} />
+          <Route path="/driver/register" element={<Navigate to="/driver/onboarding" replace />} />
+
+          {/* Incoming Ride Requests & Dashboard */}
+          <Route
+            path="/driver/ride-requests"
+            element={
+              <div style={{ display: 'grid', gap: '1rem' }}>
+                <div className="drv-grid-2">
+                  <div className="drv-card">
+                    <div className="drv-label">Today's Earnings</div>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#008F5B' }}>
+                      ₦{(dashboard?.todayEarnings || 0).toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                      {dashboard?.todayCompletedRides || 0} completed rides today
+                    </div>
+                  </div>
+                  <div className="drv-card">
+                    <div className="drv-label">Vehicle & Rating</div>
+                    <div style={{ fontWeight: 700 }}>
+                      {dashboard?.vehicle ? `${String(dashboard.vehicle.color)} ${String(dashboard.vehicle.make)} ${String(dashboard.vehicle.model)} (${String(dashboard.vehicle.plate_number)})` : 'No vehicle assigned'}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
+                      ★ {String(dashboard?.profile?.rating_avg || 5.0)} · Status: {String(dashboard?.profile?.onboarding_status || 'pending')}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="drv-card" style={{ display: 'grid', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Incoming Ride Offers</h2>
+                    <button className="drv-btn drv-btn-outline" style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }} onClick={refreshAll}>Refresh</button>
+                  </div>
+                  {offers.length === 0 ? (
+                    <p style={{ margin: 0, color: '#64748B', fontSize: '0.88rem' }}>
+                      {isOnline ? 'Waiting for nearby ride requests...' : 'Go Online to start receiving automated ride offers.'}
+                    </p>
+                  ) : (
+                    offers.map((o) => (
+                      <div key={o.id} style={{ border: '2px solid #00A86B', borderRadius: 12, padding: '1rem', display: 'grid', gap: '0.5rem', background: '#F0FDF4' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="drv-pill drv-pill-green">
+                            {o.category_code.toUpperCase()} · {Math.max(0, Math.ceil((Date.parse(o.expires_at) - nowTick) / 1000))}s left
+                          </span>
+                          <strong style={{ fontSize: '1.15rem', color: '#008F5B' }}>Est. Earnings: ₦{o.estimated_driver_earnings_ngn.toLocaleString()}</strong>
+                        </div>
+                        <div style={{ fontSize: '0.9rem' }}><strong>Pickup:</strong> {o.pickup_address} ({o.pickup_distance_km} km · ~{o.eta_minutes} min away)</div>
+                        <div style={{ fontSize: '0.85rem', color: '#475569' }}><strong>Destination:</strong> {o.destination_address}</div>
+                        <div style={{ display: 'flex', gap: '0.6rem', marginTop: 4 }}>
+                          <button className="drv-btn drv-btn-primary" style={{ flex: 1 }} onClick={() => acceptOffer(o.id)}>Accept Ride</button>
+                          <button className="drv-btn drv-btn-outline" onClick={() => declineOffer(o.id)}>Decline</button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            }
+          />
+
+          {/* Active Ride Workflow */}
+          <Route
+            path="/driver/active-ride"
+            element={
+              <div className="drv-card" style={{ display: 'grid', gap: '0.9rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Active Ride Operations</h2>
+                {!activeRide ? (
+                  <p style={{ color: '#64748B', margin: 0 }}>No active ride assigned.</p>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <code>{activeRide.reference_code}</code>
+                        <div style={{ fontWeight: 800, fontSize: '1.15rem', textTransform: 'capitalize' }}>
+                          {activeRide.status.replace(/_/g, ' ')}
+                        </div>
+                      </div>
+                      <span className="drv-pill drv-pill-green">Est. ₦{activeRide.estimated_fare_ngn.toLocaleString()} ({activeRide.payment_method})</span>
+                    </div>
+
+                    <div style={{ background: '#F8FAFC', padding: '0.85rem', borderRadius: 10, border: '1px solid #E2E8F0', fontSize: '0.88rem', display: 'grid', gap: 4 }}>
+                      <div><strong>Passenger:</strong> {activeRide.customer?.full_name} ({activeRide.customer?.phone})</div>
+                      <div><strong>Pickup:</strong> {pickupStop?.address}</div>
+                      <div><strong>Destination:</strong> {destStop?.address}</div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      {pickupStop && (
+                        <a
+                          href={`https://www.google.com/maps/dir/?api=1&destination=${pickupStop.lat},${pickupStop.lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="drv-btn drv-btn-navy"
+                        >
+                          <Navigation size={15} /> Navigate to Pickup
+                        </a>
+                      )}
+                      {['driver_assigned', 'driver_approaching'].includes(activeRide.status) && (
+                        <button className="drv-btn drv-btn-primary" onClick={() => rideAction(`/api/driver/rides/${activeRide.id}/arrived`, {}, 'Passenger notified of arrival.')}>
+                          Notify Arrival
+                        </button>
+                      )}
+                    </div>
+
+                    {['driver_arrived', 'waiting_for_passenger'].includes(activeRide.status) && (
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <input className="drv-input" placeholder="Enter 4-digit Passenger PIN" value={pinInput} onChange={(e) => setPinInput(e.target.value)} />
+                        <button className="drv-btn drv-btn-primary" onClick={() => rideAction(`/api/driver/rides/${activeRide.id}/verify-pin`, { pin: pinInput }, 'PIN verified! You may start the journey.')}>
+                          Verify PIN
+                        </button>
+                      </div>
+                    )}
+
+                    {activeRide.status === 'passenger_verified' && (
+                      <button className="drv-btn drv-btn-primary" onClick={() => rideAction(`/api/driver/rides/${activeRide.id}/start`, {}, 'Journey started!')}>
+                        Start Ride
+                      </button>
+                    )}
+
+                    {activeRide.status === 'ride_in_progress' && (
+                      <div style={{ display: 'grid', gap: '0.6rem' }}>
+                        {activeRide.category_code === 'delivery' && (
+                          <div style={{ display: 'flex', gap: '0.5rem' }}>
+                            <input className="drv-input" placeholder="Receiver Delivery PIN" value={deliveryPinInput} onChange={(e) => setDeliveryPinInput(e.target.value)} />
+                            <button
+                              className="drv-btn drv-btn-outline"
+                              onClick={() => rideAction(`/api/driver/rides/${activeRide.id}/verify-delivery-pin`, { pin: deliveryPinInput }, 'Parcel delivery PIN verified!')}
+                            >
+                              Verify Delivery PIN
+                            </button>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          {destStop && (
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${destStop.lat},${destStop.lng}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="drv-btn drv-btn-navy"
+                            >
+                              <Navigation size={15} /> Navigate to Destination
+                            </a>
+                          )}
+                          <button
+                            className="drv-btn drv-btn-primary"
+                            onClick={() =>
+                              rideAction(
+                                `/api/driver/rides/${activeRide.id}/complete`,
+                                { confirmCashPayment: activeRide.payment_method === 'cash' },
+                                'Ride completed and final fare calculated!'
+                              )
+                            }
+                          >
+                            Complete Ride {activeRide.payment_method === 'cash' ? '& Confirm Cash' : ''}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <input className="drv-input" style={{ flex: 1 }} placeholder="Cancellation reason (if cancelling)" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+                      <button className="drv-btn drv-btn-outline" onClick={() => rideAction(`/api/driver/rides/${activeRide.id}/cancel`, { reason: cancelReason || 'Driver unable to proceed' }, 'Ride cancelled and re-dispatched.')}>
+                        Cancel Ride
+                      </button>
+                      <button
+                        className="drv-btn drv-btn-danger"
+                        onClick={() =>
+                          rideAction(
+                            `/api/rides/${activeRide.id}/incidents`,
+                            { incidentType: 'driver_safety_report', severity: 'high', description: 'Driver reported incident from active ride screen' },
+                            'Incident reported to Novara operations.'
+                          )
+                        }
+                      >
+                        <ShieldAlert size={15} /> Report Incident
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            }
+          />
+
+          {/* Intercity Manifests & QR Ticket Check-In */}
+          <Route
+            path="/driver/intercity"
+            element={
+              <div style={{ display: 'grid', gap: '1rem' }}>
+                <div className="drv-card" style={{ display: 'grid', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <QrCode size={20} color="#00A86B" />
+                    <h2 style={{ margin: 0, fontSize: '1.1rem' }}>QR Ticket Scanner & Check-In</h2>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input className="drv-input" placeholder="Scan or enter ticket code (e.g. NVT-123456)" value={ticketCode} onChange={(e) => setTicketCode(e.target.value)} />
+                    <button className="drv-btn drv-btn-primary" onClick={checkInTicket}>Verify & Board</button>
+                  </div>
+                </div>
+                {manifests.map((m) => (
+                  <div key={String(m.id)} className="drv-card">
+                    <div style={{ fontWeight: 700 }}>{String(m.route_name)} — {String(m.vehicle_type)}</div>
+                    <div style={{ fontSize: '0.82rem', color: '#64748B', marginBottom: 8 }}>
+                      {String(m.origin_terminal)} → {String(m.destination_terminal)}
+                    </div>
+                    {((m.passengers as Array<Record<string, unknown>>) || []).length === 0 ? (
+                      <div style={{ fontSize: '0.82rem', color: '#94A3B8' }}>No passengers booked yet.</div>
+                    ) : (
+                      ((m.passengers as Array<Record<string, unknown>>) || []).map((p) => (
+                        <div key={String(p.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
+                          <span>Seat {String(p.seat_number)} · <strong>{String(p.passenger_name)}</strong> (<code>{String(p.ticket_code)}</code>)</span>
+                          <span className={`drv-pill ${p.checked_in ? 'drv-pill-green' : ''}`}>{p.checked_in ? 'Boarded' : 'Pending'}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ))}
+              </div>
+            }
+          />
+
+          {/* Earnings & Ledger */}
+          <Route
+            path="/driver/earnings"
+            element={
+              <div style={{ display: 'grid', gap: '1rem' }}>
+                <div className="drv-grid-2">
+                  <div className="drv-card"><div className="drv-label">Total Earnings</div><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>₦{(earningsData?.balance?.total_earnings_ngn || 0).toLocaleString()}</div></div>
+                  <div className="drv-card"><div className="drv-label">Available for Payout</div><div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#008F5B' }}>₦{(earningsData?.balance?.available_earnings_ngn || 0).toLocaleString()}</div></div>
+                  <div className="drv-card"><div className="drv-label">Cash Collected</div><div style={{ fontSize: '1.25rem', fontWeight: 700 }}>₦{(earningsData?.balance?.cash_collections_ngn || 0).toLocaleString()}</div></div>
+                  <div className="drv-card"><div className="drv-label">Outstanding Commission Owed</div><div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#DC2626' }}>₦{(earningsData?.balance?.outstanding_commission_ngn || 0).toLocaleString()}</div></div>
+                </div>
+                <div className="drv-card">
+                  <h3 style={{ margin: '0 0 0.6rem' }}>Immutable Financial Ledger</h3>
+                  {(earningsData?.ledger || []).map((l) => (
+                    <div key={String(l.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.84rem' }}>
+                      <span><strong>{String(l.entry_type)}</strong> · {String(l.description)}</span>
+                      <span style={{ fontWeight: 700, color: l.direction === 'credit' ? '#008F5B' : '#DC2626' }}>
+                        {l.direction === 'credit' ? '+' : '-'}₦{Number(l.amount_ngn).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            }
+          />
+
+          {/* Payouts */}
+          <Route
+            path="/driver/payouts"
+            element={
+              <div className="drv-card" style={{ display: 'grid', gap: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Wallet size={20} color="#00A86B" />
+                  <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request Bank Payout</h2>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input type="number" className="drv-input" value={payoutAmount} onChange={(e) => setPayoutAmount(e.target.value)} />
+                  <button className="drv-btn drv-btn-primary" onClick={submitPayout}>Withdraw</button>
+                </div>
+                <h3 style={{ margin: '0.5rem 0 0' }}>Payout History</h3>
+                {(earningsData?.payouts || []).map((p) => (
+                  <div key={String(p.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
+                    <span><code>{String(p.provider_reference)}</code> · ₦{Number(p.amount_ngn).toLocaleString()} ({String(p.bank_name)})</span>
+                    <span className="drv-pill">{String(p.status)}</span>
+                  </div>
+                ))}
+              </div>
+            }
+          />
+
+          {/* Onboarding */}
+          <Route
+            path="/driver/onboarding"
+            element={
+              <div className="drv-card" style={{ display: 'grid', gap: '0.75rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Driver Onboarding & Verification</h2>
+                <div className="drv-grid-2">
+                  <div><label className="drv-label">Residential Address</label><input className="drv-input" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+                  <div><label className="drv-label">Government ID (NIN)</label><input className="drv-input" value={govId} onChange={(e) => setGovId(e.target.value)} /></div>
+                  <div><label className="drv-label">Driver's Licence Number</label><input className="drv-input" value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} /></div>
+                  <div><label className="drv-label">Licence Expiry Date</label><input type="date" className="drv-input" value={licenseExp} onChange={(e) => setLicenseExp(e.target.value)} /></div>
+                  <div><label className="drv-label">Bank Name</label><input className="drv-input" value={bankName} onChange={(e) => setBankName(e.target.value)} /></div>
+                  <div><label className="drv-label">Bank Account Number</label><input className="drv-input" value={bankAcct} onChange={(e) => setBankAcct(e.target.value)} /></div>
+                  <div><label className="drv-label">Account Name</label><input className="drv-input" value={bankAcctName} onChange={(e) => setBankAcctName(e.target.value)} /></div>
+                  <div><label className="drv-label">Emergency Contact</label><input className="drv-input" value={emName} onChange={(e) => setEmName(e.target.value)} /></div>
+                  <div><label className="drv-label">Emergency Phone</label><input className="drv-input" value={emPhone} onChange={(e) => setEmPhone(e.target.value)} /></div>
+                </div>
+                <button className="drv-btn drv-btn-primary" onClick={submitOnboarding}>Save & Submit for Review</button>
+              </div>
+            }
+          />
+
+          {/* Private Documents */}
+          <Route
+            path="/driver/documents"
+            element={
+              <div className="drv-card" style={{ display: 'grid', gap: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <FileCheck size={20} color="#00A86B" />
+                  <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Secure Verification Documents</h2>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <select className="drv-select" style={{ flex: 1 }} value={docType} onChange={(e) => setDocType(e.target.value)}>
+                    <option value="drivers_license">Driver's Licence</option>
+                    <option value="government_id">Government ID</option>
+                    <option value="vehicle_registration">Vehicle Registration</option>
+                    <option value="vehicle_insurance">Vehicle Insurance</option>
+                    <option value="vehicle_photo">Vehicle Photo</option>
+                  </select>
+                  <input className="drv-input" style={{ flex: 1 }} value={docFileName} onChange={(e) => setDocFileName(e.target.value)} />
+                  <button className="drv-btn drv-btn-primary" onClick={uploadDoc}>Upload</button>
+                </div>
+                {(dashboard?.documents || []).map((doc) => (
+                  <div key={String(doc.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
+                    <span><strong>{String(doc.doc_type)}</strong> · {String(doc.file_name)} (exp: {String(doc.expiry_date || 'N/A')})</span>
+                    <span className={`drv-pill ${doc.verification_status === 'verified' ? 'drv-pill-green' : 'drv-pill-amber'}`}>{String(doc.verification_status)}</span>
+                  </div>
+                ))}
+              </div>
+            }
+          />
+
+          <Route path="/driver/ratings" element={<Navigate to="/driver/earnings" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+};
+
+export const App: React.FC = () => (
+  <BrowserRouter>
+    <DriverShell />
+  </BrowserRouter>
+);

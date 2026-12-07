@@ -1,0 +1,38 @@
+name: Novara Transport CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-and-backend:
+    name: Backend, Customer PWA, Driver PWA & Acceptance Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm install
+      - name: Build Backend, Customer PWA, and Driver PWA
+        run: npm run build
+      - name: Run PRD Section 66 Acceptance Test Suite
+        run: npm run test:acceptance
+
+  flutter-driver-app:
+    name: Flutter Native Driver App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - working-directory: apps/driver-flutter
+        run: flutter pub get
+      - working-directory: apps/driver-flutter
+        run: flutter analyze
+      - working-directory: apps/driver-flutter
+        run: flutter test

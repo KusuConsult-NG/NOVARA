@@ -1,0 +1,692 @@
+import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
+import fs from 'node:fs';
+import bcrypt from 'bcryptjs';
+import { v4 as uuid } from 'uuid';
+
+let dbInstance: DatabaseSync | null = null;
+
+export function getDb(customPath?: string): DatabaseSync {
+  if (dbInstance && !customPath) return dbInstance;
+
+  const dbPath =
+    customPath ||
+    process.env.NOVARA_DB_PATH ||
+    path.resolve(process.cwd(), 'data', 'novara.sqlite');
+
+  if (dbPath !== ':memory:') {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
+
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON;');
+  initSchema(db);
+  seedDefaults(db);
+
+  if (!customPath) {
+    dbInstance = db;
+  }
+  return db;
+}
+
+export function resetDbForTests(): DatabaseSync {
+  if (dbInstance) {
+    try {
+      dbInstance.close();
+    } catch {
+      // ignore
+    }
+  }
+  dbInstance = new DatabaseSync(':memory:');
+  dbInstance.exec('PRAGMA foreign_keys = ON;');
+  initSchema(dbInstance);
+  seedDefaults(dbInstance);
+  return dbInstance;
+}
+
+function initSchema(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      phone TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      preferred_city TEXT DEFAULT 'Jos',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS operating_models (
+      code TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS fleet_partners (
+      id TEXT PRIMARY KEY,
+      owner_user_id TEXT NOT NULL REFERENCES users(id),
+      company_name TEXT NOT NULL,
+      rc_number TEXT,
+      city TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      commission_override_pct REAL,
+      bank_name TEXT,
+      bank_account_number TEXT,
+      bank_account_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id),
+      operating_model TEXT NOT NULL REFERENCES operating_models(code),
+      fleet_partner_id TEXT REFERENCES fleet_partners(id),
+      residential_address TEXT,
+      profile_photo_url TEXT,
+      government_id_number TEXT,
+      drivers_license_number TEXT,
+      drivers_license_expiry TEXT,
+      bank_name TEXT,
+      bank_account_number TEXT,
+      bank_account_name TEXT,
+      emergency_contact_name TEXT,
+      emergency_contact_phone TEXT,
+      preferred_city TEXT NOT NULL DEFAULT 'Jos',
+      onboarding_status TEXT NOT NULL DEFAULT 'application_submitted',
+      rating_avg REAL NOT NULL DEFAULT 5.0,
+      rating_count INTEGER NOT NULL DEFAULT 0,
+      completed_rides INTEGER NOT NULL DEFAULT 0,
+      commission_balance_limit_ngn REAL NOT NULL DEFAULT 25000,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS vehicles (
+      id TEXT PRIMARY KEY,
+      driver_user_id TEXT REFERENCES users(id),
+      fleet_partner_id TEXT REFERENCES fleet_partners(id),
+      operating_model TEXT NOT NULL REFERENCES operating_models(code),
+      plate_number TEXT UNIQUE NOT NULL,
+      make TEXT NOT NULL,
+      model TEXT NOT NULL,
+      year INTEGER NOT NULL,
+      color TEXT NOT NULL,
+      seats INTEGER NOT NULL DEFAULT 4,
+      category_codes TEXT NOT NULL DEFAULT '["economy"]',
+      status TEXT NOT NULL DEFAULT 'pending_approval',
+      insurance_expiry TEXT,
+      registration_expiry TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_documents (
+      id TEXT PRIMARY KEY,
+      driver_user_id TEXT NOT NULL REFERENCES users(id),
+      doc_type TEXT NOT NULL,
+      storage_key TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      expiry_date TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT REFERENCES users(id),
+      review_notes TEXT,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_categories (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      capacity INTEGER NOT NULL DEFAULT 4,
+      active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS geofences (
+      id TEXT PRIMARY KEY,
+      city TEXT NOT NULL,
+      name TEXT NOT NULL,
+      zone_type TEXT NOT NULL,
+      polygon_json TEXT NOT NULL,
+      pickup_allowed INTEGER NOT NULL DEFAULT 1,
+      destination_allowed INTEGER NOT NULL DEFAULT 1,
+      enabled_categories_json TEXT,
+      airport_surcharge_ngn REAL NOT NULL DEFAULT 0,
+      max_search_radius_km REAL NOT NULL DEFAULT 12,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_pricing_rules (
+      id TEXT PRIMARY KEY,
+      city TEXT NOT NULL,
+      category_code TEXT NOT NULL REFERENCES ride_categories(code),
+      zone_id TEXT REFERENCES geofences(id),
+      base_fare_ngn REAL NOT NULL,
+      per_km_ngn REAL NOT NULL,
+      per_min_ngn REAL NOT NULL,
+      minimum_fare_ngn REAL NOT NULL,
+      booking_fee_ngn REAL NOT NULL DEFAULT 0,
+      waiting_grace_mins INTEGER NOT NULL DEFAULT 3,
+      waiting_per_min_ngn REAL NOT NULL DEFAULT 50,
+      additional_stop_ngn REAL NOT NULL DEFAULT 300,
+      airport_surcharge_ngn REAL NOT NULL DEFAULT 0,
+      toll_charge_ngn REAL NOT NULL DEFAULT 0,
+      free_cancel_secs INTEGER NOT NULL DEFAULT 120,
+      cancellation_fee_ngn REAL NOT NULL DEFAULT 500,
+      dynamic_pricing_enabled INTEGER NOT NULL DEFAULT 0,
+      dynamic_min_multiplier REAL NOT NULL DEFAULT 1.0,
+      dynamic_max_multiplier REAL NOT NULL DEFAULT 2.0,
+      weekend_multiplier REAL NOT NULL DEFAULT 1.0,
+      holiday_multiplier REAL NOT NULL DEFAULT 1.0,
+      active INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_availability (
+      driver_user_id TEXT PRIMARY KEY REFERENCES users(id),
+      is_online INTEGER NOT NULL DEFAULT 0,
+      is_available INTEGER NOT NULL DEFAULT 0,
+      current_ride_id TEXT,
+      city TEXT NOT NULL DEFAULT 'Jos',
+      last_lat REAL,
+      last_lng REAL,
+      last_accuracy_meters REAL,
+      last_heartbeat_at TEXT,
+      last_location_at TEXT,
+      location_stale INTEGER NOT NULL DEFAULT 1,
+      idle_since TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_locations (
+      id TEXT PRIMARY KEY,
+      driver_user_id TEXT NOT NULL REFERENCES users(id),
+      ride_id TEXT,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      accuracy_meters REAL NOT NULL,
+      heading REAL,
+      speed_mps REAL,
+      recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS fare_estimates (
+      id TEXT PRIMARY KEY,
+      customer_user_id TEXT REFERENCES users(id),
+      city TEXT NOT NULL,
+      category_code TEXT NOT NULL,
+      distance_km REAL NOT NULL,
+      duration_mins REAL NOT NULL,
+      base_fare_ngn REAL NOT NULL,
+      distance_charge_ngn REAL NOT NULL,
+      time_charge_ngn REAL NOT NULL,
+      surcharges_ngn REAL NOT NULL DEFAULT 0,
+      discount_ngn REAL NOT NULL DEFAULT 0,
+      dynamic_multiplier REAL NOT NULL DEFAULT 1.0,
+      total_estimated_ngn REAL NOT NULL,
+      breakdown_json TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_requests (
+      id TEXT PRIMARY KEY,
+      customer_user_id TEXT NOT NULL REFERENCES users(id),
+      city TEXT NOT NULL,
+      category_code TEXT NOT NULL,
+      service_type TEXT NOT NULL DEFAULT 'ride',
+      payment_method TEXT NOT NULL,
+      promo_code TEXT,
+      fare_estimate_id TEXT REFERENCES fare_estimates(id),
+      status TEXT NOT NULL DEFAULT 'requested',
+      search_radius_km REAL NOT NULL DEFAULT 5,
+      itinerary_id TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS rides (
+      id TEXT PRIMARY KEY,
+      ride_request_id TEXT NOT NULL REFERENCES ride_requests(id),
+      reference_code TEXT UNIQUE NOT NULL,
+      customer_user_id TEXT NOT NULL REFERENCES users(id),
+      driver_user_id TEXT REFERENCES users(id),
+      vehicle_id TEXT REFERENCES vehicles(id),
+      fleet_partner_id TEXT REFERENCES fleet_partners(id),
+      city TEXT NOT NULL,
+      category_code TEXT NOT NULL,
+      service_type TEXT NOT NULL DEFAULT 'ride',
+      status TEXT NOT NULL,
+      verification_pin TEXT NOT NULL,
+      pin_verified_at TEXT,
+      payment_method TEXT NOT NULL,
+      payment_status TEXT NOT NULL DEFAULT 'pending',
+      estimated_fare_ngn REAL NOT NULL,
+      final_fare_ngn REAL,
+      fare_difference_reason TEXT,
+      platform_commission_ngn REAL,
+      driver_earnings_ngn REAL,
+      fleet_earnings_ngn REAL,
+      waiting_minutes REAL DEFAULT 0,
+      cancellation_fee_ngn REAL DEFAULT 0,
+      cancellation_reason TEXT,
+      cancelled_by TEXT,
+      share_token TEXT UNIQUE,
+      metadata_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_stops (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+      stop_order INTEGER NOT NULL,
+      stop_type TEXT NOT NULL,
+      address TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      arrived_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_offers (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+      driver_user_id TEXT NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL DEFAULT 'pending',
+      pickup_distance_km REAL NOT NULL,
+      eta_minutes INTEGER NOT NULL,
+      estimated_driver_earnings_ngn REAL NOT NULL,
+      expires_at TEXT NOT NULL,
+      responded_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_status_events (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+      from_status TEXT,
+      to_status TEXT NOT NULL,
+      actor_user_id TEXT REFERENCES users(id),
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_ratings (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id),
+      rater_user_id TEXT NOT NULL REFERENCES users(id),
+      ratee_user_id TEXT NOT NULL REFERENCES users(id),
+      rater_role TEXT NOT NULL,
+      stars INTEGER NOT NULL,
+      categories_json TEXT,
+      comment TEXT,
+      flagged_for_review INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (ride_id, rater_user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_incidents (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT REFERENCES rides(id),
+      reporter_user_id TEXT NOT NULL REFERENCES users(id),
+      incident_type TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'medium',
+      description TEXT NOT NULL,
+      location_lat REAL,
+      location_lng REAL,
+      status TEXT NOT NULL DEFAULT 'open',
+      resolution_notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS commission_rules (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      commission_type TEXT NOT NULL,
+      rate_value REAL NOT NULL,
+      city TEXT,
+      category_code TEXT,
+      driver_user_id TEXT REFERENCES users(id),
+      fleet_partner_id TEXT REFERENCES fleet_partners(id),
+      fleet_share_pct REAL DEFAULT 0,
+      is_promotional INTEGER NOT NULL DEFAULT 0,
+      priority INTEGER NOT NULL DEFAULT 10,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS financial_ledger (
+      id TEXT PRIMARY KEY,
+      idempotency_key TEXT UNIQUE NOT NULL,
+      ride_id TEXT REFERENCES rides(id),
+      booking_id TEXT,
+      payout_id TEXT,
+      user_id TEXT REFERENCES users(id),
+      entry_type TEXT NOT NULL,
+      payment_method TEXT,
+      amount_ngn REAL NOT NULL,
+      direction TEXT NOT NULL,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_balances (
+      driver_user_id TEXT PRIMARY KEY REFERENCES users(id),
+      total_earnings_ngn REAL NOT NULL DEFAULT 0,
+      available_earnings_ngn REAL NOT NULL DEFAULT 0,
+      pending_settlements_ngn REAL NOT NULL DEFAULT 0,
+      cash_collections_ngn REAL NOT NULL DEFAULT 0,
+      platform_commissions_ngn REAL NOT NULL DEFAULT 0,
+      outstanding_commission_ngn REAL NOT NULL DEFAULT 0,
+      incentives_ngn REAL NOT NULL DEFAULT 0,
+      adjustments_ngn REAL NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY,
+      recipient_user_id TEXT NOT NULL REFERENCES users(id),
+      fleet_partner_id TEXT REFERENCES fleet_partners(id),
+      amount_ngn REAL NOT NULL,
+      bank_name TEXT NOT NULL,
+      bank_account_number TEXT NOT NULL,
+      bank_account_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      provider_reference TEXT UNIQUE,
+      failure_reason TEXT,
+      reconciled INTEGER NOT NULL DEFAULT 0,
+      requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+      processed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS scheduled_rides (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id),
+      scheduled_for TEXT NOT NULL,
+      assignment_status TEXT NOT NULL DEFAULT 'booking_request',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_messages (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+      sender_user_id TEXT NOT NULL REFERENCES users(id),
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ride_promotions (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      discount_type TEXT NOT NULL,
+      discount_value REAL NOT NULL,
+      max_discount_ngn REAL,
+      city TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      expires_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS saved_places (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      label TEXT NOT NULL,
+      address TEXT NOT NULL,
+      city TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS intercity_trips (
+      id TEXT PRIMARY KEY,
+      route_name TEXT NOT NULL,
+      origin_city TEXT NOT NULL,
+      origin_terminal TEXT NOT NULL,
+      destination_city TEXT NOT NULL,
+      destination_terminal TEXT NOT NULL,
+      vehicle_type TEXT NOT NULL,
+      driver_user_id TEXT REFERENCES users(id),
+      departure_time TEXT NOT NULL,
+      fare_ngn REAL NOT NULL,
+      total_seats INTEGER NOT NULL DEFAULT 7,
+      available_seats INTEGER NOT NULL DEFAULT 7,
+      status TEXT NOT NULL DEFAULT 'scheduled'
+    );
+
+    CREATE TABLE IF NOT EXISTS intercity_bookings (
+      id TEXT PRIMARY KEY,
+      itinerary_id TEXT,
+      trip_id TEXT NOT NULL REFERENCES intercity_trips(id),
+      customer_user_id TEXT NOT NULL REFERENCES users(id),
+      passenger_name TEXT NOT NULL,
+      seat_number INTEGER NOT NULL,
+      ticket_code TEXT UNIQUE NOT NULL,
+      fare_ngn REAL NOT NULL,
+      payment_method TEXT NOT NULL,
+      payment_status TEXT NOT NULL DEFAULT 'paid',
+      checked_in INTEGER NOT NULL DEFAULT 0,
+      checked_in_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS parcel_deliveries (
+      id TEXT PRIMARY KEY,
+      ride_id TEXT NOT NULL REFERENCES rides(id),
+      sender_name TEXT NOT NULL,
+      sender_phone TEXT NOT NULL,
+      receiver_name TEXT NOT NULL,
+      receiver_phone TEXT NOT NULL,
+      parcel_description TEXT NOT NULL,
+      size_category TEXT NOT NULL,
+      weight_kg REAL NOT NULL,
+      special_instructions TEXT,
+      pickup_verified_at TEXT,
+      delivery_pin TEXT NOT NULL,
+      delivery_verified_at TEXT,
+      proof_of_delivery_note TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS charter_requests (
+      id TEXT PRIMARY KEY,
+      customer_user_id TEXT NOT NULL REFERENCES users(id),
+      city TEXT NOT NULL,
+      vehicle_type TEXT NOT NULL,
+      pickup_address TEXT NOT NULL,
+      destination_address TEXT NOT NULL,
+      trip_date TEXT NOT NULL,
+      duration_hours INTEGER NOT NULL,
+      passengers INTEGER NOT NULL,
+      notes TEXT,
+      quoted_fare_ngn REAL,
+      status TEXT NOT NULL DEFAULT 'requested',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id),
+      app_id TEXT NOT NULL,
+      endpoint TEXT UNIQUE NOT NULL,
+      keys_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+}
+
+function seedDefaults(db: DatabaseSync): void {
+  const existingModels = db.prepare('SELECT COUNT(*) as c FROM operating_models').get() as { c: number };
+  if (existingModels.c > 0) return;
+
+  // 1. Operating models (Section 37)
+  const insertModel = db.prepare('INSERT INTO operating_models (code, name, enabled) VALUES (?, ?, ?)');
+  insertModel.run('novara_owned', 'Novara-Owned Vehicles', 1);
+  insertModel.run('independent_driver', 'Independent Driver-Owned Vehicles', 1);
+  insertModel.run('third_party_fleet', 'Third-Party Fleet Operators', 1);
+
+  // 2. Ride categories (Section 38)
+  const categories = [
+    ['economy', 'Novara Economy', 'Affordable everyday rides', 4, 1],
+    ['comfort', 'Novara Comfort', 'Comfortable, higher-standard vehicles', 4, 2],
+    ['xl', 'Novara XL', 'Larger vehicles for families and groups', 6, 3],
+    ['executive', 'Novara Executive', 'Premium transportation', 4, 4],
+    ['airport', 'Novara Airport', 'Airport-specific transportation', 4, 5],
+    ['delivery', 'Novara Delivery', 'On-demand parcel transportation', 2, 6],
+    ['scheduled', 'Novara Scheduled', 'Pre-booked local rides', 4, 7]
+  ] as const;
+  const insertCat = db.prepare(
+    'INSERT INTO ride_categories (id, code, name, description, capacity, active, sort_order) VALUES (?, ?, ?, ?, ?, 1, ?)'
+  );
+  for (const [code, name, description, capacity, sort] of categories) {
+    insertCat.run(uuid(), code, name, description, capacity, sort);
+  }
+
+  // 3. Geofences (Jos & Abuja city boundaries + Airport zones — Section 58)
+  const insertGeo = db.prepare(
+    `INSERT INTO geofences (id, city, name, zone_type, polygon_json, pickup_allowed, destination_allowed, airport_surcharge_ngn, max_search_radius_km, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  );
+  // Jos metropolitan bounding polygon
+  const josPolygon = JSON.stringify([
+    [9.58, 8.75], [9.58, 9.05], [10.05, 9.05], [10.05, 8.75]
+  ]);
+  const josAirportPolygon = JSON.stringify([
+    [9.61, 8.84], [9.61, 8.90], [9.67, 8.90], [9.67, 8.84]
+  ]);
+  // Abuja metropolitan bounding polygon
+  const abujaPolygon = JSON.stringify([
+    [8.90, 7.18], [8.90, 7.62], [9.20, 7.62], [9.20, 7.18]
+  ]);
+  const abujaAirportPolygon = JSON.stringify([
+    [8.98, 7.23], [8.98, 7.30], [9.04, 7.30], [9.04, 7.23]
+  ]);
+
+  insertGeo.run(uuid(), 'Jos', 'Jos Metro Service Area', 'city_boundary', josPolygon, 1, 1, 0, 15);
+  insertGeo.run(uuid(), 'Jos', 'Yakubu Gowon Airport Zone', 'airport_zone', josAirportPolygon, 1, 1, 1500, 20);
+  insertGeo.run(uuid(), 'Abuja', 'Abuja FCT Metro Service Area', 'city_boundary', abujaPolygon, 1, 1, 0, 18);
+  insertGeo.run(uuid(), 'Abuja', 'Nnamdi Azikiwe Airport Zone', 'airport_zone', abujaAirportPolygon, 1, 1, 2500, 25);
+
+  // 4. Configurable Pricing Rules (Admin-configurable defaults; dynamic pricing disabled by default per Section 42)
+  const insertPrice = db.prepare(
+    `INSERT INTO ride_pricing_rules
+     (id, city, category_code, base_fare_ngn, per_km_ngn, per_min_ngn, minimum_fare_ngn, booking_fee_ngn, waiting_grace_mins, waiting_per_min_ngn, additional_stop_ngn, airport_surcharge_ngn, free_cancel_secs, cancellation_fee_ngn, dynamic_pricing_enabled, dynamic_min_multiplier, dynamic_max_multiplier)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3, 50, 300, ?, 120, 500, 0, 1.0, 2.0)`
+  );
+  const pricingSeeds: Array<[string, string, number, number, number, number, number, number]> = [
+    // city, category, base, perKm, perMin, minFare, bookingFee, airportSurcharge
+    ['Jos', 'economy', 600, 180, 30, 1200, 100, 0],
+    ['Jos', 'comfort', 900, 240, 40, 1800, 150, 0],
+    ['Jos', 'xl', 1200, 300, 50, 2500, 200, 0],
+    ['Jos', 'executive', 1800, 420, 70, 4000, 300, 0],
+    ['Jos', 'airport', 1500, 280, 45, 3500, 250, 1500],
+    ['Jos', 'delivery', 500, 160, 20, 1000, 100, 0],
+    ['Jos', 'scheduled', 800, 200, 35, 1500, 150, 0],
+    ['Abuja', 'economy', 800, 220, 40, 1500, 150, 0],
+    ['Abuja', 'comfort', 1200, 300, 55, 2200, 200, 0],
+    ['Abuja', 'xl', 1600, 380, 65, 3200, 250, 0],
+    ['Abuja', 'executive', 2500, 520, 90, 5500, 350, 0],
+    ['Abuja', 'airport', 2200, 360, 60, 5000, 300, 2500],
+    ['Abuja', 'delivery', 700, 190, 25, 1300, 150, 0],
+    ['Abuja', 'scheduled', 1000, 250, 45, 2000, 200, 0]
+  ];
+  for (const row of pricingSeeds) {
+    insertPrice.run(uuid(), ...row);
+  }
+
+  // 5. Default Commission Rules (Section 51 — configurable, illustrative default 15%)
+  const insertComm = db.prepare(
+    `INSERT INTO commission_rules (id, name, commission_type, rate_value, city, category_code, fleet_share_pct, priority, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  );
+  insertComm.run(uuid(), 'Standard Independent Commission (Configurable)', 'percentage', 15, null, null, 0, 100);
+  insertComm.run(uuid(), 'Fleet Partner Standard Split', 'percentage', 15, null, null, 20, 50);
+
+  // 6. Demo Promotions
+  db.prepare(
+    `INSERT INTO ride_promotions (id, code, discount_type, discount_value, max_discount_ngn, active)
+     VALUES (?, 'NOVARA10', 'percentage', 10, 1000, 1)`
+  ).run(uuid());
+
+  // 7. Demo Accounts (Shared Auth across all portals)
+  const hash = bcrypt.hashSync('novara123', 8);
+  const insertUser = db.prepare(
+    'INSERT INTO users (id, full_name, email, phone, password_hash, role, status, preferred_city) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  );
+
+  const adminId = 'u-admin-1';
+  const customerId = 'u-customer-1';
+  const driver1Id = 'u-driver-1';
+  const driver2Id = 'u-driver-2';
+  const fleetOwnerId = 'u-fleet-1';
+  const terminalOpsId = 'u-terminal-1';
+
+  insertUser.run(adminId, 'Amina Bello (Admin)', 'admin@novara.ng', '+2348010000001', hash, 'admin', 'active', 'Jos');
+  insertUser.run(customerId, 'Chinedu Okafor', 'customer@novara.ng', '+2348010000002', hash, 'customer', 'active', 'Jos');
+  insertUser.run(driver1Id, 'Ibrahim Musa', 'driver@novara.ng', '+2348010000003', hash, 'driver', 'active', 'Jos');
+  insertUser.run(driver2Id, 'Samuel Gyang', 'driver2@novara.ng', '+2348010000004', hash, 'driver', 'active', 'Abuja');
+  insertUser.run(fleetOwnerId, 'Plateau Mobility Fleet Ltd', 'fleet@novara.ng', '+2348010000005', hash, 'fleet_partner', 'active', 'Jos');
+  insertUser.run(terminalOpsId, 'Grace Pam (Terminal Ops)', 'terminal@novara.ng', '+2348010000006', hash, 'terminal_ops', 'active', 'Jos');
+
+  // Saved places for demo customer
+  const insertPlace = db.prepare(
+    'INSERT INTO saved_places (id, user_id, label, address, city, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  insertPlace.run(uuid(), customerId, 'Home', 'Rayfield, Jos South, Plateau', 'Jos', 9.8524, 8.9022);
+  insertPlace.run(uuid(), customerId, 'Work', 'Ahmadu Bello Way, Terminus, Jos', 'Jos', 9.9182, 8.8895);
+
+  // Fleet Partner
+  const fleetId = 'fp-1';
+  db.prepare(
+    `INSERT INTO fleet_partners (id, owner_user_id, company_name, rc_number, city, status, bank_name, bank_account_number, bank_account_name)
+     VALUES (?, ?, 'Plateau Mobility Fleet Ltd', 'RC-482910', 'Jos', 'approved', 'Zenith Bank', '1012345678', 'Plateau Mobility Fleet Ltd')`
+  ).run(fleetId, fleetOwnerId);
+
+  // Driver Profiles & Approved Vehicles & Documents
+  const insertDriver = db.prepare(
+    `INSERT INTO driver_profiles
+     (user_id, operating_model, fleet_partner_id, residential_address, government_id_number, drivers_license_number, drivers_license_expiry, bank_name, bank_account_number, bank_account_name, emergency_contact_name, emergency_contact_phone, preferred_city, onboarding_status, rating_avg, rating_count, completed_rides)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', 4.9, 42, 42)`
+  );
+  insertDriver.run(driver1Id, 'independent_driver', null, 'Rayfield, Jos', 'NIN-11223344', 'JOS-DL-9981', '2029-12-31', 'GTBank', '0123456789', 'Ibrahim Musa', 'Fatima Musa', '+2348099991111', 'Jos');
+  insertDriver.run(driver2Id, 'third_party_fleet', fleetId, 'Wuse II, Abuja', 'NIN-55667788', 'ABJ-DL-4421', '2029-06-30', 'Access Bank', '0987654321', 'Samuel Gyang', 'Mary Gyang', '+2348099992222', 'Abuja');
+
+  const insertVeh = db.prepare(
+    `INSERT INTO vehicles (id, driver_user_id, fleet_partner_id, operating_model, plate_number, make, model, year, color, seats, category_codes, status, insurance_expiry, registration_expiry)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', '2029-12-31', '2029-12-31')`
+  );
+  insertVeh.run('veh-1', driver1Id, null, 'independent_driver', 'JOS-406-NV', 'Peugeot', '406', 2019, 'Silver', 4, '["economy","comfort","airport","delivery","scheduled"]');
+  insertVeh.run('veh-2', driver2Id, fleetId, 'third_party_fleet', 'ABJ-782-NV', 'Toyota', 'Camry', 2021, 'Midnight Blue', 4, '["economy","comfort","executive","airport","delivery","scheduled"]');
+
+  const insertDoc = db.prepare(
+    `INSERT INTO driver_documents (id, driver_user_id, doc_type, storage_key, file_name, expiry_date, verification_status)
+     VALUES (?, ?, ?, ?, ?, '2029-12-31', 'verified')`
+  );
+  for (const uid of [driver1Id, driver2Id]) {
+    for (const dt of ['government_id', 'drivers_license', 'vehicle_registration', 'vehicle_insurance']) {
+      insertDoc.run(uuid(), uid, dt, `private/drivers/${uid}/${dt}.pdf`, `${dt}.pdf`);
+    }
+    db.prepare('INSERT INTO driver_balances (driver_user_id) VALUES (?)').run(uid);
+  }
+
+  // Put Demo Driver 1 online in Jos near Terminus & Driver 2 online in Abuja near Wuse II
+  const nowIso = new Date().toISOString();
+  const insertAvail = db.prepare(
+    `INSERT INTO driver_availability (driver_user_id, is_online, is_available, city, last_lat, last_lng, last_accuracy_meters, last_heartbeat_at, last_location_at, location_stale, idle_since)
+     VALUES (?, 1, 1, ?, ?, ?, 12, ?, ?, 0, ?)`
+  );
+  insertAvail.run(driver1Id, 'Jos', 9.9145, 8.8870, nowIso, nowIso, nowIso);
+  insertAvail.run(driver2Id, 'Abuja', 9.0750, 7.4750, nowIso, nowIso, nowIso);
+
+  // Intercity Trips (Section 59 — Jos to Abuja Sienna ₦22,000)
+  const insertTrip = db.prepare(
+    `INSERT INTO intercity_trips (id, route_name, origin_city, origin_terminal, destination_city, destination_terminal, vehicle_type, driver_user_id, departure_time, fare_ngn, total_seats, available_seats, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 7, 7, 'scheduled')`
+  );
+  insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000);
+  insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Midday', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T13:00:00Z', 22000);
+  insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Express', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Terminal (Terminus)', 'Toyota Sienna', driver2Id, '2026-12-08T08:00:00Z', 22000);
+}

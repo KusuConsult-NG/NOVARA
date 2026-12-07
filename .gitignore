@@ -1,0 +1,18 @@
+node_modules/
+dist/
+data/
+private_storage/
+.env
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.DS_Store
+
+# Flutter build artifacts
+apps/driver-flutter/.dart_tool/
+apps/driver-flutter/build/
+apps/driver-flutter/.flutter-plugins
+apps/driver-flutter/.flutter-plugins-dependencies
+apps/driver-flutter/.packages
+apps/driver-flutter/ios/Pods/
+apps/driver-flutter/android/.gradle/

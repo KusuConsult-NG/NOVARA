@@ -1,0 +1,270 @@
+import { Router } from 'express';
+import { v4 as uuid } from 'uuid';
+import { z } from 'zod';
+import { getDb } from '../db/database.js';
+import { requireAuth } from '../modules/auth/auth.js';
+import { calculateFareEstimate } from '../modules/pricing/pricing.service.js';
+import { dispatchRideOffers } from '../modules/dispatch/dispatch.service.js';
+import { CITY_LANDMARKS } from '../lib/geo.js';
+import { lookupFlightInfo } from '../modules/dispatch/queue.service.js';
+
+export function createMobilityRouter(): Router {
+  const router = Router();
+
+  // Landmarks & geocoding helper
+  router.get('/landmarks', (req, res) => {
+    const city = String(req.query.city || '');
+    if (city && CITY_LANDMARKS[city]) {
+      res.json({ city, landmarks: CITY_LANDMARKS[city] });
+      return;
+    }
+    res.json({ landmarks: CITY_LANDMARKS });
+  });
+
+  // =========================================================================
+  // INTERCITY TRANSPORTATION & COMBINED ITINERARY (Section 59)
+  // =========================================================================
+  router.get('/intercity/trips', (_req, res) => {
+    const trips = getDb().prepare('SELECT * FROM intercity_trips ORDER BY departure_time ASC').all();
+    res.json({ trips });
+  });
+
+  router.post('/intercity/book', requireAuth, (req, res) => {
+    const schema = z.object({
+      tripId: z.string(),
+      passengerName: z.string().min(2),
+      seatNumber: z.number().int().min(1).max(18).default(1),
+      paymentMethod: z.string().default('debit_card'),
+      includePickupRide: z
+        .object({
+          pickupAddress: z.string(),
+          pickupLat: z.number(),
+          pickupLng: z.number()
+        })
+        .optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid intercity booking payload' });
+      return;
+    }
+
+    const db = getDb();
+    const trip = db.prepare('SELECT * FROM intercity_trips WHERE id = ?').get(parsed.data.tripId) as
+      | {
+          id: string;
+          origin_city: string;
+          origin_terminal: string;
+          destination_city: string;
+          fare_ngn: number;
+          available_seats: number;
+        }
+      | undefined;
+    if (!trip) {
+      res.status(404).json({ error: 'Intercity trip not found' });
+      return;
+    }
+    if (trip.available_seats <= 0) {
+      res.status(400).json({ error: 'No seats available on this trip' });
+      return;
+    }
+
+    const itineraryId = `ITIN-${Date.now().toString(36).toUpperCase()}`;
+    const bookingId = uuid();
+    const ticketCode = `NVT-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    db.prepare(
+      `INSERT INTO intercity_bookings (id, itinerary_id, trip_id, customer_user_id, passenger_name, seat_number, ticket_code, fare_ngn, payment_method, payment_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid')`
+    ).run(bookingId, itineraryId, trip.id, req.user!.id, parsed.data.passengerName, parsed.data.seatNumber, ticketCode, trip.fare_ngn, parsed.data.paymentMethod);
+
+    db.prepare('UPDATE intercity_trips SET available_seats = available_seats - 1 WHERE id = ?').run(trip.id);
+
+    // Optional linked local ride segment from home to origin terminal (Section 59)
+    let pickupRide = null;
+    if (parsed.data.includePickupRide) {
+      const terminalLandmark =
+        (CITY_LANDMARKS[trip.origin_city] || []).find((l) => l.name.includes('Terminal')) || {
+          address: trip.origin_terminal,
+          lat: trip.origin_city === 'Abuja' ? 9.0695 : 9.9182,
+          lng: trip.origin_city === 'Abuja' ? 7.4418 : 8.8895
+        };
+
+      const stops = [
+        { address: parsed.data.includePickupRide.pickupAddress, lat: parsed.data.includePickupRide.pickupLat, lng: parsed.data.includePickupRide.pickupLng },
+        { address: terminalLandmark.address, lat: terminalLandmark.lat, lng: terminalLandmark.lng }
+      ];
+      const est = calculateFareEstimate({ customerUserId: req.user!.id, city: trip.origin_city, categoryCode: 'economy', stops });
+      const reqId = uuid();
+      const rideId = uuid();
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      db.prepare(
+        `INSERT INTO ride_requests (id, customer_user_id, city, category_code, service_type, payment_method, fare_estimate_id, status, itinerary_id)
+         VALUES (?, ?, ?, 'economy', 'ride', ?, ?, 'requested', ?)`
+      ).run(reqId, req.user!.id, trip.origin_city, parsed.data.paymentMethod, est.estimateId, itineraryId);
+      db.prepare(
+        `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn, metadata_json)
+         VALUES (?, ?, ?, ?, ?, 'economy', 'ride', 'requested', ?, ?, ?, ?)`
+      ).run(rideId, reqId, `NVR-ITIN-${Math.floor(1000 + Math.random() * 9000)}`, req.user!.id, trip.origin_city, pin, parsed.data.paymentMethod, est.totalEstimated, JSON.stringify({ itineraryId, linkedIntercityBookingId: bookingId }));
+      db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 0, \'pickup\', ?, ?, ?)').run(uuid(), rideId, stops[0].address, stops[0].lat, stops[0].lng);
+      db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 1, \'destination\', ?, ?, ?)').run(uuid(), rideId, stops[1].address, stops[1].lat, stops[1].lng);
+      dispatchRideOffers(rideId);
+      pickupRide = db.prepare('SELECT * FROM rides WHERE id = ?').get(rideId);
+    }
+
+    const booking = db.prepare('SELECT * FROM intercity_bookings WHERE id = ?').get(bookingId);
+    res.status(201).json({ itineraryId, booking, pickupRide });
+  });
+
+  router.get('/intercity/my-bookings', requireAuth, (req, res) => {
+    const bookings = getDb()
+      .prepare(
+        `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type
+         FROM intercity_bookings b
+         JOIN intercity_trips t ON t.id = b.trip_id
+         WHERE b.customer_user_id = ?
+         ORDER BY b.created_at DESC`
+      )
+      .all(req.user!.id);
+    res.json({ bookings });
+  });
+
+  // =========================================================================
+  // ON-DEMAND PARCEL DELIVERY (Section 61 — shares dispatch engine)
+  // =========================================================================
+  router.post('/delivery/request', requireAuth, (req, res) => {
+    const schema = z.object({
+      city: z.string().default('Jos'),
+      pickupAddress: z.string().min(2),
+      pickupLat: z.number(),
+      pickupLng: z.number(),
+      deliveryAddress: z.string().min(2),
+      deliveryLat: z.number(),
+      deliveryLng: z.number(),
+      senderName: z.string().min(2),
+      senderPhone: z.string().min(7),
+      receiverName: z.string().min(2),
+      receiverPhone: z.string().min(7),
+      parcelDescription: z.string().min(2),
+      sizeCategory: z.enum(['small', 'medium', 'large']).default('small'),
+      weightKg: z.number().positive().default(2),
+      specialInstructions: z.string().optional(),
+      paymentMethod: z.enum(['cash', 'debit_card', 'bank_transfer', 'wallet', 'corporate', 'promo_credits']).default('debit_card')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid delivery request', details: parsed.error.flatten() });
+      return;
+    }
+    try {
+      const d = parsed.data;
+      const stops = [
+        { address: d.pickupAddress, lat: d.pickupLat, lng: d.pickupLng },
+        { address: d.deliveryAddress, lat: d.deliveryLat, lng: d.deliveryLng }
+      ];
+      const estimate = calculateFareEstimate({ customerUserId: req.user!.id, city: d.city, categoryCode: 'delivery', stops });
+      const sizeSurcharge = d.sizeCategory === 'large' ? 800 : d.sizeCategory === 'medium' ? 400 : 0;
+      const totalEstimated = estimate.totalEstimated + sizeSurcharge;
+
+      const db = getDb();
+      const requestId = uuid();
+      const rideId = uuid();
+      const pickupPin = String(Math.floor(1000 + Math.random() * 9000));
+      const deliveryPin = String(Math.floor(1000 + Math.random() * 9000));
+
+      db.prepare(
+        `INSERT INTO ride_requests (id, customer_user_id, city, category_code, service_type, payment_method, fare_estimate_id, status)
+         VALUES (?, ?, ?, 'delivery', 'delivery', ?, ?, 'requested')`
+      ).run(requestId, req.user!.id, d.city, d.paymentMethod, estimate.estimateId);
+
+      db.prepare(
+        `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn)
+         VALUES (?, ?, ?, ?, ?, 'delivery', 'delivery', 'requested', ?, ?, ?)`
+      ).run(rideId, requestId, `NVD-${Date.now().toString(36).toUpperCase()}`, req.user!.id, d.city, pickupPin, d.paymentMethod, totalEstimated);
+
+      db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 0, \'pickup\', ?, ?, ?)').run(uuid(), rideId, d.pickupAddress, d.pickupLat, d.pickupLng);
+      db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 1, \'destination\', ?, ?, ?)').run(uuid(), rideId, d.deliveryAddress, d.deliveryLat, d.deliveryLng);
+
+      const parcelId = uuid();
+      db.prepare(
+        `INSERT INTO parcel_deliveries (id, ride_id, sender_name, sender_phone, receiver_name, receiver_phone, parcel_description, size_category, weight_kg, special_instructions, delivery_pin)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(parcelId, rideId, d.senderName, d.senderPhone, d.receiverName, d.receiverPhone, d.parcelDescription, d.sizeCategory, d.weightKg, d.specialInstructions || null, deliveryPin);
+
+      const dispatch = dispatchRideOffers(rideId);
+      res.status(201).json({
+        ride: db.prepare('SELECT * FROM rides WHERE id = ?').get(rideId),
+        parcel: db.prepare('SELECT * FROM parcel_deliveries WHERE id = ?').get(parcelId),
+        estimate: { ...estimate, sizeSurcharge, totalEstimated },
+        dispatch
+      });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  // =========================================================================
+  // PRIVATE CHARTER REQUESTS
+  // =========================================================================
+  router.post('/charter/request', requireAuth, (req, res) => {
+    const schema = z.object({
+      city: z.string().default('Jos'),
+      vehicleType: z.string().min(2),
+      pickupAddress: z.string().min(2),
+      destinationAddress: z.string().min(2),
+      tripDate: z.string().min(8),
+      durationHours: z.number().int().min(1).default(4),
+      passengers: z.number().int().min(1).default(4),
+      notes: z.string().optional()
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid charter request' });
+      return;
+    }
+    const db = getDb();
+    const id = uuid();
+    const d = parsed.data;
+    db.prepare(
+      `INSERT INTO charter_requests (id, customer_user_id, city, vehicle_type, pickup_address, destination_address, trip_date, duration_hours, passengers, notes, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested')`
+    ).run(id, req.user!.id, d.city, d.vehicleType, d.pickupAddress, d.destinationAddress, d.tripDate, d.durationHours, d.passengers, d.notes || null);
+    res.status(201).json({ charter: db.prepare('SELECT * FROM charter_requests WHERE id = ?').get(id) });
+  });
+
+  router.get('/charter/my-requests', requireAuth, (req, res) => {
+    res.json({
+      charters: getDb().prepare('SELECT * FROM charter_requests WHERE customer_user_id = ? ORDER BY created_at DESC').all(req.user!.id)
+    });
+  });
+
+  // Web Push subscription registration (Customer & Driver PWAs)
+  router.post('/push/subscribe', requireAuth, (req, res) => {
+    const { appId = 'customer-pwa', endpoint, keys } = req.body || {};
+    if (!endpoint) {
+      res.status(400).json({ error: 'Push endpoint required' });
+      return;
+    }
+    getDb()
+      .prepare(
+        `INSERT INTO push_subscriptions (id, user_id, app_id, endpoint, keys_json)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, keys_json = excluded.keys_json`
+      )
+      .run(uuid(), req.user!.id, appId, endpoint, JSON.stringify(keys || {}));
+    res.status(201).json({ subscribed: true });
+  });
+
+  router.get('/push/vapid-key', (_req, res) => {
+    res.json({
+      publicKey: process.env.VAPID_PUBLIC_KEY || null,
+      configured: Boolean(process.env.VAPID_PUBLIC_KEY)
+    });
+  });
+
+  router.get('/flights/:flightNumber', (req, res) => {
+    res.json({ flight: lookupFlightInfo(String(req.params.flightNumber)) });
+  });
+
+  return router;
+}

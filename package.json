@@ -1,0 +1,18 @@
+{
+  "name": "novara-transport",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Novara Transport — Unified Mobility & Ride-Hailing Platform (Customer PWA, Driver PWA, Admin, Terminal, Fleet, Central Backend)",
+  "workspaces": [
+    "backend",
+    "apps/customer-pwa",
+    "apps/driver-pwa"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:customer": "npm --workspace=apps/customer-pwa run dev",
+    "dev:driver": "npm --workspace=apps/driver-pwa run dev",
+    "build": "npm --workspace=backend run build && npm --workspace=apps/customer-pwa run build && npm --workspace=apps/driver-pwa run build",
+    "test:acceptance": "npm --workspace=backend run test:acceptance"
+  }
+}
