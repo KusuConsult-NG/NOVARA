@@ -285,7 +285,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
           <CheckCircle2 size={24} color="#F4A62A" />
           <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Terminals, Policies & Help</h3>
           <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
-            Jos & Abuja terminal directions, 20kg luggage rules, refund policy & 24/7 hotline 0800-NOVARA.
+            Jos & Abuja terminal directions, 20kg luggage rules, refund policy & 24/7 hotline 07037294858.
           </p>
         </Link>
 

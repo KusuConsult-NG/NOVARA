@@ -14,7 +14,10 @@ export const HelpPage: React.FC = () => {
         </div>
         <h2 style={{ margin: 0 }}>How can we help with your trip?</h2>
         <p style={{ margin: 0, color: '#CBD5E1', fontSize: '0.9rem' }}>
-          Hotline: <strong style={{ color: '#F4A62A' }}>0800-NOVARA</strong> · WhatsApp quick replies · Transparent Nigerian road-travel policies.
+          Hotline: <a href="tel:+2347037294858" style={{ color: '#F4A62A', fontWeight: 800 }}>07037294858</a> · Email:{' '}
+          <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#FFFFFF', fontWeight: 700, textDecoration: 'underline' }}>
+            novaraglobalgrouphq@gmail.com
+          </a>
         </p>
       </div>
 
@@ -27,7 +30,7 @@ export const HelpPage: React.FC = () => {
           </div>
           <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Ahmadu Bello Way, Terminus Business District, Jos, Plateau State</div>
           <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0E9F86" /> Open daily: 5:30 AM – 8:00 PM</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 0800-NOVARA · Secure passenger lounge & parking</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Secure passenger lounge & parking</div>
         </div>
 
         <div className="nv-card" style={{ display: 'grid', gap: '0.45rem' }}>
@@ -37,7 +40,7 @@ export const HelpPage: React.FC = () => {
           </div>
           <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Obafemi Awolowo Way, Utako District, Abuja FCT</div>
           <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0E9F86" /> Open daily: 5:30 AM – 8:00 PM</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 0800-NOVARA · Parcel drop-off & pickup desk</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Parcel drop-off & pickup desk</div>
         </div>
       </div>
 
@@ -102,7 +105,7 @@ export const HelpPage: React.FC = () => {
                 Request Callback
               </button>
               <a
-                href={`https://wa.me/234800668272?text=${encodeURIComponent(callbackNote || 'Hello Novara Support, I need help with my Jos-Abuja booking.')}`}
+                href={`https://wa.me/2347037294858?text=${encodeURIComponent(callbackNote || 'Hello Novara Support, I need help with my Jos-Abuja booking.')}`}
                 target="_blank"
                 rel="noreferrer"
                 className="nv-btn nv-btn-green"

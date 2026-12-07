@@ -420,9 +420,16 @@ const DriverShell: React.FC = () => {
   return (
     <div>
       <header className="drv-header">
-        <div>
-          <div style={{ fontWeight: 800, fontSize: '1rem' }}>NOVARA DRIVER</div>
-          <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>{user.fullName} · {user.preferredCity}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <img
+            src="/driver-app/novara-logo.jpg"
+            alt="Novara Global Group"
+            style={{ height: 34, width: 'auto', borderRadius: 6, background: '#000', border: '1px solid rgba(255,255,255,0.14)' }}
+          />
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>NOVARA DRIVER</div>
+            <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>{user.fullName} · {user.preferredCity}</div>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button

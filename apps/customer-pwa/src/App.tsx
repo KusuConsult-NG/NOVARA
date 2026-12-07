@@ -155,9 +155,20 @@ const Shell: React.FC = () => {
   return (
     <div>
       <header className="nv-header">
-        <Link to="/" className="nv-brand">
-          <span className="nv-brand-badge">N</span>
-          <span>NOVARA</span>
+        <Link to="/" className="nv-brand" style={{ gap: '0.55rem' }}>
+          <img
+            src="/novara-logo.jpg"
+            alt="Novara Global Group"
+            style={{
+              height: 38,
+              width: 'auto',
+              borderRadius: 8,
+              objectFit: 'contain',
+              background: '#000',
+              border: '1px solid rgba(255,255,255,0.14)'
+            }}
+          />
+          <span style={{ letterSpacing: '-0.02em' }}>NOVARA</span>
         </Link>
 
         <nav className="nv-nav">
@@ -179,8 +190,8 @@ const Shell: React.FC = () => {
             )}
           </div>
 
-          <a href="tel:0800668272" className="nv-nav-links" style={{ fontSize: '0.78rem', color: '#F4A62A', fontWeight: 700, padding: '0.35rem 0.55rem' }}>
-            <Phone size={13} style={{ marginRight: 4 }} /> 0800-NOVARA
+          <a href="tel:+2347037294858" className="nv-nav-links" style={{ fontSize: '0.78rem', color: '#F4A62A', fontWeight: 700, padding: '0.35rem 0.55rem' }}>
+            <Phone size={13} style={{ marginRight: 4 }} /> 07037294858
           </a>
 
           {installEvent && (
@@ -342,8 +353,39 @@ const Shell: React.FC = () => {
         </Routes>
       </main>
 
+      <footer
+        style={{
+          maxWidth: 1180,
+          margin: '0 auto',
+          padding: '1rem 1.15rem 1.8rem',
+          borderTop: '1px solid rgba(15, 30, 61, 0.08)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.8rem',
+          fontSize: '0.8rem',
+          color: '#5C6B82'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <img
+            src="/novara-logo.jpg"
+            alt="Novara Global Group"
+            style={{ height: 34, width: 'auto', borderRadius: 6, background: '#000' }}
+          />
+          <div>
+            <strong style={{ color: '#0F1E3D' }}>Novara Transport</strong> · Novara Global Group
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
+          <a href="tel:+2347037294858" style={{ color: '#0F1E3D', fontWeight: 700 }}>📞 07037294858</a>
+          <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#0F1E3D', fontWeight: 600 }}>✉️ novaraglobalgrouphq@gmail.com</a>
+        </div>
+      </footer>
+
       <a
-        href="https://wa.me/234800668272?text=Hello%20Novara%20Transport%2C%20I%20need%20help%20with%20my%20trip."
+        href="https://wa.me/2347037294858?text=Hello%20Novara%20Transport%2C%20I%20need%20help%20with%20my%20trip."
         target="_blank"
         rel="noreferrer"
         className="nv-whatsapp-fab"
