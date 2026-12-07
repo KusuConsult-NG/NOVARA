@@ -434,6 +434,34 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     });
     assert.equal(dupSeat.status, 409);
 
+    // Multi-seat group booking on 12-Seater Bus (3 seats in 1 Paystack transaction)
+    const groupBook = await req<{
+      seatCount: number;
+      bookings: Array<{ ticket_code: string; seat_number: number }>;
+      paystack: { reference: string; amountNgn: number };
+    }>('/api/mobility/intercity/book', {
+      method: 'POST',
+      body: {
+        tripId: 'trip-jos-abj-2',
+        passengerName: 'Nankwat Alhassan',
+        passengerPhone: '08031234567',
+        seatNumbers: [3, 4, 5],
+        passengers: [{ name: 'Nankwat Alhassan' }, { name: 'Grace Yakubu' }, { name: 'Musa Danjuma' }]
+      }
+    });
+    assert.equal(groupBook.status, 201);
+    assert.equal(groupBook.data.seatCount, 3);
+    assert.equal(groupBook.data.bookings.length, 3);
+    assert.equal(groupBook.data.paystack.amountNgn, 48000);
+
+    const verifyGroup = await req<{ verified: boolean; bookings: Array<{ payment_status: string }> }>(
+      '/api/mobility/intercity/verify-payment',
+      { method: 'POST', body: { reference: groupBook.data.paystack.reference } }
+    );
+    assert.equal(verifyGroup.status, 200);
+    assert.equal(verifyGroup.data.bookings.length, 3);
+    assert.ok(verifyGroup.data.bookings.every((b) => b.payment_status === 'paid'));
+
     // Driver checks in intercity QR ticket
     const checkin = await req<{ checkedIn: boolean }>('/api/driver/intercity/check-in', {
       method: 'POST',

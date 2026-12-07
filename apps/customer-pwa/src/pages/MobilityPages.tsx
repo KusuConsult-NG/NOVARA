@@ -140,7 +140,8 @@ export const IntercityPage: React.FC = () => {
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
   const [bookings, setBookings] = useState<TicketBooking[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>('');
-  const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
+  const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
+  const [coPassengerNames, setCoPassengerNames] = useState<Record<number, string>>({});
   const [holdSeconds, setHoldSeconds] = useState(600);
   const [passengerName, setPassengerName] = useState('Nankwat Alhassan');
   const [passengerPhone, setPassengerPhone] = useState('08031234567');
@@ -156,17 +157,18 @@ export const IntercityPage: React.FC = () => {
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
   const [submitting, setSubmitting] = useState(false);
   const [verifyingPaystack, setVerifyingPaystack] = useState(false);
-  const [confirmedTicket, setConfirmedTicket] = useState<TicketBooking | null>(null);
+  const [confirmedTickets, setConfirmedTickets] = useState<TicketBooking[]>([]);
+  const [activeTicketIdx, setActiveTicketIdx] = useState(0);
   const [pendingPaystack, setPendingPaystack] = useState<{
     reference: string;
     authorizationUrl: string;
     mode: 'live' | 'sandbox';
     amountNgn: number;
     email: string;
-    seatNumber: number;
-    ticketCode: string;
+    seatNumbers: number[];
+    ticketCodes: string[];
     itineraryId: string;
-    booking: TicketBooking;
+    bookings: TicketBooking[];
     pickupRef?: string;
   } | null>(null);
   const [msg, setMsg] = useState('');
@@ -188,6 +190,7 @@ export const IntercityPage: React.FC = () => {
       if (t.trips.length > 0) {
         const q = new URLSearchParams(window.location.search);
         const fromParam = q.get('from');
+        const paxParam = Math.max(1, Math.min(12, Number(q.get('pax') || 1)));
         const targetId = preferredTripId || selectedTripId;
         const activeTrip =
           t.trips.find((tr) => tr.id === targetId) ||
@@ -196,7 +199,11 @@ export const IntercityPage: React.FC = () => {
           t.trips[0];
         setSelectedTripId(activeTrip.id);
         const openSeats = computeAvailableSeats(activeTrip);
-        setSelectedSeat((prev) => (prev && openSeats.includes(prev) ? prev : openSeats[0] ?? null));
+        setSelectedSeats((prev) => {
+          const valid = prev.filter((s) => openSeats.includes(s));
+          if (valid.length > 0) return valid;
+          return openSeats.slice(0, Math.min(paxParam, openSeats.length));
+        });
       }
       const b = await api<{ bookings: TicketBooking[] }>('/api/mobility/intercity/my-bookings');
       setBookings(b.bookings);
@@ -211,13 +218,18 @@ export const IntercityPage: React.FC = () => {
     const ref = params.get('reference') || params.get('trxref');
     if (ref) {
       setVerifyingPaystack(true);
-      api<{ verified: boolean; booking: TicketBooking }>('/api/mobility/intercity/verify-payment', {
+      api<{ verified: boolean; booking: TicketBooking; bookings?: TicketBooking[] }>('/api/mobility/intercity/verify-payment', {
         method: 'POST',
         body: JSON.stringify({ reference: ref })
       })
         .then((res) => {
-          setConfirmedTicket(res.booking);
-          setMsg(`Paystack payment confirmed! Seat #${res.booking.seat_number} · Ticket ${res.booking.ticket_code}`);
+          const list = res.bookings && res.bookings.length > 0 ? res.bookings : [res.booking];
+          setConfirmedTickets(list);
+          setActiveTicketIdx(0);
+          setMsg(
+            `Paystack payment confirmed for ${list.length} ${list.length === 1 ? 'seat' : 'seats'}! ` +
+              list.map((b) => `Seat #${b.seat_number} (${b.ticket_code})`).join(', ')
+          );
           window.history.replaceState({}, document.title, window.location.pathname);
           load();
         })
@@ -228,27 +240,37 @@ export const IntercityPage: React.FC = () => {
 
   // 10-minute seat hold countdown timer (Design Concept Page 6)
   useEffect(() => {
-    if (!selectedSeat) return;
+    if (selectedSeats.length === 0) return;
     setHoldSeconds(600);
     const timer = window.setInterval(() => {
       setHoldSeconds((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [selectedSeat, selectedTripId]);
+  }, [selectedSeats.join(','), selectedTripId]);
 
   const holdClock = `${String(Math.floor(holdSeconds / 60)).padStart(2, '0')}:${String(holdSeconds % 60).padStart(2, '0')}`;
 
   const selectTrip = (trip: IntercityTrip) => {
     setSelectedTripId(trip.id);
     const openSeats = computeAvailableSeats(trip);
-    setSelectedSeat(openSeats[0] ?? null);
-    setConfirmedTicket(null);
+    setSelectedSeats(openSeats.length > 0 ? [openSeats[0]] : []);
+    setCoPassengerNames({});
+    setConfirmedTickets([]);
     setPendingPaystack(null);
     if (trip.origin_city === 'Abuja' && pickupAddress.includes('Jos')) {
       setPickupAddress('Wuse II, Abuja FCT');
     } else if (trip.origin_city === 'Jos' && pickupAddress.includes('Abuja')) {
       setPickupAddress('Rayfield, Jos South, Plateau');
     }
+  };
+
+  const toggleSeat = (seatNum: number) => {
+    setSelectedSeats((prev) => {
+      if (prev.includes(seatNum)) {
+        return prev.filter((s) => s !== seatNum);
+      }
+      return [...prev, seatNum].sort((a, b) => a - b);
+    });
   };
 
   const activeTrip = trips.find((t) => t.id === selectedTripId) || trips[0] || null;
@@ -258,35 +280,50 @@ export const IntercityPage: React.FC = () => {
   const activeTotalSeats = Number(activeTrip?.total_seats || 5);
   const cabinRows = buildCabinRows(activeTotalSeats);
 
-  // Live fare total calculation with add-ons & promo code
-  const baseFare = Number(activeTrip?.fare_ngn || 0);
-  const insuranceFee = travelInsurance ? 500 : 0;
-  const luggageFee = extraLuggage ? 1500 : 0;
+  // Live multi-seat fare calculation with 5% group discount (5+ seats), add-ons & promo code
+  const seatCount = selectedSeats.length;
+  const unitFare = Number(activeTrip?.fare_ngn || 0);
+  const baseSubtotal = unitFare * seatCount;
+  const groupDiscountNgn = seatCount >= 5 ? Math.round(baseSubtotal * 0.05) : 0;
+  const insuranceFee = travelInsurance ? 500 * seatCount : 0;
+  const luggageFee = extraLuggage ? 1500 * seatCount : 0;
   const promoUpper = promoCode.trim().toUpperCase();
-  const discountNgn = promoUpper === 'GOSA10' || promoUpper === 'NOVARA10' ? Math.min(3000, Math.round(baseFare * 0.1)) : 0;
-  const totalDueNgn = Math.max(0, baseFare + insuranceFee + luggageFee - discountNgn);
+  const promoDiscountNgn =
+    promoUpper === 'GOSA10' || promoUpper === 'NOVARA10'
+      ? Math.min(3000 * seatCount, Math.round(baseSubtotal * 0.1))
+      : 0;
+  const totalDueNgn = Math.max(0, baseSubtotal + insuranceFee + luggageFee - groupDiscountNgn - promoDiscountNgn);
 
   const bookTrip = async () => {
     if (!activeTrip) return;
-    if (!selectedSeat) {
-      setErr('Please tap an available seat in the cabin before checking out.');
+    if (selectedSeats.length === 0) {
+      setErr('Please tap at least one available seat in the cabin before checking out.');
       return;
     }
     if (!passengerName.trim() || passengerName.trim().length < 2) {
-      setErr('Please enter the passenger full name.');
+      setErr('Please enter the lead passenger full name.');
       return;
     }
     if (!passengerPhone.trim() || passengerPhone.trim().length < 7) {
-      setErr('Please enter a valid WhatsApp/phone number for your ticket.');
+      setErr('Please enter a valid WhatsApp/phone number for your tickets.');
       return;
     }
     setErr('');
     setMsg('');
     setSubmitting(true);
     try {
+      const passengersPayload = selectedSeats.map((seatNum, idx) => ({
+        name:
+          idx === 0
+            ? passengerName.trim()
+            : (coPassengerNames[seatNum] || '').trim() || `${passengerName.trim()} (Guest ${idx + 1})`,
+        gender: passengerGender
+      }));
+
       const res = await api<{
         itineraryId: string;
         booking: TicketBooking;
+        bookings?: TicketBooking[];
         pickupRide: { reference_code: string } | null;
         paystack: {
           authorizationUrl: string;
@@ -308,7 +345,8 @@ export const IntercityPage: React.FC = () => {
           travelInsurance,
           extraLuggage,
           promoCode: promoUpper || undefined,
-          seatNumber: selectedSeat,
+          seatNumbers: selectedSeats,
+          passengers: passengersPayload,
           paymentMethod,
           callbackUrl: `${window.location.origin}/intercity`,
           includePickupRide: includeLocalPickup
@@ -321,9 +359,15 @@ export const IntercityPage: React.FC = () => {
         })
       });
 
+      const createdList = res.bookings && res.bookings.length > 0 ? res.bookings : [res.booking];
+
       if (paymentMethod === 'pay_at_terminal') {
-        setConfirmedTicket(res.booking);
-        setMsg(`Seat #${res.booking.seat_number} reserved for 2 hours! Show Ref ${res.booking.ticket_code} at ${activeTrip.origin_terminal}.`);
+        setConfirmedTickets(createdList);
+        setActiveTicketIdx(0);
+        setMsg(
+          `${createdList.length} ${createdList.length === 1 ? 'seat' : 'seats'} reserved for 2 hours! ` +
+            `Refs: ${createdList.map((b) => b.ticket_code).join(', ')}`
+        );
         await load(activeTrip.id);
         return;
       }
@@ -339,10 +383,10 @@ export const IntercityPage: React.FC = () => {
         mode: res.paystack.mode,
         amountNgn: res.paystack.amountNgn,
         email: res.paystack.email,
-        seatNumber: res.booking.seat_number,
-        ticketCode: res.booking.ticket_code,
+        seatNumbers: createdList.map((b) => b.seat_number),
+        ticketCodes: createdList.map((b) => b.ticket_code),
         itineraryId: res.itineraryId,
-        booking: res.booking,
+        bookings: createdList,
         pickupRef: res.pickupRide?.reference_code
       });
       await load(activeTrip.id);
@@ -359,13 +403,19 @@ export const IntercityPage: React.FC = () => {
     setErr('');
     setVerifyingPaystack(true);
     try {
-      const verified = await api<{ verified: boolean; booking: TicketBooking }>('/api/mobility/intercity/verify-payment', {
-        method: 'POST',
-        body: JSON.stringify({ reference: pendingPaystack.reference })
-      });
-      setConfirmedTicket(verified.booking || pendingPaystack.booking);
+      const verified = await api<{ verified: boolean; booking: TicketBooking; bookings?: TicketBooking[] }>(
+        '/api/mobility/intercity/verify-payment',
+        {
+          method: 'POST',
+          body: JSON.stringify({ reference: pendingPaystack.reference })
+        }
+      );
+      const list = verified.bookings && verified.bookings.length > 0 ? verified.bookings : pendingPaystack.bookings;
+      setConfirmedTickets(list);
+      setActiveTicketIdx(0);
       setMsg(
-        `Paystack payment confirmed! Seat #${pendingPaystack.seatNumber} · Ticket ${pendingPaystack.ticketCode}` +
+        `Paystack payment confirmed for ${list.length} ${list.length === 1 ? 'seat' : 'seats'}! ` +
+          list.map((b) => `Seat #${b.seat_number} (${b.ticket_code})`).join(', ') +
           (pendingPaystack.pickupRef ? ` · Doorstep pickup ${pendingPaystack.pickupRef} dispatched.` : '')
       );
       setPendingPaystack(null);
@@ -379,7 +429,7 @@ export const IntercityPage: React.FC = () => {
 
   const renderCabinSeatButton = (seatNum: number) => {
     const isBooked = activeBookedSet.has(seatNum);
-    const isSelected = !isBooked && selectedSeat === seatNum;
+    const isSelected = !isBooked && selectedSeats.includes(seatNum);
     const isNextToWoman = !isBooked && (activeFemaleSet.has(seatNum - 1) || activeFemaleSet.has(seatNum + 1));
     const pos = getSeatPositionLabel(seatNum, activeTotalSeats);
 
@@ -388,7 +438,7 @@ export const IntercityPage: React.FC = () => {
         key={seatNum}
         type="button"
         disabled={isBooked}
-        onClick={() => setSelectedSeat(seatNum)}
+        onClick={() => toggleSeat(seatNum)}
         aria-label={`Seat ${seatNum}, ${pos.short}, ${isBooked ? 'Taken' : isSelected ? 'Selected' : 'Available'}`}
         style={{
           padding: '0.62rem 0.35rem',
@@ -418,7 +468,7 @@ export const IntercityPage: React.FC = () => {
             color: isSelected ? '#0F1E3D' : isBooked ? '#94A3B8' : isNextToWoman ? '#BE185D' : '#0E9F86'
           }}
         >
-          {isBooked ? 'Taken' : isSelected ? 'Your seat' : pos.short}
+          {isBooked ? 'Taken' : isSelected ? 'Selected ✓' : pos.short}
         </span>
       </button>
     );
@@ -481,15 +531,36 @@ export const IntercityPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Confirmed E-Ticket + Driver Card (Design Concept Page 8) */}
-      {confirmedTicket && (
-        <ETicketCard
-          booking={confirmedTicket}
-          onAddReturn={() => {
-            const returnTrip = trips.find((tr) => tr.origin_city === confirmedTicket.destination_city);
-            if (returnTrip) selectTrip(returnTrip);
-          }}
-        />
+      {/* Confirmed E-Tickets + Driver Card (supports single or multi-seat group bookings) */}
+      {confirmedTickets.length > 0 && (
+        <div style={{ display: 'grid', gap: '0.75rem' }}>
+          {confirmedTickets.length > 1 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0F1E3D' }}>
+                Group Tickets ({confirmedTickets.length}):
+              </span>
+              {confirmedTickets.map((tk, i) => (
+                <button
+                  key={tk.id}
+                  type="button"
+                  onClick={() => setActiveTicketIdx(i)}
+                  className={`nv-btn ${activeTicketIdx === i ? 'nv-btn-primary' : 'nv-btn-outline'}`}
+                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                >
+                  Seat #{tk.seat_number} · {tk.ticket_code}
+                </button>
+              ))}
+            </div>
+          )}
+          <ETicketCard
+            booking={confirmedTickets[activeTicketIdx] || confirmedTickets[0]}
+            onAddReturn={() => {
+              const first = confirmedTickets[0];
+              const returnTrip = trips.find((tr) => tr.origin_city === first.destination_city);
+              if (returnTrip) selectTrip(returnTrip);
+            }}
+          />
+        </div>
       )}
 
       {/* Main Front Windshield Cabin UI + Paystack Checkout */}
@@ -499,15 +570,15 @@ export const IntercityPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#0F1E3D' }}>
-                  {activeTrip.vehicle_type} · Choose your seat
+                  {activeTrip.vehicle_type} · Tap 1 or more seats
                 </h3>
                 <div style={{ fontSize: '0.78rem', color: '#5C6B82', marginTop: 2 }}>
                   {activeTrip.origin_terminal} → {activeTrip.destination_terminal}
                 </div>
               </div>
-              {selectedSeat && (
+              {selectedSeats.length > 0 && (
                 <span className="nv-badge nv-badge-amber">
-                  <Clock size={12} /> Seat held for {holdClock}
+                  <Clock size={12} /> {selectedSeats.length} {selectedSeats.length === 1 ? 'seat' : 'seats'} held · {holdClock}
                 </span>
               )}
             </div>
@@ -632,7 +703,11 @@ export const IntercityPage: React.FC = () => {
                   <span className="nv-badge nv-badge-amber">Sandbox Mode</span>
                 </div>
                 <div style={{ fontSize: '0.82rem', color: '#1B2540', display: 'grid', gap: 4 }}>
-                  <div>Seat held: <strong>Seat #{pendingPaystack.seatNumber}</strong> ({pendingPaystack.ticketCode})</div>
+                  <div>
+                    Seats held ({pendingPaystack.seatNumbers.length}):{' '}
+                    <strong>{pendingPaystack.seatNumbers.map((s) => `#${s}`).join(', ')}</strong>
+                  </div>
+                  <div>Tickets: <code>{pendingPaystack.ticketCodes.join(', ')}</code></div>
                   <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
                   <div>Reference: <code>{pendingPaystack.reference}</code></div>
                   <div>Total due: <strong style={{ color: '#0E9F86' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
@@ -678,6 +753,29 @@ export const IntercityPage: React.FC = () => {
                     </select>
                   </div>
                 </div>
+
+                {selectedSeats.length > 1 && (
+                  <div style={{ background: '#FEF5E4', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.7rem 0.85rem', display: 'grid', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 800, color: '#9A5B06' }}>
+                      <span>Co-Passengers ({selectedSeats.length - 1} additional {selectedSeats.length === 2 ? 'seat' : 'seats'})</span>
+                      <button type="button" style={{ background: 'none', border: 'none', color: '#9A5B06', fontWeight: 700, cursor: 'pointer', fontSize: '0.74rem' }} onClick={() => setSelectedSeats([selectedSeats[0]])}>
+                        Reset to 1 seat
+                      </button>
+                    </div>
+                    <div className="nv-grid-2" style={{ gap: '0.5rem' }}>
+                      {selectedSeats.slice(1).map((seatNum, idx) => (
+                        <input
+                          key={seatNum}
+                          className="nv-input"
+                          style={{ background: '#FFFFFF', padding: '0.55rem 0.7rem', fontSize: '0.82rem' }}
+                          placeholder={`Seat #${seatNum} passenger name (Guest ${idx + 2})`}
+                          value={coPassengerNames[seatNum] || ''}
+                          onChange={(e) => setCoPassengerNames((prev) => ({ ...prev, [seatNum]: e.target.value }))}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '0.65rem' }}>
                   <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#0F1E3D', marginBottom: 6 }}>
@@ -736,25 +834,33 @@ export const IntercityPage: React.FC = () => {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#5C6B82' }}>Fare · {selectedSeat ? `Seat #${selectedSeat}` : 'Select seat'}</span>
-                    <strong>₦{baseFare.toLocaleString()}</strong>
+                    <span style={{ color: '#5C6B82' }}>
+                      Fare · {seatCount > 0 ? `${seatCount} ${seatCount === 1 ? 'seat' : 'seats'} (${selectedSeats.map((s) => `#${s}`).join(', ')})` : 'Tap seats'}
+                    </span>
+                    <strong>₦{baseSubtotal.toLocaleString()}</strong>
                   </div>
+                  {groupDiscountNgn > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E9F86' }}>
+                      <span>Group discount (5+ seats · 5% off)</span>
+                      <strong>−₦{groupDiscountNgn.toLocaleString()}</strong>
+                    </div>
+                  )}
                   {insuranceFee > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#5C6B82' }}>Travel insurance</span>
+                      <span style={{ color: '#5C6B82' }}>Travel insurance ({seatCount}× ₦500)</span>
                       <strong>+₦{insuranceFee.toLocaleString()}</strong>
                     </div>
                   )}
                   {luggageFee > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#5C6B82' }}>Extra luggage</span>
+                      <span style={{ color: '#5C6B82' }}>Extra luggage ({seatCount}× ₦1,500)</span>
                       <strong>+₦{luggageFee.toLocaleString()}</strong>
                     </div>
                   )}
-                  {discountNgn > 0 && (
+                  {promoDiscountNgn > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E9F86' }}>
                       <span>Promo {promoUpper}</span>
-                      <strong>−₦{discountNgn.toLocaleString()}</strong>
+                      <strong>−₦{promoDiscountNgn.toLocaleString()}</strong>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -771,7 +877,7 @@ export const IntercityPage: React.FC = () => {
                   type="button"
                   className="nv-btn nv-btn-primary"
                   style={{ width: '100%', justifyContent: 'center', padding: '0.85rem 1rem', fontSize: '0.95rem' }}
-                  disabled={!selectedSeat || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
+                  disabled={seatCount === 0 || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
                   onClick={bookTrip}
                 >
                   {submitting
@@ -779,10 +885,10 @@ export const IntercityPage: React.FC = () => {
                     : verifyingPaystack
                       ? 'Verifying Paystack Payment...'
                       : paymentMethod === 'pay_at_terminal'
-                        ? `Reserve Seat #${selectedSeat} · Pay at Terminal`
-                        : selectedSeat
-                          ? `Pay ₦${totalDueNgn.toLocaleString()} securely on Paystack`
-                          : 'Trip Sold Out'}
+                        ? `Reserve ${seatCount} ${seatCount === 1 ? 'Seat' : 'Seats'} · Pay at Terminal`
+                        : seatCount > 0
+                          ? `Pay ₦${totalDueNgn.toLocaleString()} on Paystack (${seatCount} ${seatCount === 1 ? 'seat' : 'seats'})`
+                          : 'Tap at least 1 seat'}
                 </button>
                 <div style={{ textAlign: 'center', fontSize: '0.72rem', color: '#5C6B82' }}>
                   Secured by Paystack · We never store your card details
@@ -814,7 +920,15 @@ export const IntercityPage: React.FC = () => {
                       </span>
                     </td>
                     <td>
-                      <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }} onClick={() => setConfirmedTicket(b)}>
+                      <button
+                        type="button"
+                        className="nv-btn nv-btn-outline"
+                        style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }}
+                        onClick={() => {
+                          setConfirmedTickets([b]);
+                          setActiveTicketIdx(0);
+                        }}
+                      >
                         View Ticket
                       </button>
                     </td>
