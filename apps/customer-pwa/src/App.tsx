@@ -77,9 +77,9 @@ const Shell: React.FC = () => {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [preferredCity, setPreferredCity] = useState('Jos-Bukuru Metropolis');
-  const [email, setEmail] = useState('customer@novara.ng');
-  const [password, setPassword] = useState('novara123');
+  const [preferredCity, setPreferredCity] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);

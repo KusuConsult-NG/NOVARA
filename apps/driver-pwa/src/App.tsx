@@ -87,9 +87,9 @@ const DriverShell: React.FC = () => {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
-  const [regCity, setRegCity] = useState('Jos');
-  const [email, setEmail] = useState('driver@novara.ng');
-  const [password, setPassword] = useState('novara123');
+  const [regCity, setRegCity] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [qrScanning, setQrScanning] = useState(false);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);

@@ -170,18 +170,18 @@ export const IntercityPage: React.FC = () => {
   const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
   const [coPassengerNames, setCoPassengerNames] = useState<Record<number, string>>({});
   const [holdSeconds, setHoldSeconds] = useState(600);
-  const [passengerName, setPassengerName] = useState('Nankwat Alhassan');
-  const [passengerPhone, setPassengerPhone] = useState('08031234567');
-  const [passengerEmail, setPassengerEmail] = useState('rider@novara.ng');
+  const [passengerName, setPassengerName] = useState('');
+  const [passengerPhone, setPassengerPhone] = useState('');
+  const [passengerEmail, setPassengerEmail] = useState('');
   const [passengerGender, setPassengerGender] = useState('Female');
-  const [nextOfKinName, setNextOfKinName] = useState('P. Alhassan');
-  const [nextOfKinPhone, setNextOfKinPhone] = useState('08069876543');
+  const [nextOfKinName, setNextOfKinName] = useState('');
+  const [nextOfKinPhone, setNextOfKinPhone] = useState('');
   const [travelInsurance, setTravelInsurance] = useState(false);
   const [extraLuggage, setExtraLuggage] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('paystack_card');
   const [includeLocalPickup, setIncludeLocalPickup] = useState(false);
-  const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
+  const [pickupAddress, setPickupAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [verifyingPaystack, setVerifyingPaystack] = useState(false);
   const [confirmedTickets, setConfirmedTickets] = useState<TicketBooking[]>([]);
@@ -759,18 +759,18 @@ export const IntercityPage: React.FC = () => {
                 <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
                   <div>
                     <label className="nv-label">FULL NAME (AS ON YOUR ID)</label>
-                    <input className="nv-input" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
+                    <input className="nv-input" placeholder="Enter your full name" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
                   </div>
                   <div>
                     <label className="nv-label">PHONE (WHATSAPP)</label>
-                    <input className="nv-input" value={passengerPhone} onChange={(e) => setPassengerPhone(e.target.value)} />
+                    <input className="nv-input" placeholder="e.g. 0803..." value={passengerPhone} onChange={(e) => setPassengerPhone(e.target.value)} />
                   </div>
                 </div>
 
                 <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
                   <div>
                     <label className="nv-label">EMAIL (PAYSTACK RECEIPT)</label>
-                    <input className="nv-input" type="email" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
+                    <input className="nv-input" type="email" placeholder="you@example.com" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
                   </div>
                   <div>
                     <label className="nv-label">GENDER</label>
@@ -972,11 +972,11 @@ export const IntercityPage: React.FC = () => {
 
 export const AirportPage: React.FC = () => {
   const [city, setCity] = useState<'Jos' | 'Abuja'>('Abuja');
-  const [destinationAddress, setDestinationAddress] = useState('Wuse II, Abuja FCT');
-  const [flightNumber, setFlightNumber] = useState('P4-7122');
+  const [destinationAddress, setDestinationAddress] = useState('');
+  const [flightNumber, setFlightNumber] = useState('');
   const [flightInfo, setFlightInfo] = useState<{ airline: string; airport: string; status: string } | null>(null);
-  const [luggageCount, setLuggageCount] = useState(2);
-  const [meetGreet, setMeetGreet] = useState('Driver holding Novara name board at arrivals');
+  const [luggageCount, setLuggageCount] = useState(1);
+  const [meetGreet, setMeetGreet] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -1100,20 +1100,20 @@ export const AirportPage: React.FC = () => {
 };
 
 export const DeliveryPage: React.FC = () => {
-  const [city, setCity] = useState<string>('Jos-Bukuru Metropolis');
-  const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
+  const [city, setCity] = useState<string>('');
+  const [pickupAddress, setPickupAddress] = useState('');
   const [pickupLat, setPickupLat] = useState(9.8524);
   const [pickupLng, setPickupLng] = useState(8.9022);
-  const [deliveryAddress, setDeliveryAddress] = useState('Ahmadu Bello Way, Terminus, Jos');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryLat, setDeliveryLat] = useState(9.9182);
   const [deliveryLng, setDeliveryLng] = useState(8.8895);
-  const [senderName, setSenderName] = useState('Chinedu Okafor');
-  const [senderPhone, setSenderPhone] = useState('+2348010000002');
-  const [receiverName, setReceiverName] = useState('Tunde Adeyemi');
-  const [receiverPhone, setReceiverPhone] = useState('+2348091112222');
-  const [parcelDescription, setParcelDescription] = useState('Signed legal documents envelope');
+  const [senderName, setSenderName] = useState('');
+  const [senderPhone, setSenderPhone] = useState('');
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverPhone, setReceiverPhone] = useState('');
+  const [parcelDescription, setParcelDescription] = useState('');
   const [sizeCategory, setSizeCategory] = useState<'small' | 'medium' | 'large'>('small');
-  const [weightKg, setWeightKg] = useState(1.5);
+  const [weightKg, setWeightKg] = useState(1);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -1260,13 +1260,13 @@ export const DeliveryPage: React.FC = () => {
 };
 
 export const CharterPage: React.FC = () => {
-  const [city, setCity] = useState<'Jos' | 'Abuja'>('Jos');
-  const [vehicleType, setVehicleType] = useState('Toyota Sienna (7-Seater Executive)');
-  const [pickupAddress, setPickupAddress] = useState('Hill Station Hotel, Jos');
-  const [destinationAddress, setDestinationAddress] = useState('Abuja FCT Corporate Round Trip');
-  const [tripDate, setTripDate] = useState('2026-12-15');
-  const [durationHours, setDurationHours] = useState(8);
-  const [passengers, setPassengers] = useState(5);
+  const [city, setCity] = useState<string>('');
+  const [vehicleType, setVehicleType] = useState('Toyota Sienna (5 + Driver)');
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [destinationAddress, setDestinationAddress] = useState('');
+  const [tripDate, setTripDate] = useState('');
+  const [durationHours, setDurationHours] = useState(4);
+  const [passengers, setPassengers] = useState(1);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -1298,28 +1298,30 @@ export const CharterPage: React.FC = () => {
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
         <div className="nv-grid-2">
           <div>
-            <label className="nv-label">Origin City</label>
-            <select className="nv-select" value={city} onChange={(e) => setCity(e.target.value as 'Jos' | 'Abuja')}>
-              <option value="Jos">Jos</option>
-              <option value="Abuja">Abuja</option>
-            </select>
+            <label className="nv-label">Operating / Origin City</label>
+            <input
+              className="nv-input"
+              placeholder="Enter city (e.g. Jos-Bukuru Metropolis, Abuja)"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
           </div>
           <div>
             <label className="nv-label">Preferred Vehicle Class</label>
             <select className="nv-select" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
-              <option value="Toyota Sienna (7-Seater Executive)">Toyota Sienna (7-Seater Executive)</option>
-              <option value="Executive Saloon (4-Seater)">Executive Saloon (4-Seater)</option>
-              <option value="Toyota HiAce Bus (14-Seater)">Toyota HiAce Bus (14-Seater)</option>
-              <option value="SUV Convoy Package">SUV Convoy Package</option>
+              <option value="Toyota Sienna (5 + Driver)">Toyota Sienna (5 + Driver)</option>
+              <option value="7-Seater Metro Shuttle (7 + Driver)">7-Seater Metro Shuttle (7 + Driver)</option>
+              <option value="12-Seater Bus (12 + Driver)">12-Seater Bus (12 + Driver)</option>
+              <option value="Peugeot 406 (3 + Driver)">Peugeot 406 (3 + Driver)</option>
             </select>
           </div>
           <div>
             <label className="nv-label">Pickup Location</label>
-            <input className="nv-input" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
+            <input className="nv-input" placeholder="Enter pickup address" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
           </div>
           <div>
             <label className="nv-label">Destination / Itinerary</label>
-            <input className="nv-input" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
+            <input className="nv-input" placeholder="Enter destination or itinerary" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
           </div>
           <div>
             <label className="nv-label">Departure Date</label>
