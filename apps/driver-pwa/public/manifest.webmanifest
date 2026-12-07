@@ -3,8 +3,8 @@
   "name": "Novara Driver",
   "short_name": "Novara Driver",
   "description": "Dedicated driver partner application for Novara Ride on-demand dispatch, intercity passenger manifests, QR check-in, and earnings.",
-  "start_url": "/driver/ride-requests",
-  "scope": "/",
+  "start_url": "/driver-app/driver/ride-requests",
+  "scope": "/driver-app/",
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#071B2F",
@@ -12,7 +12,7 @@
   "categories": ["navigation", "business", "transportation"],
   "icons": [
     {
-      "src": "/icon-driver.svg",
+      "src": "/driver-app/icon-driver.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

@@ -483,5 +483,18 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const termRes = await req<{ departures: Array<{ id: string }> }>('/api/terminal/departures', { token: adminToken });
     assert.equal(termRes.status, 200);
     assert.ok(termRes.data.departures.length >= 1);
+
+    // 5. Single-host unified PWA serving (Customer PWA at / and independent Driver PWA at /driver-app/)
+    const custManifestRes = await fetch(`${baseUrl}/manifest.webmanifest`);
+    assert.equal(custManifestRes.status, 200);
+    const custManifest = (await custManifestRes.json()) as { id: string; scope: string };
+    assert.equal(custManifest.id, '/novara-customer');
+    assert.equal(custManifest.scope, '/');
+
+    const drvManifestRes = await fetch(`${baseUrl}/driver-app/manifest.webmanifest`);
+    assert.equal(drvManifestRes.status, 200);
+    const drvManifest = (await drvManifestRes.json()) as { id: string; scope: string };
+    assert.equal(drvManifest.id, '/novara-driver');
+    assert.equal(drvManifest.scope, '/driver-app/');
   });
 });

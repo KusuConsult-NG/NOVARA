@@ -5,7 +5,7 @@ import './styles.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register('/driver-app/sw.js', { scope: '/driver-app/' }).catch(() => {
       // ignore SW registration failure in unsupported contexts
     });
   });

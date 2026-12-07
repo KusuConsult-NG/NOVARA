@@ -1,0 +1,5 @@
+# Single-VPS Automatic HTTPS Reverse Proxy (Caddy)
+# Replace novara.ng with your real domain pointing to your VPS IP.
+novara.ng {
+  reverse_proxy localhost:4000
+}

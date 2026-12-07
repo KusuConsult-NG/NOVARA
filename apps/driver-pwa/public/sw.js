@@ -1,5 +1,5 @@
-const CACHE_NAME = 'novara-driver-pwa-v1';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon-driver.svg'];
+const CACHE_NAME = 'novara-driver-pwa-v2';
+const SHELL_ASSETS = ['/driver-app/', '/driver-app/manifest.webmanifest', '/driver-app/icon-driver.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request).then((res) => res || caches.match('/')))
+    fetch(event.request).catch(() => caches.match(event.request).then((res) => res || caches.match('/driver-app/')))
   );
 });
 
@@ -30,8 +30,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Novara Driver Alert', {
       body: data.body || '',
-      icon: '/icon-driver.svg',
-      badge: '/icon-driver.svg',
+      icon: '/driver-app/icon-driver.svg',
+      badge: '/driver-app/icon-driver.svg',
       vibrate: [200, 100, 200],
       requireInteraction: true
     })
@@ -43,7 +43,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       if (clients.length > 0) return clients[0].focus();
-      return self.clients.openWindow('/driver/ride-requests');
+      return self.clients.openWindow('/driver-app/driver/ride-requests');
     })
   );
 });

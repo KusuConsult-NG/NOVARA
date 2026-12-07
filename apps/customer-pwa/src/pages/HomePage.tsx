@@ -100,13 +100,11 @@ export const HomePage: React.FC = () => {
               Independently installable PWA for drivers with Wake Lock, foreground GPS, PIN verification & QR ticket scanning.
             </p>
             <a
-              href="http://localhost:5174"
-              target="_blank"
-              rel="noreferrer"
+              href="/driver-app/"
               className="nv-btn nv-btn-primary"
               style={{ width: '100%', fontSize: '0.84rem' }}
             >
-              Open Driver PWA (Port 5174)
+              Open Novara Driver PWA
             </a>
           </div>
         </div>

@@ -829,7 +829,7 @@ const DriverShell: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <BrowserRouter>
+  <BrowserRouter basename="/driver-app">
     <DriverShell />
   </BrowserRouter>
 );
