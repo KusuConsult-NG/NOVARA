@@ -3,7 +3,7 @@
   --drv-surface: #1B2E55;
   --drv-card: #FFFFFF;
   --drv-amber: #F4A62A;
-  --drv-emerald: #0E9F86;
+  --drv-emerald: #0891B2;
   --drv-danger: #D6455D;
   --drv-border: rgba(15, 30, 61, 0.09);
   --drv-text: #1B2540;
@@ -165,7 +165,7 @@ code {
 
 .drv-file-picker:hover {
   border-color: var(--drv-emerald);
-  background: #F0FDF9;
+  background: #F0F9FC;
 }
 
 .drv-label {
@@ -195,7 +195,7 @@ code {
   white-space: nowrap;
 }
 
-.drv-pill-green { background: #E6F9F2; color: #047857; }
+.drv-pill-green { background: #E0F4FA; color: #0E5A6F; }
 .drv-pill-amber { background: #E0F2FE; color: #0369A1; }
 .drv-pill-red { background: #FFE4E6; color: #BE123C; }
 
@@ -211,7 +211,7 @@ code {
 
 .drv-banner-warn { background: #F1F5F9; color: #1E293B; border-left: 4px solid #0EA5E9; }
 .drv-banner-err { background: #FFF1F2; color: #9F1239; border-left: 4px solid #E11D48; }
-.drv-banner-ok { background: #ECFDF5; color: #065F46; border-left: 4px solid #00B87C; }
+.drv-banner-ok { background: #E0F4FA; color: #0E5A6F; border-left: 4px solid #0891B2; }
 
 .leaflet-pane,
 .leaflet-top,

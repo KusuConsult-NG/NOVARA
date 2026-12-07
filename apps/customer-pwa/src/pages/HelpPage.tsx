@@ -29,17 +29,17 @@ export const HelpPage: React.FC = () => {
             <h3 style={{ margin: 0, color: '#0F1E3D' }}>Novara Jos Terminal (Terminus)</h3>
           </div>
           <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Ahmadu Bello Way, Terminus Business District, Jos, Plateau State</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0E9F86" /> Open daily: 5:30 AM – 8:00 PM</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0891B2" /> Open daily: 5:30 AM – 8:00 PM</div>
           <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Secure passenger lounge & parking</div>
         </div>
 
         <div className="nv-card" style={{ display: 'grid', gap: '0.45rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MapPin size={20} color="#0E9F86" />
+            <MapPin size={20} color="#0891B2" />
             <h3 style={{ margin: 0, color: '#0F1E3D' }}>Novara Abuja Terminal (Utako)</h3>
           </div>
           <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Obafemi Awolowo Way, Utako District, Abuja FCT</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0E9F86" /> Open daily: 5:30 AM – 8:00 PM</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0891B2" /> Open daily: 5:30 AM – 8:00 PM</div>
           <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Parcel drop-off & pickup desk</div>
         </div>
       </div>

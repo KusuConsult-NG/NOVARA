@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Home, Car, Bus, Package, HelpCircle, LayoutDashboard, Shield, Ticket, Phone, MessageCircle } from 'lucide-react';
+import { LogOut, WifiOff, Download, Home, Car, Bus, Package, HelpCircle, LayoutDashboard, Shield, Ticket, Phone, MessageCircle, Eye, EyeOff } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -52,7 +52,7 @@ const RoleGate: React.FC<{
   if (!user || !allowed.includes(user.role)) {
     return (
       <div className="nv-card" style={{ maxWidth: 520, margin: '2rem auto', textAlign: 'center', display: 'grid', gap: '0.85rem' }}>
-        <div style={{ margin: '0 auto', width: 48, height: 48, borderRadius: 14, background: '#E6F9F2', color: '#047857', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ margin: '0 auto', width: 48, height: 48, borderRadius: 14, background: '#E0F4FA', color: '#0E5A6F', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Shield size={24} />
         </div>
         <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{portalName}</h2>
@@ -79,6 +79,7 @@ const Shell: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('customer@novara.ng');
   const [password, setPassword] = useState('novara123');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -234,7 +235,7 @@ const Shell: React.FC = () => {
               <h3 style={{ margin: 0 }}>{authMode === 'login' ? 'Sign in to Novara' : 'Join Novara Rewards (10 = 1 Free)'}</h3>
               <button className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem' }} onClick={() => setShowAuth(false)}>✕</button>
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#047857', background: '#ECFDF5', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
+            <div style={{ fontSize: '0.8rem', color: '#0E5A6F', background: '#E0F4FA', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
               No account is required to book a ride. Register free to earn <strong>1 Free Ride for every 10 completed rides</strong>!
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -254,7 +255,35 @@ const Shell: React.FC = () => {
             </div>
             <div>
               <label className="nv-label">Password</label>
-              <input type="password" className="nv-input" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="nv-input"
+                  style={{ paddingRight: '2.7rem' }}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: '#5C6B82',
+                    cursor: 'pointer',
+                    padding: 6,
+                    display: 'inline-flex',
+                    alignItems: 'center'
+                  }}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
             <button className="nv-btn nv-btn-primary" onClick={() => (authMode === 'login' ? login() : register())}>
               {authMode === 'login' ? 'Sign In' : 'Create Account'}

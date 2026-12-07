@@ -4,9 +4,9 @@
   --nv-amber: #F4A62A;
   --nv-amber-hover: #E0931B;
   --nv-amber-soft: #FEF5E4;
-  --nv-emerald: #0E9F86;
-  --nv-emerald-hover: #0B8771;
-  --nv-emerald-soft: #E6F7F4;
+  --nv-emerald: #0891B2;
+  --nv-emerald-hover: #0E7490;
+  --nv-emerald-soft: #E0F4FA;
   --nv-danger: #D6455D;
   --nv-bg: #F4F6FA;
   --nv-surface: #FFFFFF;
@@ -235,7 +235,7 @@ a.nv-card:hover {
   background: var(--nv-emerald);
   color: #fff;
   min-height: 44px;
-  box-shadow: 0 4px 14px rgba(14, 159, 134, 0.26);
+  box-shadow: 0 4px 14px rgba(8, 145, 178, 0.28);
 }
 
 .nv-btn-green:hover:not(:disabled) {
@@ -313,7 +313,7 @@ a.nv-card:hover {
 
 .nv-badge-green {
   background: var(--nv-emerald-soft);
-  color: #0B7A67;
+  color: #0E5A6F;
 }
 
 .nv-badge-amber {
@@ -400,7 +400,7 @@ a.nv-card:hover {
 
 .nv-banner-ok {
   background: var(--nv-emerald-soft);
-  color: #0B6E5C;
+  color: #0E5A6F;
   border-left: 4px solid var(--nv-emerald);
 }
 
@@ -413,7 +413,7 @@ input[type="range"] {
   right: 1rem;
   bottom: 4.8rem;
   z-index: 1260;
-  background: #25D366;
+  background: #0F1E3D;
   color: #fff;
   font-weight: 800;
   font-size: 0.82rem;
@@ -422,7 +422,7 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  box-shadow: 0 8px 22px rgba(37, 211, 102, 0.34);
+  box-shadow: 0 8px 22px rgba(15, 30, 61, 0.34);
   transition: transform 0.15s ease;
 }
 

@@ -86,7 +86,7 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
           [pickup.lat, pickup.lng],
           [dest.lat, dest.lng]
         ],
-        { color: '#00B87C', weight: 4, opacity: 0.9 }
+        { color: '#0891B2', weight: 4, opacity: 0.9 }
       ).addTo(group);
     }
 
@@ -103,7 +103,7 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
     for (const m of markers) {
       const color =
         m.kind === 'pickup'
-          ? '#00B87C'
+          ? '#0891B2'
           : m.kind === 'destination'
           ? '#E11D48'
           : m.kind === 'driver'

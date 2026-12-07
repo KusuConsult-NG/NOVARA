@@ -473,9 +473,9 @@ export const RidePage: React.FC<{
         className="nv-card"
         style={{
           padding: '0.9rem 1.15rem',
-          background: loyalty.enrolled ? '#081B2D' : '#F0FDF9',
+          background: loyalty.enrolled ? '#081B2D' : '#F0F9FC',
           color: loyalty.enrolled ? '#fff' : '#081B2D',
-          border: loyalty.enrolled ? 'none' : '1px solid #A7F3D0',
+          border: loyalty.enrolled ? 'none' : '1px solid #7DD3FC',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
@@ -484,7 +484,7 @@ export const RidePage: React.FC<{
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <Gift size={19} color={loyalty.enrolled ? '#5CF2BE' : '#00B87C'} />
+          <Gift size={19} color={loyalty.enrolled ? '#22D3EE' : '#0891B2'} />
           {loyalty.enrolled ? (
             <div style={{ fontSize: '0.85rem' }}>
               <strong>Novara Rewards:</strong> {loyalty.stampsInCycle}/10 paid rides in current cycle ({loyalty.ridesUntilFreeRide} more for 1 Free Ride)
@@ -646,7 +646,7 @@ export const RidePage: React.FC<{
             )}
 
             {loyalty.enrolled && loyalty.freeRideCredits > 0 && tab === 'book' && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#ECFDF5', border: '1px solid #00B87C', padding: '0.7rem 0.85rem', borderRadius: 12, fontSize: '0.86rem', fontWeight: 700, color: '#065F46', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#E0F4FA', border: '1px solid #0891B2', padding: '0.7rem 0.85rem', borderRadius: 12, fontSize: '0.86rem', fontWeight: 700, color: '#0E5A6F', cursor: 'pointer' }}>
                 <input type="checkbox" checked={redeemFreeRide} onChange={(e) => setRedeemFreeRide(e.target.checked)} />
                 Redeem 1 Free Loyalty Ride on this trip (Pay ₦0 — {loyalty.freeRideCredits} available)
               </label>
@@ -672,8 +672,8 @@ export const RidePage: React.FC<{
                       alignItems: 'center',
                       padding: '0.8rem 0.9rem',
                       borderRadius: 12,
-                      border: selectedCategory === est.categoryCode ? '2px solid #00B87C' : '1px solid #E2E8F0',
-                      background: selectedCategory === est.categoryCode ? '#ECFDF5' : '#fff',
+                      border: selectedCategory === est.categoryCode ? '2px solid #0891B2' : '1px solid #E2E8F0',
+                      background: selectedCategory === est.categoryCode ? '#E0F4FA' : '#fff',
                       cursor: 'pointer',
                       textAlign: 'left',
                       fontFamily: 'inherit'
@@ -693,7 +693,7 @@ export const RidePage: React.FC<{
                           <span style={{ textDecoration: 'line-through', color: '#94A3B8', fontSize: '0.82rem', marginRight: 6 }}>
                             ₦{est.totalEstimated.toLocaleString()}
                           </span>
-                          <span style={{ color: '#047857' }}>FREE (₦0)</span>
+                          <span style={{ color: '#0E5A6F' }}>FREE (₦0)</span>
                         </>
                       ) : (
                         `₦${est.totalEstimated.toLocaleString()}`
@@ -814,14 +814,14 @@ export const RidePage: React.FC<{
                 )}
 
                 {activeRide.status === 'paid' && (
-                  <div style={{ background: '#ECFDF5', padding: '1rem', borderRadius: 10, border: '1px solid #A7F3D0' }}>
+                  <div style={{ background: '#E0F4FA', padding: '1rem', borderRadius: 10, border: '1px solid #7DD3FC' }}>
                     <div style={{ fontWeight: 700, marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <CheckCircle2 size={16} color="#008F5B" /> Ride Paid — Rate Your Driver
+                      <CheckCircle2 size={16} color="#0891B2" /> Ride Paid — Rate Your Driver
                     </div>
                     <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.5rem' }}>
                       {[1, 2, 3, 4, 5].map((n) => (
-                        <button key={n} type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.3rem 0.6rem', background: n <= ratingStars ? '#E6F9F2' : '#fff', borderColor: n <= ratingStars ? '#00B87C' : '#CBD5E1' }} onClick={() => setRatingStars(n)}>
-                          <Star size={14} fill={n <= ratingStars ? '#00B87C' : 'none'} color="#00B87C" /> {n}
+                        <button key={n} type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.3rem 0.6rem', background: n <= ratingStars ? '#E0F4FA' : '#fff', borderColor: n <= ratingStars ? '#0891B2' : '#CBD5E1' }} onClick={() => setRatingStars(n)}>
+                          <Star size={14} fill={n <= ratingStars ? '#0891B2' : 'none'} color="#0891B2" /> {n}
                         </button>
                       ))}
                     </div>

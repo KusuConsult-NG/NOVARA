@@ -132,7 +132,7 @@ export const ManageBookingPage: React.FC = () => {
           <div className="nv-card" style={{ display: 'grid', gap: '0.95rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <CheckCircle2 size={20} color="#0E9F86" />
+                <CheckCircle2 size={20} color="#0891B2" />
                 <strong style={{ color: '#0F1E3D' }}>Genuine Novara Ticket Verified</strong>
               </div>
               <span className={`nv-badge ${result.booking.payment_status === 'cancelled' ? 'nv-badge-red' : 'nv-badge-green'}`}>
@@ -171,14 +171,14 @@ export const ManageBookingPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div style={{ background: '#E6F7F4', border: '1px solid #99E2D4', borderRadius: 12, padding: '0.95rem', display: 'grid', gap: '0.5rem' }}>
-                <strong style={{ color: '#0B6E5C' }}>Refund Tracker · ₦{Number(result.booking.refund_amount_ngn || 0).toLocaleString()}</strong>
+              <div style={{ background: '#E0F4FA', border: '1px solid #7DD3FC', borderRadius: 12, padding: '0.95rem', display: 'grid', gap: '0.5rem' }}>
+                <strong style={{ color: '#0E5A6F' }}>Refund Tracker · ₦{Number(result.booking.refund_amount_ngn || 0).toLocaleString()}</strong>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.82rem', fontWeight: 700 }}>
-                  <span style={{ color: '#0E9F86' }}>✔ Requested</span>
+                  <span style={{ color: '#0891B2' }}>✔ Requested</span>
                   <span>→</span>
-                  <span style={{ color: '#0E9F86' }}>✔ Approved (Auto-matched)</span>
+                  <span style={{ color: '#0891B2' }}>✔ Approved (Auto-matched)</span>
                   <span>→</span>
-                  <span style={{ color: result.booking.refund_status === 'paid' ? '#0E9F86' : '#9A5B06' }}>
+                  <span style={{ color: result.booking.refund_status === 'paid' ? '#0891B2' : '#9A5B06' }}>
                     {result.booking.refund_status === 'paid' ? '✔ Paid' : '● Processing to Card / Wallet (< 48 hrs)'}
                   </span>
                 </div>

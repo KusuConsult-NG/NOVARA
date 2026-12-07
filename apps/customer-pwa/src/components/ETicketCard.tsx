@@ -122,7 +122,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
     <div className="nv-grid-2" style={{ alignItems: 'start' }}>
       {/* Go Green E-Ticket Card (Design Concept Page 8) */}
       <div className="nv-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ background: '#0E9F86', color: '#FFFFFF', padding: '1.1rem 1.25rem', textAlign: 'center' }}>
+        <div style={{ background: '#0891B2', color: '#FFFFFF', padding: '1.1rem 1.25rem', textAlign: 'center' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '1.05rem' }}>
             <CheckCircle2 size={20} /> {booking.payment_status === 'reserved_terminal' ? 'Seat Reserved (Pay at Terminal)' : "You're booked!"}
           </div>
@@ -165,7 +165,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
             </div>
             <div>
               <div style={{ color: '#5C6B82', fontSize: '0.7rem' }}>Ticket Ref</div>
-              <strong style={{ color: '#0E9F86' }}>{booking.ticket_code}</strong>
+              <strong style={{ color: '#0891B2' }}>{booking.ticket_code}</strong>
             </div>
           </div>
 
@@ -250,7 +250,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
 
         <div style={{ background: '#F4F6FA', borderRadius: 12, padding: '0.8rem 0.9rem', fontSize: '0.8rem', display: 'grid', gap: 6 }}>
           <div style={{ fontWeight: 700, color: '#0F1E3D' }}>Trip Status & Notifications</div>
-          <div style={{ color: '#0E9F86', fontWeight: 600 }}>✔ Seat confirmed · {booking.origin_terminal}</div>
+          <div style={{ color: '#0891B2', fontWeight: 600 }}>✔ Seat confirmed · {booking.origin_terminal}</div>
           <div style={{ color: '#5C6B82' }}>• Boarding opens 30 mins before departure · Live GPS link activates on departure</div>
         </div>
 

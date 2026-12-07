@@ -170,7 +170,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
       <section className="nv-card" style={{ padding: '1rem 1.25rem' }}>
         <div className="nv-grid-4">
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <Ticket size={20} color="#0E9F86" />
+            <Ticket size={20} color="#0891B2" />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>From ₦16,000</div>
               <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Today's fares</div>
@@ -184,7 +184,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <MapPin size={20} color="#0E9F86" />
+            <MapPin size={20} color="#0891B2" />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>Pick your seat</div>
               <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>On a live cabin seat map</div>
@@ -237,7 +237,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
         }}
       >
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <Gift size={20} color="#0E9F86" />
+          <Gift size={20} color="#0891B2" />
           <div style={{ fontSize: '0.86rem' }}>
             <strong style={{ color: '#0F1E3D' }}>Novara Miles:</strong> Book as a guest anytime — or register to earn <strong>10 rides for 1 free ride</strong>.
           </div>
@@ -258,7 +258,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
         </Link>
 
         <Link to="/delivery" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
-          <Package size={24} color="#0E9F86" />
+          <Package size={24} color="#0891B2" />
           <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Parcel Delivery & Waybills</h3>
           <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
             Send Small, Medium, or Cargo parcels via buses, Hi-Jet & dispatch bikes with receiver PIN verification.
@@ -274,7 +274,7 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
         </Link>
 
         <Link to="/airport" className="nv-card" style={{ display: 'grid', gap: '0.4rem' }}>
-          <Plane size={24} color="#0E9F86" />
+          <Plane size={24} color="#0891B2" />
           <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem' }}>Airport Transfers</h3>
           <p style={{ margin: 0, fontSize: '0.84rem', color: '#5C6B82' }}>
             Yakubu Gowon (Jos) & Nnamdi Azikiwe (Abuja) transfers with flight number tracking.

@@ -86,7 +86,7 @@ export const FleetPortal: React.FC = () => {
             <div className="nv-card"><div className="nv-label">Company</div><div style={{ fontWeight: 700 }}>{String(data.partner.company_name)}</div></div>
             <div className="nv-card"><div className="nv-label">Registered Vehicles</div><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{data.vehicles.length}</div></div>
             <div className="nv-card"><div className="nv-label">Assigned Drivers</div><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{data.drivers.length}</div></div>
-            <div className="nv-card"><div className="nv-label">Fleet Earnings</div><div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#047857' }}>₦{Number(data.earnings?.totalFleetEarnings || 0).toLocaleString()}</div></div>
+            <div className="nv-card"><div className="nv-label">Fleet Earnings</div><div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0E5A6F' }}>₦{Number(data.earnings?.totalFleetEarnings || 0).toLocaleString()}</div></div>
           </div>
 
           <div className="nv-grid-2">

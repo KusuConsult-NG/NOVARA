@@ -465,7 +465,7 @@ export const IntercityPage: React.FC = () => {
           style={{
             fontSize: '0.66rem',
             fontWeight: 700,
-            color: isSelected ? '#0F1E3D' : isBooked ? '#94A3B8' : isNextToWoman ? '#BE185D' : '#0E9F86'
+            color: isSelected ? '#0F1E3D' : isBooked ? '#94A3B8' : isNextToWoman ? '#BE185D' : '#0891B2'
           }}
         >
           {isBooked ? 'Taken' : isSelected ? 'Selected ✓' : pos.short}
@@ -521,7 +521,7 @@ export const IntercityPage: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#5C6B82' }}>
                   <span>{formatDateTime(t.departure_time)}</span>
-                  <strong style={{ color: openSeats.length > 0 ? '#0E9F86' : '#D6455D' }}>
+                  <strong style={{ color: openSeats.length > 0 ? '#0891B2' : '#D6455D' }}>
                     ● {openSeats.length} seats left
                   </strong>
                 </div>
@@ -710,7 +710,7 @@ export const IntercityPage: React.FC = () => {
                   <div>Tickets: <code>{pendingPaystack.ticketCodes.join(', ')}</code></div>
                   <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
                   <div>Reference: <code>{pendingPaystack.reference}</code></div>
-                  <div>Total due: <strong style={{ color: '#0E9F86' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
+                  <div>Total due: <strong style={{ color: '#0891B2' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
@@ -840,7 +840,7 @@ export const IntercityPage: React.FC = () => {
                     <strong>₦{baseSubtotal.toLocaleString()}</strong>
                   </div>
                   {groupDiscountNgn > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E9F86' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0891B2' }}>
                       <span>Group discount (5+ seats · 5% off)</span>
                       <strong>−₦{groupDiscountNgn.toLocaleString()}</strong>
                     </div>
@@ -858,7 +858,7 @@ export const IntercityPage: React.FC = () => {
                     </div>
                   )}
                   {promoDiscountNgn > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0E9F86' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0891B2' }}>
                       <span>Promo {promoUpper}</span>
                       <strong>−₦{promoDiscountNgn.toLocaleString()}</strong>
                     </div>
@@ -987,7 +987,7 @@ export const AirportPage: React.FC = () => {
     <div className="nv-grid-2">
       <div className="nv-card" style={{ display: 'grid', gap: '0.9rem', alignContent: 'start' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Plane size={20} color="#00B87C" />
+          <Plane size={20} color="#0891B2" />
           <h2 style={{ margin: 0 }}>Novara Airport Transfers</h2>
         </div>
         <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>
@@ -1027,7 +1027,7 @@ export const AirportPage: React.FC = () => {
               </button>
             </div>
             {flightInfo && (
-              <div style={{ fontSize: '0.78rem', color: '#047857', marginTop: 4, fontWeight: 600 }}>
+              <div style={{ fontSize: '0.78rem', color: '#0E5A6F', marginTop: 4, fontWeight: 600 }}>
                 {flightInfo.airline} · {flightInfo.airport} · {flightInfo.status}
               </div>
             )}
@@ -1061,7 +1061,7 @@ export const AirportPage: React.FC = () => {
         />
         <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0', fontSize: '0.84rem', display: 'grid', gap: 6 }}>
           <div style={{ fontWeight: 700, color: '#081B2D', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <ShieldCheck size={16} color="#00B87C" /> Included with Novara Airport
+            <ShieldCheck size={16} color="#0891B2" /> Included with Novara Airport
           </div>
           <div style={{ color: '#475569' }}>• Verified executive & comfort vehicles with generous boot capacity</div>
           <div style={{ color: '#475569' }}>• Transparent zone-configured airport surcharge included upfront</div>
@@ -1143,7 +1143,7 @@ export const DeliveryPage: React.FC = () => {
     <div className="nv-grid-2">
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Package size={20} color="#00B87C" />
+          <Package size={20} color="#0891B2" />
           <h2 style={{ margin: 0 }}>Novara Logistics — Parcel Delivery</h2>
         </div>
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
@@ -1209,7 +1209,7 @@ export const DeliveryPage: React.FC = () => {
         />
         <div style={{ background: '#F8FAFC', padding: '0.9rem', borderRadius: 12, border: '1px solid #E2E8F0', fontSize: '0.84rem', display: 'grid', gap: 6 }}>
           <div style={{ fontWeight: 700, color: '#081B2D', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <MapPin size={16} color="#00B87C" /> Dual-PIN Chain of Custody
+            <MapPin size={16} color="#0891B2" /> Dual-PIN Chain of Custody
           </div>
           <div style={{ color: '#475569' }}>• <strong>Pickup PIN</strong> confirms handoff from sender to verified Novara courier</div>
           <div style={{ color: '#475569' }}>• <strong>Receiver Delivery PIN</strong> required at drop-off to record proof of delivery</div>
@@ -1249,7 +1249,7 @@ export const CharterPage: React.FC = () => {
     <div className="nv-grid-2">
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Briefcase size={20} color="#00B87C" />
+          <Briefcase size={20} color="#0891B2" />
           <h2 style={{ margin: 0 }}>Private Vehicle Charter</h2>
         </div>
         <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>
@@ -1368,7 +1368,7 @@ export const TerminalPortalPage: React.FC = () => {
     <div style={{ display: 'grid', gap: '1rem' }}>
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <QrCode size={20} color="#00B87C" />
+          <QrCode size={20} color="#0891B2" />
           <h2 style={{ margin: 0 }}>Terminal Operations Portal</h2>
         </div>
         <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>

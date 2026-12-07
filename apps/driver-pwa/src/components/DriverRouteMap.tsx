@@ -57,7 +57,7 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
         radius: 8,
         color: '#fff',
         weight: 2,
-        fillColor: s.stop_type === 'pickup' ? '#00A86B' : '#DC2626',
+        fillColor: s.stop_type === 'pickup' ? '#0891B2' : '#DC2626',
         fillOpacity: 0.95
       })
         .bindTooltip(`${s.stop_type.toUpperCase()}: ${s.address}`)
@@ -65,7 +65,7 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
     }
 
     if (coords.length >= 2) {
-      L.polyline(coords, { color: '#00B87C', weight: 4, opacity: 0.9 }).addTo(group);
+      L.polyline(coords, { color: '#0891B2', weight: 4, opacity: 0.9 }).addTo(group);
     }
 
     if (driverLat && driverLng) {
