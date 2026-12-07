@@ -2,10 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
-  Car,
   Bus,
   Package,
-  Briefcase,
   Plane,
   ShieldCheck,
   Gift,
@@ -14,62 +12,78 @@ import {
   Clock,
   MapPin,
   Download,
-  ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Truck
+  ChevronRight
 } from 'lucide-react';
 import { AuthUser } from '../api';
 
 type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'car_hire' | 'logistics';
 
-const SERVICE_CATEGORIES: Array<{
-  id: ServiceCategory;
-  title: string;
-  subtitle: string;
-  badge: string;
-  icon: React.ReactNode;
-}> = [
-  {
-    id: 'intercity',
-    title: 'Inter-City Travel',
-    subtitle: 'Jos ⇄ Abuja · 12-Seater Bus, Toyota Sienna, Peugeot 406',
-    badge: 'From ₦16,000',
-    icon: <Bus size={22} />
-  },
-  {
-    id: 'shuttle',
-    title: 'Metro Shuttle',
-    subtitle: 'Jos–Bukuru Metropolis · 7-Seater Shuttle + Driver (8)',
-    badge: '₦200 / drop',
-    icon: <MapPin size={22} />
-  },
-  {
-    id: 'city_ride',
-    title: 'City Ride & Pickup',
-    subtitle: 'On-demand rides, ₦100/km doorstep terminal pickup & airport',
-    badge: '₦100/km pickup',
-    icon: <Car size={22} />
-  },
-  {
-    id: 'car_hire',
-    title: 'Car Hire & Charter',
-    subtitle: 'Full chauffeur-driven vehicle for weddings, events & corporate',
-    badge: 'Chauffeur-driven',
-    icon: <Briefcase size={22} />
-  },
-  {
-    id: 'logistics',
-    title: 'Logistics & Dispatch',
-    subtitle: 'Express dispatch bikes, inter-city parcels & Hi-Jet cargo',
-    badge: 'Dual-PIN proof',
-    icon: <Truck size={22} />
-  }
+// Clean illustrated service icon pictures (Night Navy + Novara Cyan + Route Amber)
+const ServiceIconArt: Record<ServiceCategory, React.ReactNode> = {
+  intercity: (
+    <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <rect x="4" y="8" width="48" height="24" rx="7" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="1.8" />
+      <rect x="4" y="8" width="48" height="7" rx="3.5" fill="#F4A62A" />
+      <rect x="9" y="18" width="9" height="7" rx="2" fill="#E0F4FA" />
+      <rect x="21" y="18" width="9" height="7" rx="2" fill="#E0F4FA" />
+      <rect x="33" y="18" width="14" height="7" rx="2" fill="#22D3EE" />
+      <circle cx="15" cy="34" r="5" fill="#0F1E3D" stroke="#F4A62A" strokeWidth="2" />
+      <circle cx="41" cy="34" r="5" fill="#0F1E3D" stroke="#F4A62A" strokeWidth="2" />
+    </svg>
+  ),
+  shuttle: (
+    <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <path d="M7 22L12 11H41L49 20V32H7V22Z" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="1.8" strokeLinejoin="round" />
+      <rect x="14" y="14" width="10" height="7" rx="2" fill="#E0F4FA" />
+      <rect x="27" y="14" width="12" height="7" rx="2" fill="#22D3EE" />
+      <rect x="7" y="25" width="42" height="3" fill="#F4A62A" />
+      <circle cx="16" cy="34" r="5" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+      <circle cx="40" cy="34" r="5" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+    </svg>
+  ),
+  city_ride: (
+    <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <path d="M8 24L14 14H38L46 22L50 24V32H6V25L8 24Z" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M16 16H26V22H12L16 16Z" fill="#E0F4FA" />
+      <path d="M29 16H37L42 22H29V16Z" fill="#22D3EE" />
+      <rect x="44" y="25" width="5" height="3" rx="1.5" fill="#F4A62A" />
+      <circle cx="16" cy="34" r="5" fill="#0F1E3D" stroke="#F4A62A" strokeWidth="2" />
+      <circle cx="40" cy="34" r="5" fill="#0F1E3D" stroke="#F4A62A" strokeWidth="2" />
+    </svg>
+  ),
+  car_hire: (
+    <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <path d="M6 25L13 16H36L45 24V33H6V25Z" fill="#0F1E3D" stroke="#F4A62A" strokeWidth="1.8" strokeLinejoin="round" />
+      <rect x="15" y="18" width="18" height="6" rx="2" fill="#E0F4FA" />
+      <circle cx="43" cy="12" r="6" fill="#F4A62A" />
+      <path d="M41 12H46M44 10V14" stroke="#0F1E3D" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="15" cy="34" r="4.8" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+      <circle cx="37" cy="34" r="4.8" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+    </svg>
+  ),
+  logistics: (
+    <svg width="56" height="44" viewBox="0 0 56 44" fill="none" aria-hidden="true">
+      <rect x="6" y="12" width="28" height="20" rx="4" fill="#F4A62A" stroke="#0F1E3D" strokeWidth="1.6" />
+      <path d="M16 12V20L20 18L24 20V12" fill="#0F1E3D" />
+      <path d="M34 18H44L50 25V32H34V18Z" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="1.8" strokeLinejoin="round" />
+      <rect x="37" y="20" width="8" height="5" rx="1.5" fill="#22D3EE" />
+      <circle cx="16" cy="34" r="4.8" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+      <circle cx="42" cy="34" r="4.8" fill="#0F1E3D" stroke="#22D3EE" strokeWidth="2" />
+    </svg>
+  )
+};
+
+const SERVICE_TILES: Array<{ id: ServiceCategory; label: string; tag: string }> = [
+  { id: 'intercity', label: 'Inter-City', tag: 'From ₦16k' },
+  { id: 'shuttle', label: 'Shuttle', tag: '₦200/drop' },
+  { id: 'city_ride', label: 'City Ride', tag: '₦100/km' },
+  { id: 'car_hire', label: 'Car Hire', tag: 'Charter' },
+  { id: 'logistics', label: 'Logistics', tag: 'Dispatch' }
 ];
 
 export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => void }> = ({ user, onInstallApp }) => {
   const navigate = useNavigate();
-  const [openCategory, setOpenCategory] = useState<ServiceCategory | null>('intercity');
+  const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
 
   // Dynamic dropdown state per service
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
@@ -115,147 +129,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
     navigate(`/delivery?service=${logisticsOption}`);
   };
 
-  const renderExpandedDropdown = (category: ServiceCategory) => {
-    return (
-      <form
-        onSubmit={(e) => handleContinue(category, e)}
-        style={{
-          background: '#FFFFFF',
-          color: '#1B2540',
-          borderTop: '1px solid #E2E8F0',
-          padding: '1.05rem 1.1rem 1.15rem',
-          display: 'grid',
-          gap: '0.85rem'
-        }}
-      >
-        {category === 'intercity' && (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '0.65rem', alignItems: 'end' }}>
-              <div>
-                <label className="nv-label">TRIP TYPE</label>
-                <select className="nv-select" value={intercityType} onChange={(e) => setIntercityType(e.target.value as typeof intercityType)}>
-                  <option value="one_way">One-Way Seat</option>
-                  <option value="return">Return Trip</option>
-                  <option value="group">Group Booking (5+ seats · 5% off)</option>
-                </select>
-              </div>
-              <div>
-                <label className="nv-label">FROM</label>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
-                  <button
-                    type="button"
-                    title="Swap origin and destination"
-                    onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
-                    style={{ flexShrink: 0, width: 40, height: 44, borderRadius: 10, border: '1px solid #CBD5E1', background: '#FEF5E4', color: '#9A5B06', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                  >
-                    <ArrowLeftRight size={16} />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="nv-label">TO</label>
-                <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
-              </div>
-              <div>
-                <label className="nv-label">DATE</label>
-                <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
-              </div>
-              <div>
-                <label className="nv-label">SEATS</label>
-                <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                    <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'}</option>
-                  ))}
-                </select>
-              </div>
-              <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
-                Select Seats <ChevronRight size={16} />
-              </button>
-            </div>
-          </>
-        )}
-
-        {category === 'shuttle' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
-            <div>
-              <label className="nv-label">JOS–BUKURU SHUTTLE ROUTE</label>
-              <select className="nv-select" value={shuttleDirection} onChange={(e) => setShuttleDirection(e.target.value as typeof shuttleDirection)}>
-                <option value="jos_bukuru">Terminus (Jos) → Bukuru Express / Gyel</option>
-                <option value="bukuru_jos">Bukuru Express / Gyel → Terminus (Jos)</option>
-              </select>
-            </div>
-            <div>
-              <label className="nv-label">SEATS (₦200 / DROP)</label>
-              <select className="nv-select" value={shuttleSeats} onChange={(e) => setShuttleSeats(Number(e.target.value))}>
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'} — ₦{(n * 200).toLocaleString()}</option>
-                ))}
-              </select>
-            </div>
-            <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
-              Pick Shuttle Seat <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-
-        {category === 'city_ride' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
-            <div>
-              <label className="nv-label">SELECT RIDE / PICKUP SERVICE</label>
-              <select className="nv-select" value={cityService} onChange={(e) => setCityService(e.target.value as typeof cityService)}>
-                <option value="on_demand">On-Demand City Ride (Jos & Abuja)</option>
-                <option value="doorstep_pickup">Doorstep Pickup to Terminal (₦100/km)</option>
-                <option value="scheduled">Scheduled Local Ride (Pre-book)</option>
-                <option value="airport">Airport Transfer (Jos JOS / Abuja ABV)</option>
-              </select>
-            </div>
-            <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
-              Continue <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-
-        {category === 'car_hire' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
-            <div>
-              <label className="nv-label">SELECT VEHICLE FOR CAR HIRE / CHARTER</label>
-              <select className="nv-select" value={hireOption} onChange={(e) => setHireOption(e.target.value as typeof hireOption)}>
-                <option value="sienna">Toyota Sienna (5 + Driver) — Executive & Family</option>
-                <option value="shuttle">7-Seater Metro Shuttle (7 + Driver) — Group Tours</option>
-                <option value="bus12">12-Seater Bus (12 + Driver) — Weddings & Corporate</option>
-                <option value="peugeot406">Peugeot 406 (3 + Driver) — Private VIP Saloon</option>
-              </select>
-            </div>
-            <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
-              Request Car Hire Quote <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-
-        {category === 'logistics' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
-            <div>
-              <label className="nv-label">SELECT LOGISTICS / DISPATCH SERVICE</label>
-              <select className="nv-select" value={logisticsOption} onChange={(e) => setLogisticsOption(e.target.value as typeof logisticsOption)}>
-                <option value="dispatch_bike">Express Dispatch Bike (Same-Day City Delivery)</option>
-                <option value="intercity_parcel">Inter-City Parcel Waybill (Jos ⇄ Abuja)</option>
-                <option value="cargo_hijet">Cargo · Hi-Jet & Truck Haulage</option>
-                <option value="doorstep_parcel">Doorstep Parcel Pickup & Drop-off (Dual-PIN)</option>
-              </select>
-            </div>
-            <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
-              Book Logistics & Dispatch <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-      </form>
-    );
-  };
-
   return (
     <div style={{ display: 'grid', gap: '1.3rem' }}>
-      {/* Night Navy Hero + Inline Expandable Accordion Service Selector */}
+      {/* Night Navy Hero + Illustrated Icon Tiles with Push-Down Dropdown */}
       <section
         style={{
           background: 'radial-gradient(circle at 82% 20%, #1C3566 0%, #0F1E3D 62%)',
@@ -273,14 +149,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               NOV-ARA RIDE · JOS–BUKURU & JOS ⇄ ABUJA
             </div>
             <h1 style={{ margin: '0 0 0.45rem', fontSize: 'clamp(1.6rem, 3.5vw, 2.35rem)', lineHeight: 1.12, fontWeight: 800, letterSpacing: '-0.025em' }}>
-              Choose your ride, shuttle, car hire or dispatch.
+              Where are you heading today?
             </h1>
-            <p style={{ margin: 0, color: '#CBD5E1', fontSize: '0.93rem', lineHeight: 1.5 }}>
-              Tap any service below to expand its options and book immediately — no account required.
+            <p style={{ margin: 0, color: '#CBD5E1', fontSize: '0.92rem', lineHeight: 1.5 }}>
+              Tap a service icon below to open its options — no account required.
             </p>
           </div>
 
-          {/* Highly Visible Install App CTA Card right in the Hero */}
           {onInstallApp && (
             <button
               type="button"
@@ -311,82 +186,216 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           )}
         </div>
 
-        {/* Inline Accordion: Selecting a service expands its dropdown right beneath it and pushes the others down */}
-        <div style={{ display: 'grid', gap: '0.65rem' }}>
-          {SERVICE_CATEGORIES.map((item) => {
-            const isOpen = openCategory === item.id;
+        {/* Illustrated Icon Grid — Picture on top, short label underneath */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
+            gap: '0.7rem'
+          }}
+        >
+          {SERVICE_TILES.map((tile) => {
+            const isOpen = openCategory === tile.id;
             return (
-              <div
-                key={item.id}
+              <button
+                key={tile.id}
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => handleToggle(tile.id)}
                 style={{
                   borderRadius: 16,
-                  overflow: 'hidden',
+                  padding: '0.95rem 0.6rem 0.85rem',
                   border: isOpen ? '2px solid #F4A62A' : '1px solid rgba(255,255,255,0.16)',
-                  background: isOpen ? '#FFFFFF' : 'rgba(255,255,255,0.07)',
-                  boxShadow: isOpen ? '0 14px 30px rgba(0,0,0,0.22)' : 'none',
-                  transition: 'all 0.16s ease'
+                  background: isOpen ? '#FFFFFF' : 'rgba(255,255,255,0.08)',
+                  color: isOpen ? '#0F1E3D' : '#FFFFFF',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  justifyItems: 'center',
+                  gap: '0.45rem',
+                  boxShadow: isOpen ? '0 12px 26px rgba(0,0,0,0.24)' : 'none',
+                  transform: isOpen ? 'translateY(-2px)' : 'none',
+                  transition: 'all 0.15s ease'
                 }}
               >
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => handleToggle(item.id)}
+                <div
                   style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    border: 'none',
-                    background: 'transparent',
-                    color: isOpen ? '#0F1E3D' : '#FFFFFF',
-                    padding: '0.95rem 1.1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    cursor: 'pointer'
+                    width: 68,
+                    height: 52,
+                    borderRadius: 14,
+                    background: isOpen ? '#F4F6FA' : 'rgba(15, 30, 61, 0.55)',
+                    display: 'grid',
+                    placeItems: 'center'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
-                    <div
-                      style={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: 12,
-                        background: isOpen ? '#E0F4FA' : 'rgba(255,255,255,0.1)',
-                        color: isOpen ? '#0891B2' : '#F4A62A',
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0
-                      }}
-                    >
-                      {item.icon}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{item.title}</div>
-                      <div style={{ fontSize: '0.78rem', opacity: isOpen ? 0.78 : 0.82 }}>{item.subtitle}</div>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
-                    <span
-                      style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        padding: '0.22rem 0.6rem',
-                        borderRadius: 999,
-                        background: isOpen ? '#FEF5E4' : 'rgba(244, 166, 42, 0.2)',
-                        color: isOpen ? '#9A5B06' : '#F4A62A'
-                      }}
-                    >
-                      {item.badge}
-                    </span>
-                    {isOpen ? <ChevronUp size={20} color="#0F1E3D" /> : <ChevronDown size={20} color="#CBD5E1" />}
-                  </div>
-                </button>
-
-                {isOpen && renderExpandedDropdown(item.id)}
-              </div>
+                  {ServiceIconArt[tile.id]}
+                </div>
+                <div style={{ fontWeight: 800, fontSize: '0.88rem', lineHeight: 1.15 }}>{tile.label}</div>
+                <span
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    padding: '0.14rem 0.48rem',
+                    borderRadius: 999,
+                    background: isOpen ? '#FEF5E4' : 'rgba(244, 166, 42, 0.2)',
+                    color: isOpen ? '#9A5B06' : '#F4A62A'
+                  }}
+                >
+                  {tile.tag}
+                </span>
+              </button>
             );
           })}
         </div>
+
+        {/* Expanded Dropdown Panel — pushes everything below down when a service icon is selected */}
+        {openCategory && (
+          <form
+            onSubmit={(e) => handleContinue(openCategory, e)}
+            style={{
+              background: '#FFFFFF',
+              color: '#1B2540',
+              borderRadius: 18,
+              border: '2px solid #F4A62A',
+              padding: '1.15rem',
+              boxShadow: '0 14px 32px rgba(0, 0, 0, 0.2)',
+              display: 'grid',
+              gap: '0.9rem'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.06em', color: '#0891B2', textTransform: 'uppercase' }}>
+                {SERVICE_TILES.find((t) => t.id === openCategory)?.label} Options
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenCategory(null)}
+                style={{ background: 'none', border: 'none', color: '#5C6B82', fontWeight: 700, cursor: 'pointer', fontSize: '0.78rem' }}
+              >
+                Close ✕
+              </button>
+            </div>
+
+            {openCategory === 'intercity' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '0.65rem', alignItems: 'end' }}>
+                <div>
+                  <label className="nv-label">TRIP TYPE</label>
+                  <select className="nv-select" value={intercityType} onChange={(e) => setIntercityType(e.target.value as typeof intercityType)}>
+                    <option value="one_way">One-Way Seat</option>
+                    <option value="return">Return Trip</option>
+                    <option value="group">Group Booking (5+ seats · 5% off)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="nv-label">FROM</label>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
+                    <button
+                      type="button"
+                      title="Swap origin and destination"
+                      onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
+                      style={{ flexShrink: 0, width: 40, height: 44, borderRadius: 10, border: '1px solid #CBD5E1', background: '#FEF5E4', color: '#9A5B06', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                    >
+                      <ArrowLeftRight size={16} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="nv-label">TO</label>
+                  <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 700 }} />
+                </div>
+                <div>
+                  <label className="nv-label">DATE</label>
+                  <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
+                </div>
+                <div>
+                  <label className="nv-label">SEATS</label>
+                  <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+                  Select Seats <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+
+            {openCategory === 'shuttle' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                <div>
+                  <label className="nv-label">JOS–BUKURU SHUTTLE ROUTE</label>
+                  <select className="nv-select" value={shuttleDirection} onChange={(e) => setShuttleDirection(e.target.value as typeof shuttleDirection)}>
+                    <option value="jos_bukuru">Terminus (Jos) → Bukuru Express / Gyel</option>
+                    <option value="bukuru_jos">Bukuru Express / Gyel → Terminus (Jos)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="nv-label">SEATS (₦200 / DROP)</label>
+                  <select className="nv-select" value={shuttleSeats} onChange={(e) => setShuttleSeats(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                      <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'} — ₦{(n * 200).toLocaleString()}</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+                  Pick Shuttle Seat <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+
+            {openCategory === 'city_ride' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                <div>
+                  <label className="nv-label">SELECT RIDE / PICKUP SERVICE</label>
+                  <select className="nv-select" value={cityService} onChange={(e) => setCityService(e.target.value as typeof cityService)}>
+                    <option value="on_demand">On-Demand City Ride (Jos & Abuja)</option>
+                    <option value="doorstep_pickup">Doorstep Pickup to Terminal (₦100/km)</option>
+                    <option value="scheduled">Scheduled Local Ride (Pre-book)</option>
+                    <option value="airport">Airport Transfer (Jos JOS / Abuja ABV)</option>
+                  </select>
+                </div>
+                <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+                  Continue <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+
+            {openCategory === 'car_hire' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                <div>
+                  <label className="nv-label">SELECT VEHICLE FOR CAR HIRE / CHARTER</label>
+                  <select className="nv-select" value={hireOption} onChange={(e) => setHireOption(e.target.value as typeof hireOption)}>
+                    <option value="sienna">Toyota Sienna (5 + Driver) — Executive & Family</option>
+                    <option value="shuttle">7-Seater Metro Shuttle (7 + Driver) — Group Tours</option>
+                    <option value="bus12">12-Seater Bus (12 + Driver) — Weddings & Corporate</option>
+                    <option value="peugeot406">Peugeot 406 (3 + Driver) — Private VIP Saloon</option>
+                  </select>
+                </div>
+                <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+                  Request Car Hire Quote <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+
+            {openCategory === 'logistics' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+                <div>
+                  <label className="nv-label">SELECT LOGISTICS / DISPATCH SERVICE</label>
+                  <select className="nv-select" value={logisticsOption} onChange={(e) => setLogisticsOption(e.target.value as typeof logisticsOption)}>
+                    <option value="dispatch_bike">Express Dispatch Bike (Same-Day City Delivery)</option>
+                    <option value="intercity_parcel">Inter-City Parcel Waybill (Jos ⇄ Abuja)</option>
+                    <option value="cargo_hijet">Cargo · Hi-Jet & Truck Haulage</option>
+                    <option value="doorstep_parcel">Doorstep Parcel Pickup & Drop-off (Dual-PIN)</option>
+                  </select>
+                </div>
+                <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46, fontSize: '0.92rem' }}>
+                  Book Logistics & Dispatch <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </form>
+        )}
       </section>
 
       {/* 4-Column Trust Strip */}
