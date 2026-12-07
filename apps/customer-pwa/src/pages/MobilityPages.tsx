@@ -54,6 +54,25 @@ function getSeatPositionLabel(seatNum: number, totalSeats: number): { short: str
         return { short: 'Window', detail: 'Rear Row · Right Window' };
     }
   }
+  // 7-Seater Metro Shuttle (Jos-Bukuru): 7 passenger seats + Driver = 8
+  if (totalSeats === 7) {
+    switch (seatNum) {
+      case 1:
+        return { short: 'Front', detail: 'Front Co-Pilot · Right Window' };
+      case 2:
+        return { short: 'Window', detail: 'Middle Row · Left Window' };
+      case 3:
+        return { short: 'Middle', detail: 'Middle Row · Center' };
+      case 4:
+        return { short: 'Window', detail: 'Middle Row · Right Window' };
+      case 5:
+        return { short: 'Window', detail: 'Rear Row · Left Window' };
+      case 6:
+        return { short: 'Middle', detail: 'Rear Row · Center' };
+      case 7:
+        return { short: 'Window', detail: 'Rear Row · Right Window' };
+    }
+  }
   // 12-Seater Bus: 12 passenger seats + Driver = 13 (Front 2 + Row2 3 + Row3 3 + Rear 4)
   if (totalSeats === 12) {
     if (seatNum === 1) return { short: 'Front', detail: 'Front Row · Center-Right' };
@@ -100,6 +119,14 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
       { label: 'Front Cabin', cols: 3, cells: [{ kind: 'driver' }, { kind: 'gap', label: 'Console' }, { kind: 'seat', seatNum: 1 }] },
       { label: 'Middle Row', cols: 3, cells: [{ kind: 'seat', seatNum: 2 }, { kind: 'gap', label: 'Aisle' }, { kind: 'seat', seatNum: 3 }] },
       { label: 'Rear Row', cols: 3, cells: [{ kind: 'seat', seatNum: 4 }, { kind: 'gap', label: 'Aisle' }, { kind: 'seat', seatNum: 5 }] }
+    ];
+  }
+  // 7-Seater Metro Shuttle (Jos-Bukuru): 7 passengers + driver = 8
+  if (totalSeats === 7) {
+    return [
+      { label: 'Front Cabin', cols: 3, cells: [{ kind: 'driver' }, { kind: 'gap', label: 'Console' }, { kind: 'seat', seatNum: 1 }] },
+      { label: 'Middle Row', cols: 3, cells: [{ kind: 'seat', seatNum: 2 }, { kind: 'seat', seatNum: 3 }, { kind: 'seat', seatNum: 4 }] },
+      { label: 'Rear Row', cols: 3, cells: [{ kind: 'seat', seatNum: 5 }, { kind: 'seat', seatNum: 6 }, { kind: 'seat', seatNum: 7 }] }
     ];
   }
   // 12-Seater Bus (12 passengers + driver = 13)
@@ -1073,7 +1100,7 @@ export const AirportPage: React.FC = () => {
 };
 
 export const DeliveryPage: React.FC = () => {
-  const [city, setCity] = useState<'Jos' | 'Abuja'>('Jos');
+  const [city, setCity] = useState<string>('Jos-Bukuru Metropolis');
   const [pickupAddress, setPickupAddress] = useState('Rayfield, Jos South, Plateau');
   const [pickupLat, setPickupLat] = useState(9.8524);
   const [pickupLng, setPickupLng] = useState(8.9022);
@@ -1090,18 +1117,19 @@ export const DeliveryPage: React.FC = () => {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const handleCityChange = (c: 'Jos' | 'Abuja') => {
+  const handleCityChange = (c: string) => {
     setCity(c);
-    if (c === 'Jos') {
-      setPickupAddress('Rayfield, Jos South, Plateau');
-      setPickupLat(9.8524); setPickupLng(8.9022);
-      setDeliveryAddress('Ahmadu Bello Way, Terminus, Jos');
-      setDeliveryLat(9.9182); setDeliveryLng(8.8895);
-    } else {
+    const low = c.toLowerCase();
+    if (low.includes('abuja')) {
       setPickupAddress('Wuse II, Abuja FCT');
       setPickupLat(9.0765); setPickupLng(7.4792);
       setDeliveryAddress('Aguiyi Ironsi St, Maitama, Abuja');
       setDeliveryLat(9.0882); setDeliveryLng(7.4934);
+    } else if (low.includes('jos') || low.includes('bukuru')) {
+      setPickupAddress('Rayfield, Jos South, Plateau');
+      setPickupLat(9.8524); setPickupLng(8.9022);
+      setDeliveryAddress('Ahmadu Bello Way, Terminus, Jos');
+      setDeliveryLat(9.9182); setDeliveryLng(8.8895);
     }
   };
 
@@ -1151,10 +1179,21 @@ export const DeliveryPage: React.FC = () => {
         <div className="nv-grid-2">
           <div>
             <label className="nv-label">Operating City</label>
-            <select className="nv-select" value={city} onChange={(e) => handleCityChange(e.target.value as 'Jos' | 'Abuja')}>
-              <option value="Jos">Jos</option>
-              <option value="Abuja">Abuja</option>
-            </select>
+            <input
+              className="nv-input"
+              list="novara-delivery-cities"
+              placeholder="Enter your city (e.g. Jos-Bukuru Metropolis, Abuja)"
+              value={city}
+              onChange={(e) => handleCityChange(e.target.value)}
+            />
+            <datalist id="novara-delivery-cities">
+              <option value="Jos-Bukuru Metropolis" />
+              <option value="Jos" />
+              <option value="Bukuru" />
+              <option value="Abuja" />
+              <option value="Kaduna" />
+              <option value="Makurdi" />
+            </datalist>
           </div>
           <div>
             <label className="nv-label">Parcel Size & Weight (kg)</label>

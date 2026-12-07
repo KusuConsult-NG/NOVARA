@@ -172,15 +172,15 @@ export const HomePage: React.FC<{ user: AuthUser | null }> = ({ user }) => {
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Ticket size={20} color="#0891B2" />
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>From ₦16,000</div>
-              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Today's fares</div>
+              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>From ₦200/drop</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Jos–Bukuru shuttle · Intercity from ₦16k</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <Clock size={20} color="#F4A62A" />
             <div>
               <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#0F1E3D' }}>Daily departures</div>
-              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Bus (12+1), Sienna (5+1), 406 (3+1)</div>
+              <div style={{ fontSize: '0.78rem', color: '#5C6B82' }}>Shuttle (7+1), Bus (12+1), Sienna (5+1), 406 (3+1)</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

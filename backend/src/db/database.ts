@@ -108,6 +108,18 @@ function runMigrations(db: DatabaseSync): void {
       ).run(u.routeName, u.vehicleType, u.fareNgn, u.totalSeats, Math.max(0, u.totalSeats - bookedCount), u.id);
     }
   }
+
+  // Ensure Jos-Bukuru 7-seater Metro Shuttle (7 + driver = 8, ₦200/drop) exists on persistent DBs
+  const hasShuttle = db.prepare('SELECT id FROM intercity_trips WHERE id = ?').get('trip-jos-bukuru-shuttle-1');
+  if (!hasShuttle) {
+    const driver1 = db.prepare('SELECT id FROM users WHERE id = ?').get('u-driver-1');
+    if (driver1) {
+      db.prepare(
+        `INSERT INTO intercity_trips (id, route_name, origin_city, origin_terminal, destination_city, destination_terminal, vehicle_type, driver_user_id, departure_time, fare_ngn, total_seats, available_seats, status)
+         VALUES ('trip-jos-bukuru-shuttle-1', 'Jos ↔ Bukuru Metro Shuttle', 'Jos', 'Terminus / Ahmadu Bello Way, Jos', 'Bukuru', 'Bukuru Express / Gyel Junction', '7-Seater Metro Shuttle', 'u-driver-1', '2026-12-08T06:30:00Z', 200, 7, 7, 'scheduled')`
+      ).run();
+    }
+  }
 }
 
 function initSchema(db: DatabaseSync): void {
@@ -770,4 +782,5 @@ function seedDefaults(db: DatabaseSync): void {
   insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000, 5, 5);
   insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Coach', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', '12-Seater Bus', driver1Id, '2026-12-08T13:00:00Z', 16000, 12, 12);
   insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Executive', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Terminal (Terminus)', 'Peugeot 406', driver2Id, '2026-12-08T08:00:00Z', 25000, 3, 3);
+  insertTrip.run('trip-jos-bukuru-shuttle-1', 'Jos ↔ Bukuru Metro Shuttle', 'Jos', 'Terminus / Ahmadu Bello Way, Jos', 'Bukuru', 'Bukuru Express / Gyel Junction', '7-Seater Metro Shuttle', driver1Id, '2026-12-08T06:30:00Z', 200, 7, 7);
 }

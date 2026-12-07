@@ -388,10 +388,21 @@ const DriverShell: React.FC = () => {
               <div><label className="drv-label">Phone Number</label><input className="drv-input" placeholder="+23480..." value={regPhone} onChange={(e) => setRegPhone(e.target.value)} /></div>
               <div>
                 <label className="drv-label">Operating City</label>
-                <select className="drv-select" value={regCity} onChange={(e) => setRegCity(e.target.value)}>
-                  <option value="Jos">Jos</option>
-                  <option value="Abuja">Abuja</option>
-                </select>
+                <input
+                  className="drv-input"
+                  list="drv-operating-cities"
+                  placeholder="Enter your city (e.g. Jos-Bukuru Metropolis, Abuja)"
+                  value={regCity}
+                  onChange={(e) => setRegCity(e.target.value)}
+                />
+                <datalist id="drv-operating-cities">
+                  <option value="Jos-Bukuru Metropolis" />
+                  <option value="Jos" />
+                  <option value="Bukuru" />
+                  <option value="Abuja" />
+                  <option value="Kaduna" />
+                  <option value="Makurdi" />
+                </datalist>
               </div>
             </>
           )}

@@ -77,6 +77,7 @@ const Shell: React.FC = () => {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [preferredCity, setPreferredCity] = useState('Jos-Bukuru Metropolis');
   const [email, setEmail] = useState('customer@novara.ng');
   const [password, setPassword] = useState('novara123');
   const [showPassword, setShowPassword] = useState(false);
@@ -127,7 +128,7 @@ const Shell: React.FC = () => {
     try {
       const res = await api<{ token: string; user: AuthUser }>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ fullName, email, phone, password, role: 'customer', preferredCity: 'Jos' })
+        body: JSON.stringify({ fullName, email, phone, password, role: 'customer', preferredCity: preferredCity.trim() || 'Jos' })
       });
       setSession(res.token, res.user);
       setUser(res.user);
@@ -247,6 +248,22 @@ const Shell: React.FC = () => {
               <>
                 <div><label className="nv-label">Full Name</label><input className="nv-input" value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
                 <div><label className="nv-label">Phone Number</label><input className="nv-input" placeholder="+23480..." value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+                <div>
+                  <label className="nv-label">Operating City</label>
+                  <input
+                    className="nv-input"
+                    list="novara-cust-cities"
+                    placeholder="Enter your city (e.g. Jos-Bukuru Metropolis, Abuja)"
+                    value={preferredCity}
+                    onChange={(e) => setPreferredCity(e.target.value)}
+                  />
+                  <datalist id="novara-cust-cities">
+                    <option value="Jos-Bukuru Metropolis" />
+                    <option value="Jos" />
+                    <option value="Bukuru" />
+                    <option value="Abuja" />
+                  </datalist>
+                </div>
               </>
             )}
             <div>
