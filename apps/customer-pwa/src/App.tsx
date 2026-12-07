@@ -185,11 +185,8 @@ const Shell: React.FC = () => {
 
         <nav className="nv-nav">
           <div className="nv-nav-links">
-            <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}>Book a trip</Link>
+            <Link to="/" className={location.pathname === '/' ? 'active' : ''}>Services</Link>
             <Link to="/manage" className={location.pathname === '/manage' ? 'active' : ''}>Manage booking</Link>
-            <Link to="/ride" className={location.pathname.startsWith('/ride') ? 'active' : ''}>Ride</Link>
-            <Link to="/charter" className={location.pathname === '/charter' ? 'active' : ''}>Charter</Link>
-            <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}>Parcels</Link>
             <Link to="/help" className={location.pathname === '/help' ? 'active' : ''}>Help</Link>
             {canSeeAdmin && (
               <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}>Admin</Link>
