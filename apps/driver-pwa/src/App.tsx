@@ -19,6 +19,31 @@ import { clearDriverSession, driverApi, DriverUser, getDriverToken, getStoredDri
 import { useDriverRuntime } from './hooks/useDriverRuntime';
 import { DriverRouteMap } from './components/DriverRouteMap';
 
+const DOC_LABELS: Record<string, string> = {
+  drivers_license: "Driver's Licence",
+  government_id: 'Government ID',
+  vehicle_registration: 'Vehicle Registration',
+  vehicle_insurance: 'Vehicle Insurance',
+  vehicle_photo: 'Vehicle Photo',
+  profile_photo: 'Profile Photo',
+  debit_card: 'Debit Card',
+  bank_transfer: 'Bank Transfer',
+  cash: 'Cash',
+  wallet: 'Novara Wallet'
+};
+
+function fmt(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return '—';
+  const low = s.toLowerCase();
+  if (DOC_LABELS[low]) return DOC_LABELS[low];
+  return low
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 interface RideOffer {
   id: string;
   ride_id: string;
@@ -388,6 +413,7 @@ const DriverShell: React.FC = () => {
   }
 
   const activeRide = dashboard?.activeRide;
+  const liveOffers = offers.filter((o) => Date.parse(o.expires_at) > nowTick);
   const pickupStop = activeRide?.stops.find((s) => s.stop_type === 'pickup');
   const destStop = activeRide?.stops.find((s) => s.stop_type === 'destination');
 
@@ -423,7 +449,7 @@ const DriverShell: React.FC = () => {
       </header>
 
       <nav className="drv-tabs">
-        <Link to="/driver/ride-requests" className={location.pathname === '/driver/ride-requests' ? 'active' : ''}>Dispatch ({offers.length})</Link>
+        <Link to="/driver/ride-requests" className={location.pathname === '/driver/ride-requests' ? 'active' : ''}>Dispatch ({liveOffers.length})</Link>
         <Link to="/driver/active-ride" className={location.pathname === '/driver/active-ride' ? 'active' : ''}>Active Ride {activeRide ? '●' : ''}</Link>
         <Link to="/driver/intercity" className={location.pathname === '/driver/intercity' ? 'active' : ''}>Intercity & QR</Link>
         <Link to="/driver/earnings" className={location.pathname === '/driver/earnings' ? 'active' : ''}>Earnings</Link>
@@ -440,10 +466,10 @@ const DriverShell: React.FC = () => {
               {isOnline ? 'ONLINE' : 'OFFLINE'}
             </span>
             <span className={`drv-pill ${runtime.gpsState === 'tracking_foreground' ? 'drv-pill-green' : runtime.gpsState === 'permission_denied' ? 'drv-pill-red' : 'drv-pill-amber'}`}>
-              <MapPin size={12} /> GPS: {runtime.gpsState.replace(/_/g, ' ')}
+              <MapPin size={12} /> GPS: {fmt(runtime.gpsState)}
             </span>
             <span className={`drv-pill ${runtime.wakeLockState === 'active' ? 'drv-pill-green' : ''}`}>
-              <Sun size={12} /> Wake Lock: {runtime.wakeLockState}
+              <Sun size={12} /> Wake Lock: {fmt(runtime.wakeLockState)}
             </span>
             {dashboard?.availability?.location_stale === 1 && isOnline && (
               <span className="drv-pill drv-pill-red"><AlertTriangle size={12} /> Location Stale</span>
@@ -466,7 +492,7 @@ const DriverShell: React.FC = () => {
         )}
         {(dashboard?.expiryAlerts?.length || 0) > 0 && (
           <div className="drv-banner drv-banner-warn">
-            <AlertTriangle size={14} /> Document expiry alert: {dashboard?.expiryAlerts.map((a) => `${a.doc_type} (${a.expiry_date})`).join(', ')}
+            <AlertTriangle size={14} /> Document expiry alert: {dashboard?.expiryAlerts.map((a) => `${fmt(a.doc_type)} (${a.expiry_date})`).join(', ')}
           </div>
         )}
         {err && <div className="drv-banner drv-banner-err">{err}</div>}
@@ -497,7 +523,7 @@ const DriverShell: React.FC = () => {
                       {dashboard?.vehicle ? `${String(dashboard.vehicle.color)} ${String(dashboard.vehicle.make)} ${String(dashboard.vehicle.model)} (${String(dashboard.vehicle.plate_number)})` : 'No vehicle assigned'}
                     </div>
                     <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
-                      ★ {String(dashboard?.profile?.rating_avg || 5.0)} · Status: {String(dashboard?.profile?.onboarding_status || 'pending')}
+                      ★ {String(dashboard?.profile?.rating_avg || 5.0)} · Status: <strong>{fmt(dashboard?.profile?.onboarding_status || 'pending')}</strong>
                     </div>
                   </div>
                 </div>
@@ -507,18 +533,18 @@ const DriverShell: React.FC = () => {
                     <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Incoming Ride Offers</h2>
                     <button className="drv-btn drv-btn-outline" style={{ padding: '0.35rem 0.7rem', fontSize: '0.8rem' }} onClick={refreshAll}>Refresh</button>
                   </div>
-                  {offers.length === 0 ? (
+                  {liveOffers.length === 0 ? (
                     <p style={{ margin: 0, color: '#64748B', fontSize: '0.88rem' }}>
                       {isOnline ? 'Waiting for nearby ride requests...' : 'Go Online to start receiving automated ride offers.'}
                     </p>
                   ) : (
-                    offers.map((o) => (
-                      <div key={o.id} style={{ border: '2px solid #00A86B', borderRadius: 12, padding: '1rem', display: 'grid', gap: '0.5rem', background: '#F0FDF4' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    liveOffers.map((o) => (
+                      <div key={o.id} style={{ border: '2px solid #00B87C', borderRadius: 14, padding: '1rem', display: 'grid', gap: '0.5rem', background: '#F0FDF4' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                           <span className="drv-pill drv-pill-green">
-                            {o.category_code.toUpperCase()} · {Math.max(0, Math.ceil((Date.parse(o.expires_at) - nowTick) / 1000))}s left
+                            {fmt(o.category_code)} · {Math.max(1, Math.ceil((Date.parse(o.expires_at) - nowTick) / 1000))}s left
                           </span>
-                          <strong style={{ fontSize: '1.15rem', color: '#008F5B' }}>Est. Earnings: ₦{o.estimated_driver_earnings_ngn.toLocaleString()}</strong>
+                          <strong style={{ fontSize: '1.1rem', color: '#047857' }}>Est. Earnings: ₦{o.estimated_driver_earnings_ngn.toLocaleString()}</strong>
                         </div>
                         <div style={{ fontSize: '0.9rem' }}><strong>Pickup:</strong> {o.pickup_address} ({o.pickup_distance_km} km · ~{o.eta_minutes} min away)</div>
                         <div style={{ fontSize: '0.85rem', color: '#475569' }}><strong>Destination:</strong> {o.destination_address}</div>
@@ -544,14 +570,14 @@ const DriverShell: React.FC = () => {
                   <p style={{ color: '#64748B', margin: 0 }}>No active ride assigned.</p>
                 ) : (
                   <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <div>
                         <code>{activeRide.reference_code}</code>
-                        <div style={{ fontWeight: 800, fontSize: '1.15rem', textTransform: 'capitalize' }}>
-                          {activeRide.status.replace(/_/g, ' ')}
+                        <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>
+                          {fmt(activeRide.status)}
                         </div>
                       </div>
-                      <span className="drv-pill drv-pill-green">Est. ₦{activeRide.estimated_fare_ngn.toLocaleString()} ({activeRide.payment_method})</span>
+                      <span className="drv-pill drv-pill-green">Est. ₦{activeRide.estimated_fare_ngn.toLocaleString()} ({fmt(activeRide.payment_method)})</span>
                     </div>
 
                     <div style={{ background: '#F8FAFC', padding: '0.85rem', borderRadius: 10, border: '1px solid #E2E8F0', fontSize: '0.88rem', display: 'grid', gap: 4 }}>
@@ -718,9 +744,9 @@ const DriverShell: React.FC = () => {
                 <div className="drv-card">
                   <h3 style={{ margin: '0 0 0.6rem' }}>Immutable Financial Ledger</h3>
                   {(earningsData?.ledger || []).map((l) => (
-                    <div key={String(l.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.84rem' }}>
-                      <span><strong>{String(l.entry_type)}</strong> · {String(l.description)}</span>
-                      <span style={{ fontWeight: 700, color: l.direction === 'credit' ? '#008F5B' : '#DC2626' }}>
+                    <div key={String(l.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.84rem', gap: 8 }}>
+                      <span><strong>{fmt(l.entry_type)}</strong> · {String(l.description)}</span>
+                      <span style={{ fontWeight: 700, whiteSpace: 'nowrap', color: l.direction === 'credit' ? '#047857' : '#E11D48' }}>
                         {l.direction === 'credit' ? '+' : '-'}₦{Number(l.amount_ngn).toLocaleString()}
                       </span>
                     </div>
@@ -747,7 +773,7 @@ const DriverShell: React.FC = () => {
                 {(earningsData?.payouts || []).map((p) => (
                   <div key={String(p.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
                     <span><code>{String(p.provider_reference)}</code> · ₦{Number(p.amount_ngn).toLocaleString()} ({String(p.bank_name)})</span>
-                    <span className="drv-pill">{String(p.status)}</span>
+                    <span className="drv-pill">{fmt(p.status)}</span>
                   </div>
                 ))}
               </div>
@@ -785,38 +811,49 @@ const DriverShell: React.FC = () => {
                   <FileCheck size={20} color="#00A86B" />
                   <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Secure Verification Documents</h2>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <select className="drv-select" style={{ flex: 1 }} value={docType} onChange={(e) => setDocType(e.target.value)}>
-                    <option value="drivers_license">Driver's Licence</option>
-                    <option value="government_id">Government ID</option>
-                    <option value="vehicle_registration">Vehicle Registration</option>
-                    <option value="vehicle_insurance">Vehicle Insurance</option>
-                    <option value="vehicle_photo">Vehicle Photo</option>
-                  </select>
-                  <input
-                    type="file"
-                    className="drv-input"
-                    style={{ flex: 1 }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setDocFileName(file.name);
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        const res = String(reader.result || '');
-                        setDocBase64(res.includes(',') ? res.split(',')[1] : undefined);
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                  <button className="drv-btn drv-btn-primary" onClick={uploadDoc}>Upload</button>
-                </div>
-                {(dashboard?.documents || []).map((doc) => (
-                  <div key={String(doc.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
-                    <span><strong>{String(doc.doc_type)}</strong> · {String(doc.file_name)} (exp: {String(doc.expiry_date || 'N/A')})</span>
-                    <span className={`drv-pill ${doc.verification_status === 'verified' ? 'drv-pill-green' : 'drv-pill-amber'}`}>{String(doc.verification_status)}</span>
+                <div className="drv-grid-2" style={{ alignItems: 'end' }}>
+                  <div>
+                    <label className="drv-label">Document Category</label>
+                    <select className="drv-select" value={docType} onChange={(e) => setDocType(e.target.value)}>
+                      <option value="drivers_license">Driver's Licence</option>
+                      <option value="government_id">Government ID</option>
+                      <option value="vehicle_registration">Vehicle Registration</option>
+                      <option value="vehicle_insurance">Vehicle Insurance</option>
+                      <option value="vehicle_photo">Vehicle Photo</option>
+                    </select>
                   </div>
-                ))}
+                  <div>
+                    <label className="drv-label">Select Verification File</label>
+                    <label className="drv-file-picker">
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{docFileName || 'Choose PDF or Image...'}</span>
+                      <span className="drv-pill drv-pill-green">Browse</span>
+                      <input
+                        type="file"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setDocFileName(file.name);
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const res = String(reader.result || '');
+                            setDocBase64(res.includes(',') ? res.split(',')[1] : undefined);
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+                <button className="drv-btn drv-btn-primary" onClick={uploadDoc}>Upload Verification Document</button>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  {(dashboard?.documents || []).map((doc) => (
+                    <div key={String(doc.id)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '0.55rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.86rem' }}>
+                      <span><strong>{fmt(doc.doc_type)}</strong> · {String(doc.file_name)} <span style={{ color: '#64748B', fontSize: '0.8rem' }}>(Expires: {String(doc.expiry_date || 'N/A')})</span></span>
+                      <span className={`drv-pill ${doc.verification_status === 'verified' ? 'drv-pill-green' : 'drv-pill-amber'}`}>{fmt(doc.verification_status)}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             }
           />

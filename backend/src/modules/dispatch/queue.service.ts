@@ -21,7 +21,7 @@ export function scheduleOfferExpiration(rideId: string, delaySeconds = 30): void
       // Mark expired pending offers
       db.prepare(
         `UPDATE ride_offers SET status = 'expired', responded_at = datetime('now')
-         WHERE ride_id = ? AND status = 'pending' AND expires_at <= datetime('now')`
+         WHERE ride_id = ? AND status = 'pending' AND expires_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
       ).run(rideId);
 
       // Re-dispatch with expanded radius to next eligible drivers

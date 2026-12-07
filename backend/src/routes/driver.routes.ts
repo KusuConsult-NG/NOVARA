@@ -444,7 +444,7 @@ export function createDriverRouter(): Router {
                 (SELECT address FROM ride_stops WHERE ride_id = r.id AND stop_type = 'destination' LIMIT 1) AS destination_address
          FROM ride_offers o
          JOIN rides r ON r.id = o.ride_id
-         WHERE o.driver_user_id = ? AND o.status = 'pending' AND o.expires_at > datetime('now')
+         WHERE o.driver_user_id = ? AND o.status = 'pending' AND o.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          ORDER BY o.created_at DESC`
       )
       .all(req.user!.id);

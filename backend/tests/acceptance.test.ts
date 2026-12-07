@@ -496,5 +496,14 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const drvManifest = (await drvManifestRes.json()) as { id: string; scope: string };
     assert.equal(drvManifest.id, '/novara-driver');
     assert.equal(drvManifest.scope, '/driver-app/');
+
+    // 6. Deep-link SPA fallback returns 200 HTML for both Customer PWA and Driver PWA subroutes
+    const deepRide = await fetch(`${baseUrl}/ride`);
+    assert.equal(deepRide.status, 200);
+    assert.ok((await deepRide.text()).includes('<div id="root">'));
+
+    const deepDriverDocs = await fetch(`${baseUrl}/driver-app/driver/documents`);
+    assert.equal(deepDriverDocs.status, 200);
+    assert.ok((await deepDriverDocs.text()).includes('<div id="root">'));
   });
 });

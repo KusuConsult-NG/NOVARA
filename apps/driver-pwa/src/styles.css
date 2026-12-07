@@ -25,16 +25,18 @@ code {
   background: #F1F5F9;
   padding: 0.12rem 0.38rem;
   border-radius: 6px;
+  white-space: nowrap;
 }
 
 .drv-header {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: 1200;
   background: rgba(7, 27, 47, 0.96);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #fff;
-  padding: 0.8rem 1.1rem;
+  padding: 0.78rem 1.05rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -44,29 +46,32 @@ code {
 
 .drv-tabs {
   display: flex;
-  overflow-x: auto;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  gap: 0.38rem;
   background: #0C233B;
   padding: 0.55rem 0.9rem;
-  scrollbar-width: none;
 }
-
-.drv-tabs::-webkit-scrollbar { display: none; }
 
 .drv-tabs a {
-  color: rgba(255, 255, 255, 0.74);
+  color: rgba(255, 255, 255, 0.78);
   text-decoration: none;
-  padding: 0.45rem 0.85rem;
+  padding: 0.4rem 0.75rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.79rem;
   font-weight: 700;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.drv-tabs a:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+.drv-tabs a:focus {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .drv-tabs a:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .drv-tabs a.active {
@@ -78,7 +83,7 @@ code {
 .drv-main {
   max-width: 920px;
   margin: 0 auto;
-  padding: 1.15rem;
+  padding: 1.1rem 1rem 2rem;
   display: grid;
   gap: 1rem;
 }
@@ -87,8 +92,9 @@ code {
   background: #fff;
   border: 1px solid var(--drv-border);
   border-radius: 18px;
-  padding: 1.25rem;
+  padding: 1.2rem;
   box-shadow: 0 8px 24px rgba(7, 27, 47, 0.06);
+  min-width: 0;
 }
 
 .drv-btn {
@@ -96,13 +102,14 @@ code {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.7rem 1.1rem;
+  padding: 0.7rem 1.08rem;
   border-radius: 12px;
   border: none;
   font-family: inherit;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -120,7 +127,8 @@ code {
 
 .drv-input, .drv-select {
   width: 100%;
-  padding: 0.7rem 0.9rem;
+  min-width: 0;
+  padding: 0.7rem 0.88rem;
   border: 1px solid #CBD5E1;
   border-radius: 12px;
   font-family: inherit;
@@ -136,6 +144,28 @@ code {
   box-shadow: 0 0 0 3px rgba(0, 184, 124, 0.15);
 }
 
+.drv-file-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.68rem 0.9rem;
+  border: 1px dashed #94A3B8;
+  border-radius: 12px;
+  background: #F8FAFC;
+  color: var(--drv-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.drv-file-picker:hover {
+  border-color: var(--drv-emerald);
+  background: #F0FDF9;
+}
+
 .drv-label {
   display: block;
   font-size: 0.76rem;
@@ -146,7 +176,7 @@ code {
 
 .drv-grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 0.9rem;
 }
 
@@ -154,16 +184,17 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.28rem 0.7rem;
+  padding: 0.26rem 0.68rem;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
   background: #EEF2F6;
   color: #0F172A;
+  white-space: nowrap;
 }
 
 .drv-pill-green { background: #E6F9F2; color: #047857; }
-.drv-pill-amber { background: #F1F5F9; color: #334155; }
+.drv-pill-amber { background: #E0F2FE; color: #0369A1; }
 .drv-pill-red { background: #FFE4E6; color: #BE123C; }
 
 .drv-banner {
@@ -171,8 +202,17 @@ code {
   border-radius: 12px;
   font-size: 0.85rem;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .drv-banner-warn { background: #F1F5F9; color: #1E293B; border-left: 4px solid #0EA5E9; }
 .drv-banner-err { background: #FFF1F2; color: #9F1239; border-left: 4px solid #E11D48; }
 .drv-banner-ok { background: #ECFDF5; color: #065F46; border-left: 4px solid #00B87C; }
+
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 10 !important;
+}

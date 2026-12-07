@@ -23,6 +23,13 @@ const CITY_CENTERS: Record<string, [number, number]> = {
   Abuja: [9.0643, 7.4565]
 };
 
+// Esri World Street Map (free keyless street tiles, CORS-enabled, no API key watermark or OSM 403 block)
+export const TILE_URL =
+  import.meta.env.VITE_MAP_TILE_URL ||
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+export const TILE_ATTRIBUTION =
+  'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, OpenStreetMap contributors';
+
 export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSelectPoint }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -35,9 +42,9 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
     const center = CITY_CENTERS[city] || CITY_CENTERS.Jos;
     const map = L.map(containerRef.current, { zoomControl: true }).setView(center, 12);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19
+    L.tileLayer(TILE_URL, {
+      attribution: TILE_ATTRIBUTION,
+      maxZoom: 18
     }).addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -47,7 +54,14 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
     layerGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
+    // Keep tiles filling the container when the layout (grid/tabs) resizes the map.
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(containerRef.current);
+    const settle = window.setTimeout(() => map.invalidateSize(), 250);
+
     return () => {
+      ro.disconnect();
+      window.clearTimeout(settle);
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -119,7 +133,7 @@ export const NovaraMap: React.FC<Props> = ({ city, markers, height = 300, onSele
   }, [markers]);
 
   return (
-    <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid #CBD5E1' }}>
+    <div className="nv-map" style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid #E2E8F0', isolation: 'isolate', zIndex: 0 }}>
       <div ref={containerRef} style={{ width: '100%', height }} aria-label={`Interactive street map of ${city}`} />
       <div
         style={{

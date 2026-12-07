@@ -25,13 +25,20 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
     if (!ref.current || mapRef.current) return;
     const first = stops[0] || { lat: 9.8965, lng: 8.8883 };
     const map = L.map(ref.current, { zoomControl: true }).setView([first.lat, first.lng], 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19
-    }).addTo(map);
+    L.tileLayer(
+      import.meta.env.VITE_MAP_TILE_URL ||
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors',
+        maxZoom: 18
+      }
+    ).addTo(map);
     groupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(ref.current);
     return () => {
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       groupRef.current = null;
@@ -59,7 +66,7 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
     }
 
     if (coords.length >= 2) {
-      L.polyline(coords, { color: '#0A2540', weight: 4, dashArray: '6, 6' }).addTo(group);
+      L.polyline(coords, { color: '#00B87C', weight: 4, opacity: 0.9 }).addTo(group);
     }
 
     if (driverLat && driverLng) {
@@ -81,7 +88,7 @@ export const DriverRouteMap: React.FC<Props> = ({ stops, driverLat, driverLng, h
   }, [stops, driverLat, driverLng]);
 
   return (
-    <div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #CBD5E1' }}>
+    <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid #E2E8F0', isolation: 'isolate', position: 'relative', zIndex: 0 }}>
       <div ref={ref} style={{ width: '100%', height }} aria-label="Active ride route map" />
     </div>
   );

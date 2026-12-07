@@ -58,7 +58,7 @@ export function createApp() {
       })
     );
     app.get('/driver-app', (_req, res) => res.redirect(301, '/driver-app/'));
-    app.get('/driver-app/*splat', (_req, res) => {
+    app.get('/driver-app/*', (_req, res) => {
       res.sendFile(path.join(driverDist, 'index.html'));
     });
   }
@@ -76,7 +76,7 @@ export function createApp() {
         }
       })
     );
-    app.get('/{*splat}', (req, res, next) => {
+    app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
         next();
         return;

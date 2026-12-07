@@ -15,6 +15,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { api, getToken } from '../api';
+import { formatLabel } from '../format';
 import { MapMarker, NovaraMap } from '../components/NovaraMap';
 
 interface Landmark {
@@ -417,7 +418,7 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
             <MapPin size={15} /> Book Ride
           </button>
           <button className={`nv-btn ${tab === 'active' ? 'nv-btn-navy' : 'nv-btn-outline'}`} onClick={() => { setTab('active'); refreshActiveRide(); }}>
-            <Navigation size={15} /> Active Ride {activeRide ? `(${activeRide.status})` : ''}
+            <Navigation size={15} /> Active Ride {activeRide ? `· ${formatLabel(activeRide.status)}` : ''}
           </button>
           <button className={`nv-btn ${tab === 'schedule' ? 'nv-btn-navy' : 'nv-btn-outline'}`} onClick={() => setTab('schedule')}>
             <Clock size={15} /> Schedule
@@ -447,7 +448,9 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
           <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{tab === 'schedule' ? 'Schedule a Novara Ride' : 'Where to?'}</h2>
-              <span className="nv-badge nv-badge-green">{nearbyDrivers.length} nearby drivers</span>
+              <span className="nv-badge nv-badge-green">
+                {nearbyDrivers.length} nearby {nearbyDrivers.length === 1 ? 'driver' : 'drivers'}
+              </span>
             </div>
 
             <div>
@@ -572,7 +575,9 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
             {estimates.length > 0 && (
               <div style={{ display: 'grid', gap: '0.55rem' }}>
                 <div className="nv-label">Select Vehicle Category</div>
-                {estimates.map((est) => (
+                {estimates
+                  .filter((est) => est.categoryCode !== 'delivery' && (tab === 'schedule' || est.categoryCode !== 'scheduled'))
+                  .map((est) => (
                   <button
                     key={est.categoryCode}
                     type="button"
@@ -581,29 +586,30 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      padding: '0.75rem',
-                      borderRadius: 10,
-                      border: selectedCategory === est.categoryCode ? '2px solid #00A86B' : '1px solid #E2E8F0',
+                      padding: '0.8rem 0.9rem',
+                      borderRadius: 12,
+                      border: selectedCategory === est.categoryCode ? '2px solid #00B87C' : '1px solid #E2E8F0',
                       background: selectedCategory === est.categoryCode ? '#ECFDF5' : '#fff',
                       cursor: 'pointer',
-                      textAlign: 'left'
+                      textAlign: 'left',
+                      fontFamily: 'inherit'
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, color: '#0A2540' }}>{est.categoryName}</div>
+                      <div style={{ fontWeight: 700, color: '#081B2D' }}>{est.categoryName}</div>
                       <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
                         {est.distanceKm} km · ~{est.durationMins} min
                         {est.dynamicPricingActive ? ` · Surge ${est.dynamicMultiplier}x` : ''}
                         {est.airportSurcharge > 0 ? ` · Incl. ₦${est.airportSurcharge} airport fee` : ''}
                       </div>
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#0A2540' }}>
+                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#081B2D' }}>
                       ₦{est.totalEstimated.toLocaleString()}
                     </div>
                   </button>
                 ))}
                 <button className="nv-btn nv-btn-primary" onClick={() => requestRide(tab === 'schedule')} disabled={loading}>
-                  {tab === 'schedule' ? 'Submit Scheduled Ride Request' : `Request ${selectedCategory.toUpperCase()} Ride`}
+                  {tab === 'schedule' ? 'Submit Scheduled Ride Request' : `Request ${formatLabel(selectedCategory)} Ride`}
                 </button>
               </div>
             )}
@@ -646,11 +652,11 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontSize: '0.78rem', color: '#64748B' }}>Reference {activeRide.reference_code}</div>
-                    <h2 style={{ margin: '0.15rem 0 0', textTransform: 'capitalize' }}>
-                      {activeRide.status.replace(/_/g, ' ')}
+                    <h2 style={{ margin: '0.15rem 0 0' }}>
+                      {formatLabel(activeRide.status)}
                     </h2>
                   </div>
-                  <span className="nv-badge nv-badge-green">{activeRide.category_code}</span>
+                  <span className="nv-badge nv-badge-green">{formatLabel(activeRide.category_code)}</span>
                 </div>
 
                 <div>
@@ -680,12 +686,12 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                 )}
 
                 <div style={{ fontSize: '0.88rem' }}>
-                  <div><strong>Estimated fare:</strong> ₦{activeRide.estimated_fare_ngn.toLocaleString()} ({activeRide.payment_method})</div>
+                  <div><strong>Estimated fare:</strong> ₦{activeRide.estimated_fare_ngn.toLocaleString()} ({formatLabel(activeRide.payment_method)})</div>
                   {activeRide.final_fare_ngn !== null && (
                     <div><strong>Final fare:</strong> ₦{activeRide.final_fare_ngn.toLocaleString()}</div>
                   )}
                   {activeRide.fare_difference_reason && (
-                    <div style={{ fontSize: '0.8rem', color: '#92400E', marginTop: 4 }}>
+                    <div style={{ fontSize: '0.8rem', color: '#0369A1', marginTop: 4 }}>
                       Fare difference note: {activeRide.fare_difference_reason}
                     </div>
                   )}
@@ -721,8 +727,8 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                     </div>
                     <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.5rem' }}>
                       {[1, 2, 3, 4, 5].map((n) => (
-                        <button key={n} type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.3rem 0.6rem', background: n <= ratingStars ? '#FEF3C7' : '#fff' }} onClick={() => setRatingStars(n)}>
-                          <Star size={14} fill={n <= ratingStars ? '#F5A623' : 'none'} color="#F5A623" /> {n}
+                        <button key={n} type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.3rem 0.6rem', background: n <= ratingStars ? '#E6F9F2' : '#fff', borderColor: n <= ratingStars ? '#00B87C' : '#CBD5E1' }} onClick={() => setRatingStars(n)}>
+                          <Star size={14} fill={n <= ratingStars ? '#00B87C' : 'none'} color="#00B87C" /> {n}
                         </button>
                       ))}
                     </div>
@@ -769,13 +775,13 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
                 </div>
               </div>
               <div style={{ fontSize: '0.86rem' }}>
-                City: {receiptRide.city} · Category: {receiptRide.category_code} · Payment: {receiptRide.payment_method} ({receiptRide.payment_status})
+                City: {receiptRide.city} · Category: {formatLabel(receiptRide.category_code)} · Payment: {formatLabel(receiptRide.payment_method)} ({formatLabel(receiptRide.payment_status)})
               </div>
               <div style={{ fontSize: '1.1rem', fontWeight: 800 }}>
                 Total Fare: ₦{(receiptRide.final_fare_ngn || receiptRide.estimated_fare_ngn).toLocaleString()}
               </div>
               {receiptRide.fare_difference_reason && (
-                <div style={{ fontSize: '0.8rem', color: '#92400E' }}>Fare adjustment: {receiptRide.fare_difference_reason}</div>
+                <div style={{ fontSize: '0.8rem', color: '#0369A1' }}>Fare adjustment: {receiptRide.fare_difference_reason}</div>
               )}
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 <input className="nv-input" placeholder="Left an item in the vehicle? Describe it..." value={lostItemDesc} onChange={(e) => setLostItemDesc(e.target.value)} />
@@ -796,37 +802,39 @@ export const RidePage: React.FC<{ initialTab?: 'book' | 'active' | 'schedule' | 
               </div>
             </div>
           )}
-          <table className="nv-table">
-            <thead>
-              <tr>
-                <th>Reference</th>
-                <th>City / Category</th>
-                <th>Status</th>
-                <th>Fare</th>
-                <th>Payment</th>
-                <th>Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((r) => (
-                <tr key={r.id}>
-                  <td><code>{r.reference_code}</code></td>
-                  <td>{r.city} · {r.category_code}</td>
-                  <td><span className="nv-badge">{r.status}</span></td>
-                  <td>₦{(r.final_fare_ngn || r.estimated_fare_ngn).toLocaleString()}</td>
-                  <td>{r.payment_method} ({r.payment_status})</td>
-                  <td>
-                    <button className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem', fontSize: '0.76rem' }} onClick={() => setReceiptRide(r)}>
-                      View Receipt
-                    </button>
-                  </td>
+          <div className="nv-table-wrap">
+            <table className="nv-table">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>City / Category</th>
+                  <th>Status</th>
+                  <th>Fare</th>
+                  <th>Payment</th>
+                  <th>Receipt</th>
                 </tr>
-              ))}
-              {history.length === 0 && (
-                <tr><td colSpan={6} style={{ color: '#64748B' }}>No rides recorded yet.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {history.map((r) => (
+                  <tr key={r.id}>
+                    <td><code>{r.reference_code}</code></td>
+                    <td>{r.city} · {formatLabel(r.category_code)}</td>
+                    <td><span className="nv-badge">{formatLabel(r.status)}</span></td>
+                    <td>₦{(r.final_fare_ngn || r.estimated_fare_ngn).toLocaleString()}</td>
+                    <td>{formatLabel(r.payment_method)} ({formatLabel(r.payment_status)})</td>
+                    <td>
+                      <button className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem', fontSize: '0.76rem' }} onClick={() => setReceiptRide(r)}>
+                        View Receipt
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {history.length === 0 && (
+                  <tr><td colSpan={6} style={{ color: '#64748B' }}>No rides recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
