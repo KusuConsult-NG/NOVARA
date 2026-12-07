@@ -3,6 +3,7 @@ services:
     name: novara-transport
     runtime: docker
     plan: starter
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
