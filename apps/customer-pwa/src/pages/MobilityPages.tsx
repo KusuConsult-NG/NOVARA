@@ -5,7 +5,7 @@ import { api } from '../api';
 import { formatDateTime, formatLabel } from '../format';
 import { NovaraMap } from '../components/NovaraMap';
 import { ETicketCard, TicketBooking } from '../components/ETicketCard';
-import { DOORSTEP_RATE_PER_KM, POSTAL_AREAS, TERMINAL_COORDS, calcRoadKm, resolvePostalCode } from '../postalCodes';
+import { DOORSTEP_RATE_PER_KM, POSTAL_AREAS, TERMINAL_COORDS, calcRoadKm, resolvePostalCode, matchStreetToPostal, suggestAreas } from '../postalCodes';
 
 interface IntercityTrip {
   id: string;
@@ -433,7 +433,10 @@ export const IntercityPage: React.FC = () => {
   const originCityKey: 'Jos' | 'Abuja' = activeTrip?.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
   const originTerminalLat = TERMINAL_COORDS[originCityKey].lat;
   const originTerminalLng = TERMINAL_COORDS[originCityKey].lng;
-  const mappedPickupPostal = includeLocalPickup ? resolvePostalCode(pickupPostalCode, originCityKey) : null;
+  const mappedPickupPostal = includeLocalPickup
+    ? matchStreetToPostal(pickupAddress, originCityKey) || resolvePostalCode(pickupPostalCode, originCityKey)
+    : null;
+  const checkoutSuggestions = includeLocalPickup ? suggestAreas(pickupAddress, originCityKey) : [];
   const effectivePickupLat = mappedPickupPostal ? mappedPickupPostal.lat : pickupCoords.lat;
   const effectivePickupLng = mappedPickupPostal ? mappedPickupPostal.lng : pickupCoords.lng;
   const pickupDistanceKm = includeLocalPickup
@@ -543,7 +546,7 @@ export const IntercityPage: React.FC = () => {
                 pickupAddress:
                   pickupAddress.trim() ||
                   (mappedPickupPostal ? `${mappedPickupPostal.label} (${mappedPickupPostal.postalCode})` : 'City Ride Pickup'),
-                postalCode: pickupPostalCode.trim() || undefined,
+                postalCode: mappedPickupPostal?.postalCode || pickupPostalCode.trim() || undefined,
                 pickupLat: effectivePickupLat,
                 pickupLng: effectivePickupLng
               }
@@ -1035,62 +1038,84 @@ export const IntercityPage: React.FC = () => {
                   </label>
                   {includeLocalPickup && (
                     <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 165px) 1fr auto', gap: 6, alignItems: 'center' }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <input
                           className="nv-input"
-                          style={{ background: '#FFFFFF' }}
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={pickupPostalCode}
+                          style={{ flex: 1, minWidth: 210, background: '#FFFFFF' }}
+                          value={pickupAddress}
                           onChange={(e) => {
-                            const code = e.target.value.replace(/\D/g, '').slice(0, 6);
-                            setPickupPostalCode(code);
-                            const resolved = resolvePostalCode(code, originCityKey);
-                            if (resolved) {
-                              setPickupCoords({ lat: resolved.lat, lng: resolved.lng });
-                              if (!pickupAddress.trim() || POSTAL_AREAS.some((a) => pickupAddress.startsWith(a.label))) {
-                                setPickupAddress(`${resolved.label} (${resolved.postalCode})`);
-                              }
+                            const val = e.target.value;
+                            setPickupAddress(val);
+                            const matched = matchStreetToPostal(val, originCityKey);
+                            if (matched) {
+                              setPickupPostalCode(matched.postalCode);
+                              setPickupCoords({ lat: matched.lat, lng: matched.lng });
                             }
                           }}
-                          placeholder={originCityKey === 'Jos' ? 'Postal code (930103)' : 'Postal code (900288)'}
+                          placeholder={
+                            originCityKey === 'Jos'
+                              ? 'Type your street, area or landmark (e.g. Rayfield, Zaramaganda, Rantya)'
+                              : 'Type your street, area or landmark (e.g. Wuse 2, Gwarinpa, Maitama)'
+                          }
                         />
-                        <select
-                          className="nv-select"
-                          style={{ background: '#FFFFFF' }}
-                          value={POSTAL_AREAS.find((a) => a.postalCode === pickupPostalCode && a.city === originCityKey)?.postalCode || ''}
-                          onChange={(e) => {
-                            const area = POSTAL_AREAS.find((a) => a.postalCode === e.target.value && a.city === originCityKey);
-                            if (area) {
-                              setPickupPostalCode(area.postalCode);
-                              setPickupCoords({ lat: area.lat, lng: area.lng });
-                              setPickupAddress(`${area.label} (${area.postalCode})`);
-                            }
-                          }}
-                        >
-                          <option value="">Or pick {originCityKey} area / postal code...</option>
-                          {POSTAL_AREAS.filter((a) => a.city === originCityKey).map((a) => {
-                            const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
-                            return (
-                              <option key={a.postalCode} value={a.postalCode}>
-                                {a.postalCode} · {a.label} (~{km} km · ₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
-                              </option>
-                            );
-                          })}
-                        </select>
                         <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }} onClick={useMyGpsForPickup} disabled={locatingGps}>
                           <MapPin size={14} /> {locatingGps ? 'Locating...' : 'Use GPS'}
                         </button>
                       </div>
-                      <input
-                        className="nv-input"
+                      {checkoutSuggestions.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {checkoutSuggestions.map((a) => (
+                            <button
+                              key={a.postalCode}
+                              type="button"
+                              onClick={() => {
+                                setPickupAddress(a.label);
+                                setPickupPostalCode(a.postalCode);
+                                setPickupCoords({ lat: a.lat, lng: a.lng });
+                              }}
+                              style={{
+                                fontSize: '0.74rem',
+                                padding: '0.28rem 0.6rem',
+                                borderRadius: 999,
+                                border: mappedPickupPostal?.postalCode === a.postalCode ? '1.5px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
+                                background: mappedPickupPostal?.postalCode === a.postalCode ? '#FEF3C7' : '#FFFFFF',
+                                color: '#292524',
+                                cursor: 'pointer',
+                                fontWeight: 600
+                              }}
+                            >
+                              {a.label} ({a.postalCode})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <select
+                        className="nv-select"
                         style={{ background: '#FFFFFF' }}
-                        value={pickupAddress}
-                        onChange={(e) => setPickupAddress(e.target.value)}
-                        placeholder={`Street, estate or landmark in ${originCityKey}`}
-                      />
+                        value={mappedPickupPostal?.postalCode || ''}
+                        onChange={(e) => {
+                          const area = POSTAL_AREAS.find((a) => a.postalCode === e.target.value && a.city === originCityKey);
+                          if (area) {
+                            setPickupPostalCode(area.postalCode);
+                            setPickupCoords({ lat: area.lat, lng: area.lng });
+                            setPickupAddress(area.label);
+                          }
+                        }}
+                      >
+                        <option value="">Or choose a {originCityKey} neighborhood...</option>
+                        {POSTAL_AREAS.filter((a) => a.city === originCityKey).map((a) => {
+                          const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
+                          return (
+                            <option key={a.postalCode} value={a.postalCode}>
+                              {a.label} · ~{km} km (₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
+                            </option>
+                          );
+                        })}
+                      </select>
                       <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
-                        {mappedPickupPostal ? `Postal ${mappedPickupPostal.postalCode} (${mappedPickupPostal.label}) → ` : ''}
+                        {mappedPickupPostal
+                          ? `Matched: ${mappedPickupPostal.label} (Postal ${mappedPickupPostal.postalCode}) · `
+                          : ''}
                         {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦100/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
                       </div>
                     </div>

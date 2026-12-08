@@ -11,7 +11,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { AuthUser } from '../api';
-import { TERMINAL_COORDS, DOORSTEP_RATE_PER_KM, calcRoadKm, resolvePostalCode } from '../postalCodes';
+import { TERMINAL_COORDS, DOORSTEP_RATE_PER_KM, calcRoadKm, matchStreetToPostal, suggestAreas } from '../postalCodes';
 
 type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'airport' | 'car_hire' | 'logistics';
 
@@ -87,7 +87,6 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
   const [intercityVehicle, setIntercityVehicle] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>('all');
   const [intercityCityRide, setIntercityCityRide] = useState(false);
-  const [intercityPostalCode, setIntercityPostalCode] = useState('');
   const [intercityPickupLocation, setIntercityPickupLocation] = useState('');
   const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
   const [travelDate, setTravelDate] = useState('');
@@ -105,7 +104,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const toCity = fromCity === 'Jos' ? 'Abuja' : 'Jos';
   const fromParkLabel = fromCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
   const toParkLabel = toCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
-  const mappedPostal = intercityCityRide ? resolvePostalCode(intercityPostalCode, fromCity) : null;
+  const mappedPostal = intercityCityRide ? matchStreetToPostal(intercityPickupLocation, fromCity) : null;
+  const pickupSuggestions = intercityCityRide ? suggestAreas(intercityPickupLocation, fromCity) : [];
   const previewPickupKm = mappedPostal
     ? calcRoadKm(mappedPostal.lat, mappedPostal.lng, TERMINAL_COORDS[fromCity].lat, TERMINAL_COORDS[fromCity].lng)
     : 0;
@@ -129,13 +129,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       });
       if (intercityCityRide) {
         params.set('pickup', '1');
-        if (intercityPostalCode.trim()) {
-          params.set('pickupPostal', intercityPostalCode.trim());
+        if (mappedPostal) {
+          params.set('pickupPostal', mappedPostal.postalCode);
         }
         if (intercityPickupLocation.trim()) {
           params.set('pickupAddr', intercityPickupLocation.trim());
-        } else if (mappedPostal) {
-          params.set('pickupAddr', `${mappedPostal.label} (${mappedPostal.postalCode})`);
         }
       }
       navigate(`/intercity?${params.toString()}`);
@@ -265,29 +263,50 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               Add City Ride pickup from your location to {fromParkLabel} (₦100/km · added to checkout)
             </label>
             {intercityCityRide && (
-              <div style={{ display: 'grid', gap: '0.55rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 180px) 1fr', gap: '0.55rem' }}>
-                  <input
-                    className="nv-input"
-                    style={{ background: '#FFFFFF' }}
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder={fromCity === 'Jos' ? 'Postal code (e.g. 930103)' : 'Postal code (e.g. 900288)'}
-                    value={intercityPostalCode}
-                    onChange={(e) => setIntercityPostalCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  />
-                  <input
-                    className="nv-input"
-                    style={{ background: '#FFFFFF' }}
-                    placeholder={`Street, estate or landmark in ${fromCity}`}
-                    value={intercityPickupLocation}
-                    onChange={(e) => setIntercityPickupLocation(e.target.value)}
-                  />
-                </div>
-                {mappedPostal && (
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
-                    Mapped: {mappedPostal.label} ({mappedPostal.postalCode}) · {previewPickupKm} km to {fromParkLabel} → <strong>+₦{previewPickupFee.toLocaleString()}</strong> (added to checkout)
+              <div style={{ display: 'grid', gap: '0.5rem' }}>
+                <input
+                  className="nv-input"
+                  style={{ background: '#FFFFFF' }}
+                  placeholder={
+                    fromCity === 'Jos'
+                      ? 'Type your street, area or landmark (e.g. Rayfield, Zaramaganda, Rantya, Bukuru)'
+                      : 'Type your street, area or landmark (e.g. Wuse 2, Gwarinpa, Maitama, Lugbe)'
+                  }
+                  value={intercityPickupLocation}
+                  onChange={(e) => setIntercityPickupLocation(e.target.value)}
+                />
+                {pickupSuggestions.length > 0 && !mappedPostal && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {pickupSuggestions.map((s) => (
+                      <button
+                        key={s.postalCode}
+                        type="button"
+                        onClick={() => setIntercityPickupLocation(s.label)}
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '0.3rem 0.65rem',
+                          borderRadius: 999,
+                          border: '1px solid rgba(28,25,23,0.14)',
+                          background: '#FFFFFF',
+                          color: '#292524',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
                   </div>
+                )}
+                {mappedPostal ? (
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
+                    Matched: {mappedPostal.label} (Postal {mappedPostal.postalCode}) · {previewPickupKm} km to {fromParkLabel} → <strong>+₦{previewPickupFee.toLocaleString()}</strong> (added to checkout)
+                  </div>
+                ) : (
+                  intercityPickupLocation.trim().length >= 3 && (
+                    <div style={{ fontSize: '0.76rem', color: '#6C635B' }}>
+                      Tip: Mention your neighborhood or nearest junction (e.g. {fromCity === 'Jos' ? 'Rayfield, Dadin Kowa, Tudun Wada, Lamingo, Bukuru' : 'Wuse II, Maitama, Garki, Gwarinpa, Lokogoma'}) so we can auto-match your postal code.
+                    </div>
+                  )
                 )}
               </div>
             )}
