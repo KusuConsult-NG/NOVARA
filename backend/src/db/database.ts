@@ -84,22 +84,133 @@ function runMigrations(db: DatabaseSync): void {
     }
   }
 
-  // Upgrade legacy 7-seat seeded intercity trips in-place on persistent databases:
-  // Toyota Sienna (5 + driver), 12-Seater Bus (12 + driver), Peugeot 406 (3 + driver)
-  const tripUpgrades: Array<{ id: string; routeName: string; vehicleType: string; fareNgn: number; totalSeats: number }> = [
-    { id: 'trip-jos-abj-1', routeName: 'Jos → Abuja Express', vehicleType: 'Toyota Sienna', fareNgn: 22000, totalSeats: 5 },
-    { id: 'trip-jos-abj-2', routeName: 'Jos → Abuja Coach', vehicleType: '12-Seater Bus', fareNgn: 16000, totalSeats: 12 },
-    { id: 'trip-abj-jos-1', routeName: 'Abuja → Jos Executive', vehicleType: 'Peugeot 406', fareNgn: 25000, totalSeats: 3 }
+  // Ensure all 3 vehicle classes (Toyota Sienna 5+1, 12-Seater Bus 12+1, Peugeot 406 3+1)
+  // exist in BOTH directions (Jos ↔ Abuja) and use Novara Jos Park (Old Airport) on persistent DBs
+  const tripUpgrades: Array<{
+    id: string;
+    routeName: string;
+    originCity: string;
+    originTerminal: string;
+    destinationCity: string;
+    destinationTerminal: string;
+    vehicleType: string;
+    driverUserId: string;
+    departureTime: string;
+    fareNgn: number;
+    totalSeats: number;
+  }> = [
+    {
+      id: 'trip-jos-abj-1',
+      routeName: 'Jos → Abuja Express',
+      originCity: 'Jos',
+      originTerminal: 'Novara Jos Park (Old Airport)',
+      destinationCity: 'Abuja',
+      destinationTerminal: 'Novara Abuja Terminal (Utako)',
+      vehicleType: 'Toyota Sienna',
+      driverUserId: 'u-driver-1',
+      departureTime: '2026-12-08T07:30:00Z',
+      fareNgn: 22000,
+      totalSeats: 5
+    },
+    {
+      id: 'trip-jos-abj-2',
+      routeName: 'Jos → Abuja Coach',
+      originCity: 'Jos',
+      originTerminal: 'Novara Jos Park (Old Airport)',
+      destinationCity: 'Abuja',
+      destinationTerminal: 'Novara Abuja Terminal (Utako)',
+      vehicleType: '12-Seater Bus',
+      driverUserId: 'u-driver-1',
+      departureTime: '2026-12-08T13:00:00Z',
+      fareNgn: 16000,
+      totalSeats: 12
+    },
+    {
+      id: 'trip-jos-abj-3',
+      routeName: 'Jos → Abuja Executive',
+      originCity: 'Jos',
+      originTerminal: 'Novara Jos Park (Old Airport)',
+      destinationCity: 'Abuja',
+      destinationTerminal: 'Novara Abuja Terminal (Utako)',
+      vehicleType: 'Peugeot 406',
+      driverUserId: 'u-driver-1',
+      departureTime: '2026-12-08T09:00:00Z',
+      fareNgn: 25000,
+      totalSeats: 3
+    },
+    {
+      id: 'trip-abj-jos-1',
+      routeName: 'Abuja → Jos Executive',
+      originCity: 'Abuja',
+      originTerminal: 'Novara Abuja Terminal (Utako)',
+      destinationCity: 'Jos',
+      destinationTerminal: 'Novara Jos Park (Old Airport)',
+      vehicleType: 'Peugeot 406',
+      driverUserId: 'u-driver-2',
+      departureTime: '2026-12-08T08:00:00Z',
+      fareNgn: 25000,
+      totalSeats: 3
+    },
+    {
+      id: 'trip-abj-jos-2',
+      routeName: 'Abuja → Jos Express',
+      originCity: 'Abuja',
+      originTerminal: 'Novara Abuja Terminal (Utako)',
+      destinationCity: 'Jos',
+      destinationTerminal: 'Novara Jos Park (Old Airport)',
+      vehicleType: 'Toyota Sienna',
+      driverUserId: 'u-driver-2',
+      departureTime: '2026-12-08T10:30:00Z',
+      fareNgn: 22000,
+      totalSeats: 5
+    },
+    {
+      id: 'trip-abj-jos-3',
+      routeName: 'Abuja → Jos Coach',
+      originCity: 'Abuja',
+      originTerminal: 'Novara Abuja Terminal (Utako)',
+      destinationCity: 'Jos',
+      destinationTerminal: 'Novara Jos Park (Old Airport)',
+      vehicleType: '12-Seater Bus',
+      driverUserId: 'u-driver-2',
+      departureTime: '2026-12-08T14:00:00Z',
+      fareNgn: 16000,
+      totalSeats: 12
+    }
   ];
   for (const u of tripUpgrades) {
-    const existing = db.prepare('SELECT id, total_seats, fare_ngn, vehicle_type FROM intercity_trips WHERE id = ?').get(u.id) as
-      | { id: string; total_seats: number; fare_ngn: number; vehicle_type: string }
+    const existing = db
+      .prepare('SELECT id, total_seats, fare_ngn, vehicle_type, origin_terminal, destination_terminal FROM intercity_trips WHERE id = ?')
+      .get(u.id) as
+      | { id: string; total_seats: number; fare_ngn: number; vehicle_type: string; origin_terminal: string; destination_terminal: string }
       | undefined;
-    if (
-      existing &&
-      (Number(existing.total_seats) !== u.totalSeats ||
-        Number(existing.fare_ngn) !== u.fareNgn ||
-        existing.vehicle_type !== u.vehicleType)
+    if (!existing) {
+      const hasDriver = db.prepare('SELECT id FROM users WHERE id = ?').get(u.driverUserId);
+      if (hasDriver) {
+        db.prepare(
+          `INSERT INTO intercity_trips (id, route_name, origin_city, origin_terminal, destination_city, destination_terminal, vehicle_type, driver_user_id, departure_time, fare_ngn, total_seats, available_seats, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled')`
+        ).run(
+          u.id,
+          u.routeName,
+          u.originCity,
+          u.originTerminal,
+          u.destinationCity,
+          u.destinationTerminal,
+          u.vehicleType,
+          u.driverUserId,
+          u.departureTime,
+          u.fareNgn,
+          u.totalSeats,
+          u.totalSeats
+        );
+      }
+    } else if (
+      Number(existing.total_seats) !== u.totalSeats ||
+      Number(existing.fare_ngn) !== u.fareNgn ||
+      existing.vehicle_type !== u.vehicleType ||
+      existing.origin_terminal !== u.originTerminal ||
+      existing.destination_terminal !== u.destinationTerminal
     ) {
       const bookedCount = (
         db
@@ -108,9 +219,18 @@ function runMigrations(db: DatabaseSync): void {
       ).c;
       db.prepare(
         `UPDATE intercity_trips
-         SET route_name = ?, vehicle_type = ?, fare_ngn = ?, total_seats = ?, available_seats = ?
+         SET route_name = ?, origin_terminal = ?, destination_terminal = ?, vehicle_type = ?, fare_ngn = ?, total_seats = ?, available_seats = ?
          WHERE id = ?`
-      ).run(u.routeName, u.vehicleType, u.fareNgn, u.totalSeats, Math.max(0, u.totalSeats - bookedCount), u.id);
+      ).run(
+        u.routeName,
+        u.originTerminal,
+        u.destinationTerminal,
+        u.vehicleType,
+        u.fareNgn,
+        u.totalSeats,
+        Math.max(0, u.totalSeats - bookedCount),
+        u.id
+      );
     }
   }
 
@@ -784,8 +904,11 @@ function seedDefaults(db: DatabaseSync): void {
     `INSERT INTO intercity_trips (id, route_name, origin_city, origin_terminal, destination_city, destination_terminal, vehicle_type, driver_user_id, departure_time, fare_ngn, total_seats, available_seats, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled')`
   );
-  insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000, 5, 5);
-  insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Coach', 'Jos', 'Novara Jos Terminal (Terminus)', 'Abuja', 'Novara Abuja Terminal (Utako)', '12-Seater Bus', driver1Id, '2026-12-08T13:00:00Z', 16000, 12, 12);
-  insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Executive', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Terminal (Terminus)', 'Peugeot 406', driver2Id, '2026-12-08T08:00:00Z', 25000, 3, 3);
+  insertTrip.run('trip-jos-abj-1', 'Jos → Abuja Express', 'Jos', 'Novara Jos Park (Old Airport)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Toyota Sienna', driver1Id, '2026-12-08T07:30:00Z', 22000, 5, 5);
+  insertTrip.run('trip-jos-abj-2', 'Jos → Abuja Coach', 'Jos', 'Novara Jos Park (Old Airport)', 'Abuja', 'Novara Abuja Terminal (Utako)', '12-Seater Bus', driver1Id, '2026-12-08T13:00:00Z', 16000, 12, 12);
+  insertTrip.run('trip-jos-abj-3', 'Jos → Abuja Executive', 'Jos', 'Novara Jos Park (Old Airport)', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Peugeot 406', driver1Id, '2026-12-08T09:00:00Z', 25000, 3, 3);
+  insertTrip.run('trip-abj-jos-1', 'Abuja → Jos Executive', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Park (Old Airport)', 'Peugeot 406', driver2Id, '2026-12-08T08:00:00Z', 25000, 3, 3);
+  insertTrip.run('trip-abj-jos-2', 'Abuja → Jos Express', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Park (Old Airport)', 'Toyota Sienna', driver2Id, '2026-12-08T10:30:00Z', 22000, 5, 5);
+  insertTrip.run('trip-abj-jos-3', 'Abuja → Jos Coach', 'Abuja', 'Novara Abuja Terminal (Utako)', 'Jos', 'Novara Jos Park (Old Airport)', '12-Seater Bus', driver2Id, '2026-12-08T14:00:00Z', 16000, 12, 12);
   insertTrip.run('trip-jos-bukuru-shuttle-1', 'Jos ↔ Bukuru Metro Shuttle', 'Jos', 'Terminus / Ahmadu Bello Way, Jos', 'Bukuru', 'Bukuru Express / Gyel Junction', '7-Seater Metro Shuttle', driver1Id, '2026-12-08T06:30:00Z', 200, 7, 7);
 }

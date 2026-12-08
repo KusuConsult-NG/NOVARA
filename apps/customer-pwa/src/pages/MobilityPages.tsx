@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Bus, Plane, Package, Briefcase, QrCode, CheckCircle2, Clock, ShieldCheck, MapPin } from 'lucide-react';
 import { api } from '../api';
 import { formatDateTime, formatLabel } from '../format';
 import { NovaraMap } from '../components/NovaraMap';
 import { ETicketCard, TicketBooking } from '../components/ETicketCard';
+import { DOORSTEP_RATE_PER_KM, POSTAL_AREAS, TERMINAL_COORDS, calcRoadKm, resolvePostalCode } from '../postalCodes';
 
 interface IntercityTrip {
   id: string;
@@ -163,39 +165,33 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
   return rows;
 }
 
-const DOORSTEP_RATE_PER_KM = 100;
+function matchVehicleKey(vehicleType: string, filterKey: string): boolean {
+  if (!filterKey || filterKey === 'all') return true;
+  const vt = vehicleType.toLowerCase();
+  if (filterKey === 'sienna') return vt.includes('sienna');
+  if (filterKey === 'bus12') return vt.includes('12') || vt.includes('bus');
+  if (filterKey === 'peugeot406') return vt.includes('406') || vt.includes('peugeot');
+  return true;
+}
 
-const DOORSTEP_AREAS: Record<string, Array<{ label: string; lat: number; lng: number }>> = {
-  Jos: [
-    { label: 'Rayfield, Jos South', lat: 9.8524, lng: 8.9022 },
-    { label: 'Bukuru / Gyel Junction', lat: 9.7935, lng: 8.8641 },
-    { label: 'UNIJOS Permanent Site', lat: 9.9502, lng: 8.8886 },
-    { label: 'Lamingo / JUTH', lat: 9.8955, lng: 8.9472 },
-    { label: 'Anglo Jos', lat: 9.8691, lng: 8.8768 },
-    { label: 'Jos Wildlife Park / Tudun Wada', lat: 9.8924, lng: 8.8542 }
-  ],
-  Abuja: [
-    { label: 'Wuse II, Abuja', lat: 9.0765, lng: 7.4792 },
-    { label: 'Maitama, Abuja', lat: 9.0882, lng: 7.4934 },
-    { label: 'Gwarinpa, Abuja', lat: 9.1099, lng: 7.4042 },
-    { label: 'Garki Area 11, Abuja', lat: 9.0437, lng: 7.4963 },
-    { label: 'Jabi Lake, Abuja', lat: 9.0762, lng: 7.4254 },
-    { label: 'Asokoro, Abuja', lat: 9.0479, lng: 7.5248 }
-  ]
-};
-
-function calcRoadKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const sLat = Math.sin(dLat / 2);
-  const sLng = Math.sin(dLng / 2);
-  const h = sLat * sLat + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * sLng * sLng;
-  const straight = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-  return Math.max(1, Math.round(straight * 1.25 * 10) / 10);
+function vehicleKeyFromType(vehicleType: string): 'sienna' | 'bus12' | 'peugeot406' | 'all' {
+  const vt = vehicleType.toLowerCase();
+  if (vt.includes('sienna')) return 'sienna';
+  if (vt.includes('12') || vt.includes('bus')) return 'bus12';
+  if (vt.includes('406') || vt.includes('peugeot')) return 'peugeot406';
+  return 'all';
 }
 
 export const IntercityPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialFrom = searchParams.get('from');
+  const initialVehicle = searchParams.get('vehicle') || 'all';
+  const [routeFilter, setRouteFilter] = useState<'all' | 'Jos' | 'Abuja'>(
+    initialFrom === 'Jos' || initialFrom === 'Abuja' ? initialFrom : 'all'
+  );
+  const [vehicleFilter, setVehicleFilter] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>(
+    initialVehicle === 'sienna' || initialVehicle === 'bus12' || initialVehicle === 'peugeot406' ? initialVehicle : 'all'
+  );
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
   const [bookings, setBookings] = useState<TicketBooking[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>('');
@@ -212,8 +208,9 @@ export const IntercityPage: React.FC = () => {
   const [extraLuggage, setExtraLuggage] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('paystack_card');
-  const [includeLocalPickup, setIncludeLocalPickup] = useState(false);
-  const [pickupAddress, setPickupAddress] = useState('');
+  const [includeLocalPickup, setIncludeLocalPickup] = useState(searchParams.get('pickup') === '1');
+  const [pickupPostalCode, setPickupPostalCode] = useState(searchParams.get('pickupPostal') || '');
+  const [pickupAddress, setPickupAddress] = useState(searchParams.get('pickupAddr') || '');
   const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number }>({ lat: 9.8524, lng: 8.9022 });
   const [locatingGps, setLocatingGps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -249,14 +246,17 @@ export const IntercityPage: React.FC = () => {
       const t = await api<{ trips: IntercityTrip[] }>('/api/mobility/intercity/trips');
       setTrips(t.trips);
       if (t.trips.length > 0) {
-        const q = new URLSearchParams(window.location.search);
-        const tripParam = q.get('trip');
-        const fromParam = q.get('from');
-        const vehicleParam = q.get('vehicle');
-        const pickupParam = q.get('pickup');
-        const pickupAddrParam = q.get('pickupAddr');
+        const tripParam = searchParams.get('trip');
+        const fromParam = searchParams.get('from');
+        const vehicleParam = searchParams.get('vehicle');
+        const pickupParam = searchParams.get('pickup');
+        const pickupPostalParam = searchParams.get('pickupPostal');
+        const pickupAddrParam = searchParams.get('pickupAddr');
         if (pickupParam === '1') {
           setIncludeLocalPickup(true);
+        }
+        if (pickupPostalParam) {
+          setPickupPostalCode(pickupPostalParam);
         }
         if (pickupAddrParam) {
           setPickupAddress(pickupAddrParam);
@@ -266,30 +266,38 @@ export const IntercityPage: React.FC = () => {
           shuttleMode ? tr.id === 'trip-jos-bukuru-shuttle-1' : tr.id !== 'trip-jos-bukuru-shuttle-1'
         );
         const pool = scopedTrips.length > 0 ? scopedTrips : t.trips;
-        const matchVehicle = (tr: IntercityTrip, v: string | null) => {
-          if (!v || v === 'all') return false;
-          const vt = tr.vehicle_type.toLowerCase();
-          if (v === 'sienna') return vt.includes('sienna');
-          if (v === 'bus12') return vt.includes('12') || vt.includes('bus');
-          if (v === 'peugeot406') return vt.includes('406') || vt.includes('peugeot');
-          return false;
-        };
-        const paxParam = Math.max(1, Math.min(12, Number(q.get('pax') || 1)));
+        const paxParam = Math.max(1, Math.min(12, Number(searchParams.get('pax') || 1)));
         const targetId = preferredTripId || tripParam || selectedTripId;
+        const activeFrom = fromParam || (routeFilter !== 'all' ? routeFilter : null);
+        const activeVehicle = vehicleParam || vehicleFilter;
         const activeTrip =
           pool.find((tr) => tr.id === targetId) ||
-          (vehicleParam && vehicleParam !== 'all'
-            ? pool.find((tr) => matchVehicle(tr, vehicleParam) && (!fromParam || tr.origin_city.toLowerCase() === fromParam.toLowerCase()) && computeAvailableSeats(tr).length > 0) ||
-              pool.find((tr) => matchVehicle(tr, vehicleParam))
+          (activeVehicle && activeVehicle !== 'all'
+            ? pool.find(
+                (tr) =>
+                  matchVehicleKey(tr.vehicle_type, activeVehicle) &&
+                  (!activeFrom || tr.origin_city.toLowerCase() === activeFrom.toLowerCase()) &&
+                  computeAvailableSeats(tr).length > 0
+              ) ||
+              pool.find(
+                (tr) =>
+                  matchVehicleKey(tr.vehicle_type, activeVehicle) &&
+                  (!activeFrom || tr.origin_city.toLowerCase() === activeFrom.toLowerCase())
+              ) ||
+              pool.find((tr) => matchVehicleKey(tr.vehicle_type, activeVehicle))
             : undefined) ||
-          (fromParam ? pool.find((tr) => tr.origin_city.toLowerCase() === fromParam.toLowerCase() && computeAvailableSeats(tr).length > 0) : undefined) ||
+          (activeFrom ? pool.find((tr) => tr.origin_city.toLowerCase() === activeFrom.toLowerCase() && computeAvailableSeats(tr).length > 0) : undefined) ||
           pool.find((tr) => computeAvailableSeats(tr).length > 0) ||
           pool[0];
         setSelectedTripId(activeTrip.id);
-        const cityAreas = DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos;
-        const matchedArea = pickupAddrParam
-          ? cityAreas.find((a) => pickupAddrParam.toLowerCase().includes(a.label.split(',')[0].toLowerCase().split('/')[0].trim()))
-          : undefined;
+        const originCityKey: 'Jos' | 'Abuja' = activeTrip.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
+        const resolvedPostal = pickupPostalParam ? resolvePostalCode(pickupPostalParam, originCityKey) : null;
+        const cityAreas = POSTAL_AREAS.filter((a) => a.city === originCityKey);
+        const matchedArea =
+          resolvedPostal ||
+          (pickupAddrParam
+            ? cityAreas.find((a) => pickupAddrParam.toLowerCase().includes(a.label.split(',')[0].toLowerCase().split('/')[0].trim()))
+            : undefined);
         const initArea = matchedArea || cityAreas[0];
         if (initArea) {
           setPickupCoords({ lat: initArea.lat, lng: initArea.lng });
@@ -346,15 +354,47 @@ export const IntercityPage: React.FC = () => {
 
   const holdClock = `${String(Math.floor(holdSeconds / 60)).padStart(2, '0')}:${String(holdSeconds % 60).padStart(2, '0')}`;
 
-  const selectTrip = (trip: IntercityTrip) => {
+  const selectTrip = (trip: IntercityTrip, syncUrl = true) => {
     setSelectedTripId(trip.id);
     const openSeats = computeAvailableSeats(trip);
     setSelectedSeats(openSeats.length > 0 ? [openSeats[0]] : []);
     setCoPassengerNames({});
     setConfirmedTickets([]);
     setPendingPaystack(null);
-    const defaultArea = (DOORSTEP_AREAS[trip.origin_city] || DOORSTEP_AREAS.Jos)[0];
+    const cityKey: 'Jos' | 'Abuja' = trip.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
+    const resolvedPostal = pickupPostalCode ? resolvePostalCode(pickupPostalCode, cityKey) : null;
+    const defaultArea = resolvedPostal || POSTAL_AREAS.find((a) => a.city === cityKey) || POSTAL_AREAS[0];
     setPickupCoords({ lat: defaultArea.lat, lng: defaultArea.lng });
+
+    if (syncUrl && trip.id !== 'trip-jos-bukuru-shuttle-1') {
+      const nextVehicle = vehicleKeyFromType(trip.vehicle_type);
+      setVehicleFilter(nextVehicle);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('from', cityKey);
+      if (nextVehicle !== 'all') nextParams.set('vehicle', nextVehicle);
+      setSearchParams(nextParams, { replace: true });
+    }
+  };
+
+  const handleFilterChange = (nextRoute: 'all' | 'Jos' | 'Abuja', nextVehicle: 'all' | 'sienna' | 'bus12' | 'peugeot406') => {
+    setRouteFilter(nextRoute);
+    setVehicleFilter(nextVehicle);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextRoute === 'all') nextParams.delete('from');
+    else nextParams.set('from', nextRoute);
+    if (nextVehicle === 'all') nextParams.delete('vehicle');
+    else nextParams.set('vehicle', nextVehicle);
+    setSearchParams(nextParams, { replace: true });
+
+    const candidates = trips.filter(
+      (t) =>
+        t.id !== 'trip-jos-bukuru-shuttle-1' &&
+        (nextRoute === 'all' || t.origin_city === nextRoute) &&
+        matchVehicleKey(t.vehicle_type, nextVehicle)
+    );
+    if (candidates.length > 0) {
+      selectTrip(candidates[0], false);
+    }
   };
 
   const toggleSeat = (seatNum: number) => {
@@ -366,23 +406,38 @@ export const IntercityPage: React.FC = () => {
     });
   };
 
-  const isShuttleOnly = new URLSearchParams(window.location.search).get('trip') === 'trip-jos-bukuru-shuttle-1';
-  const visibleTrips = trips.filter((t) =>
+  const isShuttleOnly = searchParams.get('trip') === 'trip-jos-bukuru-shuttle-1';
+  const baseScopedTrips = trips.filter((t) =>
     isShuttleOnly ? t.id === 'trip-jos-bukuru-shuttle-1' : t.id !== 'trip-jos-bukuru-shuttle-1'
   );
-  const displayTrips = visibleTrips.length > 0 ? visibleTrips : trips;
-  const activeTrip = displayTrips.find((t) => t.id === selectedTripId) || displayTrips[0] || null;
+  // Keep all vehicles on the chosen route visible so users can easily switch to an alternative car
+  const routeScopedTrips = isShuttleOnly
+    ? baseScopedTrips
+    : baseScopedTrips.filter((t) => routeFilter === 'all' || t.origin_city === routeFilter);
+  const unsortedDisplayTrips = routeScopedTrips.length > 0 ? routeScopedTrips : baseScopedTrips;
+  const activeTrip =
+    unsortedDisplayTrips.find((t) => t.id === selectedTripId) ||
+    unsortedDisplayTrips.find((t) => matchVehicleKey(t.vehicle_type, vehicleFilter)) ||
+    unsortedDisplayTrips[0] ||
+    null;
+  const displayTrips = activeTrip
+    ? [activeTrip, ...unsortedDisplayTrips.filter((t) => t.id !== activeTrip.id)]
+    : unsortedDisplayTrips;
   const activeBookedSet = new Set<number>(activeTrip?.booked_seats || []);
   const activeFemaleSet = new Set<number>(activeTrip?.female_seats || []);
   const activeAvailableSeats = activeTrip ? computeAvailableSeats(activeTrip) : [];
   const activeTotalSeats = Number(activeTrip?.total_seats || 5);
   const cabinRows = buildCabinRows(activeTotalSeats);
 
-  // Doorstep pickup auto-calculation (₦100/km from origin terminal)
-  const originTerminalLat = activeTrip?.origin_city === 'Abuja' ? 9.0695 : 9.9182;
-  const originTerminalLng = activeTrip?.origin_city === 'Abuja' ? 7.4418 : 8.8895;
+  // City Ride pickup auto-calculation (₦100/km from Novara Jos Park Old Airport or Abuja Utako Terminal)
+  const originCityKey: 'Jos' | 'Abuja' = activeTrip?.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
+  const originTerminalLat = TERMINAL_COORDS[originCityKey].lat;
+  const originTerminalLng = TERMINAL_COORDS[originCityKey].lng;
+  const mappedPickupPostal = includeLocalPickup ? resolvePostalCode(pickupPostalCode, originCityKey) : null;
+  const effectivePickupLat = mappedPickupPostal ? mappedPickupPostal.lat : pickupCoords.lat;
+  const effectivePickupLng = mappedPickupPostal ? mappedPickupPostal.lng : pickupCoords.lng;
   const pickupDistanceKm = includeLocalPickup
-    ? calcRoadKm(pickupCoords.lat, pickupCoords.lng, originTerminalLat, originTerminalLng)
+    ? calcRoadKm(effectivePickupLat, effectivePickupLng, originTerminalLat, originTerminalLng)
     : 0;
   const pickupFeeNgn = includeLocalPickup ? Math.round(pickupDistanceKm * DOORSTEP_RATE_PER_KM) : 0;
 
@@ -438,8 +493,8 @@ export const IntercityPage: React.FC = () => {
       setErr('Please enter a valid WhatsApp/phone number for your tickets.');
       return;
     }
-    if (includeLocalPickup && pickupAddress.trim().length < 3) {
-      setErr('Please enter your doorstep pickup location (or choose an area / tap Use GPS).');
+    if (includeLocalPickup && !mappedPickupPostal && pickupAddress.trim().length < 3) {
+      setErr('Please enter your 6-digit postal code or pickup address (or tap Use GPS).');
       return;
     }
     setErr('');
@@ -485,9 +540,12 @@ export const IntercityPage: React.FC = () => {
           callbackUrl: `${window.location.origin}/intercity`,
           includePickupRide: includeLocalPickup
             ? {
-                pickupAddress: pickupAddress.trim() || 'Doorstep Pickup',
-                pickupLat: pickupCoords.lat,
-                pickupLng: pickupCoords.lng
+                pickupAddress:
+                  pickupAddress.trim() ||
+                  (mappedPickupPostal ? `${mappedPickupPostal.label} (${mappedPickupPostal.postalCode})` : 'City Ride Pickup'),
+                postalCode: pickupPostalCode.trim() || undefined,
+                pickupLat: effectivePickupLat,
+                pickupLng: effectivePickupLng
               }
             : undefined
         })
@@ -625,6 +683,42 @@ export const IntercityPage: React.FC = () => {
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
 
+        {!isShuttleOnly && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '0.85rem' }}>
+            <select
+              className="nv-select"
+              style={{ maxWidth: 210, minHeight: 40, padding: '0.4rem 2.1rem 0.4rem 0.75rem', fontSize: '0.84rem' }}
+              value={routeFilter}
+              onChange={(e) => handleFilterChange(e.target.value as 'all' | 'Jos' | 'Abuja', vehicleFilter)}
+            >
+              <option value="all">All routes (Jos ⇄ Abuja)</option>
+              <option value="Jos">Jos (Old Airport) → Abuja</option>
+              <option value="Abuja">Abuja (Utako) → Jos</option>
+            </select>
+            <select
+              className="nv-select"
+              style={{ maxWidth: 230, minHeight: 40, padding: '0.4rem 2.1rem 0.4rem 0.75rem', fontSize: '0.84rem' }}
+              value={vehicleFilter}
+              onChange={(e) => handleFilterChange(routeFilter, e.target.value as 'all' | 'sienna' | 'bus12' | 'peugeot406')}
+            >
+              <option value="all">All vehicles</option>
+              <option value="sienna">Toyota Sienna (5-Seater)</option>
+              <option value="bus12">12-Seater Bus</option>
+              <option value="peugeot406">Peugeot 406 (3-Seater)</option>
+            </select>
+            {(routeFilter !== 'all' || vehicleFilter !== 'all') && (
+              <button
+                type="button"
+                className="nv-btn nv-btn-outline"
+                style={{ minHeight: 38, padding: '0.35rem 0.8rem', fontSize: '0.78rem' }}
+                onClick={() => handleFilterChange('all', 'all')}
+              >
+                Show all departures
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="nv-grid-3">
           {displayTrips.map((t) => {
             const openSeats = computeAvailableSeats(t);
@@ -652,8 +746,11 @@ export const IntercityPage: React.FC = () => {
                   <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.92rem' }}>{t.route_name}</span>
                   <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.94rem' }}>₦{Number(t.fare_ngn).toLocaleString()}</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
-                  {t.vehicle_type} ({totalSeats} + driver)
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
+                  <span>{t.vehicle_type} ({totalSeats} + driver)</span>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: isSelectedTrip ? '#9A4D12' : '#78716C' }}>
+                    {isSelectedTrip ? 'Selected ✓' : 'Alternative'}
+                  </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#6B6258' }}>
                   <span>{formatDateTime(t.departure_time)}</span>
@@ -938,25 +1035,45 @@ export const IntercityPage: React.FC = () => {
                   </label>
                   {includeLocalPickup && (
                     <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 165px) 1fr auto', gap: 6, alignItems: 'center' }}>
+                        <input
+                          className="nv-input"
+                          style={{ background: '#FFFFFF' }}
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={pickupPostalCode}
+                          onChange={(e) => {
+                            const code = e.target.value.replace(/\D/g, '').slice(0, 6);
+                            setPickupPostalCode(code);
+                            const resolved = resolvePostalCode(code, originCityKey);
+                            if (resolved) {
+                              setPickupCoords({ lat: resolved.lat, lng: resolved.lng });
+                              if (!pickupAddress.trim() || POSTAL_AREAS.some((a) => pickupAddress.startsWith(a.label))) {
+                                setPickupAddress(`${resolved.label} (${resolved.postalCode})`);
+                              }
+                            }
+                          }}
+                          placeholder={originCityKey === 'Jos' ? 'Postal code (930103)' : 'Postal code (900288)'}
+                        />
                         <select
                           className="nv-select"
-                          style={{ flex: 1, background: '#FFFFFF' }}
-                          defaultValue=""
+                          style={{ background: '#FFFFFF' }}
+                          value={POSTAL_AREAS.find((a) => a.postalCode === pickupPostalCode && a.city === originCityKey)?.postalCode || ''}
                           onChange={(e) => {
-                            const area = (DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos).find((a) => a.label === e.target.value);
+                            const area = POSTAL_AREAS.find((a) => a.postalCode === e.target.value && a.city === originCityKey);
                             if (area) {
+                              setPickupPostalCode(area.postalCode);
                               setPickupCoords({ lat: area.lat, lng: area.lng });
-                              setPickupAddress(area.label);
+                              setPickupAddress(`${area.label} (${area.postalCode})`);
                             }
                           }}
                         >
-                          <option value="">Select pickup area near {activeTrip.origin_city}...</option>
-                          {(DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos).map((a) => {
+                          <option value="">Or pick {originCityKey} area / postal code...</option>
+                          {POSTAL_AREAS.filter((a) => a.city === originCityKey).map((a) => {
                             const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
                             return (
-                              <option key={a.label} value={a.label}>
-                                {a.label} (~{km} km · ₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
+                              <option key={a.postalCode} value={a.postalCode}>
+                                {a.postalCode} · {a.label} (~{km} km · ₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
                               </option>
                             );
                           })}
@@ -970,10 +1087,11 @@ export const IntercityPage: React.FC = () => {
                         style={{ background: '#FFFFFF' }}
                         value={pickupAddress}
                         onChange={(e) => setPickupAddress(e.target.value)}
-                        placeholder="Enter your exact street / estate pickup address"
+                        placeholder={`Street, estate or landmark in ${originCityKey}`}
                       />
                       <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
-                        Calculated distance: {pickupDistanceKm} km × ₦100/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
+                        {mappedPickupPostal ? `Postal ${mappedPickupPostal.postalCode} (${mappedPickupPostal.label}) → ` : ''}
+                        {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦100/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
                       </div>
                     </div>
                   )}

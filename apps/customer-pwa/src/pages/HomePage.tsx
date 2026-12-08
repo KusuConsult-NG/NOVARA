@@ -11,6 +11,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { AuthUser } from '../api';
+import { TERMINAL_COORDS, DOORSTEP_RATE_PER_KM, calcRoadKm, resolvePostalCode } from '../postalCodes';
 
 type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'airport' | 'car_hire' | 'logistics';
 
@@ -86,6 +87,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
   const [intercityVehicle, setIntercityVehicle] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>('all');
   const [intercityCityRide, setIntercityCityRide] = useState(false);
+  const [intercityPostalCode, setIntercityPostalCode] = useState('');
   const [intercityPickupLocation, setIntercityPickupLocation] = useState('');
   const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
   const [travelDate, setTravelDate] = useState('');
@@ -101,6 +103,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [logisticsOption, setLogisticsOption] = useState<'dispatch_bike' | 'intercity_parcel' | 'cargo_hijet' | 'doorstep_parcel'>('dispatch_bike');
 
   const toCity = fromCity === 'Jos' ? 'Abuja' : 'Jos';
+  const fromParkLabel = fromCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
+  const toParkLabel = toCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
+  const mappedPostal = intercityCityRide ? resolvePostalCode(intercityPostalCode, fromCity) : null;
+  const previewPickupKm = mappedPostal
+    ? calcRoadKm(mappedPostal.lat, mappedPostal.lng, TERMINAL_COORDS[fromCity].lat, TERMINAL_COORDS[fromCity].lng)
+    : 0;
+  const previewPickupFee = previewPickupKm > 0 ? Math.round(previewPickupKm * DOORSTEP_RATE_PER_KM) : 0;
 
   const handleToggle = (id: ServiceCategory) => {
     setOpenCategory((prev) => (prev === id ? null : id));
@@ -120,8 +129,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       });
       if (intercityCityRide) {
         params.set('pickup', '1');
+        if (intercityPostalCode.trim()) {
+          params.set('pickupPostal', intercityPostalCode.trim());
+        }
         if (intercityPickupLocation.trim()) {
           params.set('pickupAddr', intercityPickupLocation.trim());
+        } else if (mappedPostal) {
+          params.set('pickupAddr', `${mappedPostal.label} (${mappedPostal.postalCode})`);
         }
       }
       navigate(`/intercity?${params.toString()}`);
@@ -203,7 +217,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             <div>
               <label className="nv-label">From</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
+                <input className="nv-input" value={fromParkLabel} readOnly style={{ fontWeight: 600 }} />
                 <button
                   type="button"
                   title="Swap cities"
@@ -216,7 +230,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             </div>
             <div>
               <label className="nv-label">To</label>
-              <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
+              <input className="nv-input" value={toParkLabel} readOnly style={{ fontWeight: 600 }} />
             </div>
             <div>
               <label className="nv-label">Date</label>
@@ -248,16 +262,34 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 checked={intercityCityRide}
                 onChange={(e) => setIntercityCityRide(e.target.checked)}
               />
-              Add City Ride pickup from your location to {fromCity} Terminal (₦100/km · added to checkout)
+              Add City Ride pickup from your location to {fromParkLabel} (₦100/km · added to checkout)
             </label>
             {intercityCityRide && (
-              <input
-                className="nv-input"
-                style={{ background: '#FFFFFF' }}
-                placeholder={`Enter your pickup location in ${fromCity} (e.g. street, estate or landmark)`}
-                value={intercityPickupLocation}
-                onChange={(e) => setIntercityPickupLocation(e.target.value)}
-              />
+              <div style={{ display: 'grid', gap: '0.55rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 180px) 1fr', gap: '0.55rem' }}>
+                  <input
+                    className="nv-input"
+                    style={{ background: '#FFFFFF' }}
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder={fromCity === 'Jos' ? 'Postal code (e.g. 930103)' : 'Postal code (e.g. 900288)'}
+                    value={intercityPostalCode}
+                    onChange={(e) => setIntercityPostalCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  />
+                  <input
+                    className="nv-input"
+                    style={{ background: '#FFFFFF' }}
+                    placeholder={`Street, estate or landmark in ${fromCity}`}
+                    value={intercityPickupLocation}
+                    onChange={(e) => setIntercityPickupLocation(e.target.value)}
+                  />
+                </div>
+                {mappedPostal && (
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
+                    Mapped: {mappedPostal.label} ({mappedPostal.postalCode}) · {previewPickupKm} km to {fromParkLabel} → <strong>+₦{previewPickupFee.toLocaleString()}</strong> (added to checkout)
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

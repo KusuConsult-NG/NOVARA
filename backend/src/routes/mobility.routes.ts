@@ -8,6 +8,7 @@ import { dispatchRideOffers } from '../modules/dispatch/dispatch.service.js';
 import { CITY_LANDMARKS, haversineKm } from '../lib/geo.js';
 import { lookupFlightInfo } from '../modules/dispatch/queue.service.js';
 import { initializeCheckout, verifyTransaction } from '../modules/payments/gateway.service.js';
+import { TERMINAL_COORDS, resolvePostalCode } from '../modules/mobility/postalCodes.js';
 
 export function createMobilityRouter(): Router {
   const router = Router();
@@ -108,6 +109,7 @@ export function createMobilityRouter(): Router {
       includePickupRide: z
         .object({
           pickupAddress: z.string(),
+          postalCode: z.string().optional(),
           pickupLat: z.number(),
           pickupLng: z.number()
         })
@@ -187,16 +189,23 @@ export function createMobilityRouter(): Router {
       }
     }
 
-    // Compute Doorstep Pickup distance & fee (₦100/km from origin terminal)
-    const terminalCoords =
-      trip.origin_city === 'Abuja'
-        ? { address: trip.origin_terminal, lat: 9.0695, lng: 7.4418 }
-        : { address: trip.origin_terminal, lat: 9.9182, lng: 8.8895 };
+    // Compute City Ride Pickup distance & fee (₦100/km from origin park — Jos Old Airport or Abuja Utako)
+    const originCityKey: 'Jos' | 'Abuja' = trip.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
+    const terminalCoords = {
+      address: trip.origin_terminal,
+      lat: TERMINAL_COORDS[originCityKey].lat,
+      lng: TERMINAL_COORDS[originCityKey].lng
+    };
     let pickupDistanceKm = 0;
     let pickupFeeNgn = 0;
     if (parsed.data.includePickupRide) {
+      const resolvedPostal = parsed.data.includePickupRide.postalCode
+        ? resolvePostalCode(parsed.data.includePickupRide.postalCode, originCityKey)
+        : null;
+      const pickupLat = resolvedPostal ? resolvedPostal.lat : parsed.data.includePickupRide.pickupLat;
+      const pickupLng = resolvedPostal ? resolvedPostal.lng : parsed.data.includePickupRide.pickupLng;
       const straightKm = haversineKm(
-        { lat: parsed.data.includePickupRide.pickupLat, lng: parsed.data.includePickupRide.pickupLng },
+        { lat: pickupLat, lng: pickupLng },
         { lat: terminalCoords.lat, lng: terminalCoords.lng }
       );
       pickupDistanceKm = Math.max(1, Math.round(straightKm * 1.25 * 10) / 10);
