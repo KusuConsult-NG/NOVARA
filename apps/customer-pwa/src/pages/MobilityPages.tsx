@@ -252,23 +252,48 @@ export const IntercityPage: React.FC = () => {
         const q = new URLSearchParams(window.location.search);
         const tripParam = q.get('trip');
         const fromParam = q.get('from');
+        const vehicleParam = q.get('vehicle');
         const pickupParam = q.get('pickup');
+        const pickupAddrParam = q.get('pickupAddr');
         if (pickupParam === '1') {
           setIncludeLocalPickup(true);
+        }
+        if (pickupAddrParam) {
+          setPickupAddress(pickupAddrParam);
         }
         const shuttleMode = tripParam === 'trip-jos-bukuru-shuttle-1';
         const scopedTrips = t.trips.filter((tr) =>
           shuttleMode ? tr.id === 'trip-jos-bukuru-shuttle-1' : tr.id !== 'trip-jos-bukuru-shuttle-1'
         );
         const pool = scopedTrips.length > 0 ? scopedTrips : t.trips;
+        const matchVehicle = (tr: IntercityTrip, v: string | null) => {
+          if (!v || v === 'all') return false;
+          const vt = tr.vehicle_type.toLowerCase();
+          if (v === 'sienna') return vt.includes('sienna');
+          if (v === 'bus12') return vt.includes('12') || vt.includes('bus');
+          if (v === 'peugeot406') return vt.includes('406') || vt.includes('peugeot');
+          return false;
+        };
         const paxParam = Math.max(1, Math.min(12, Number(q.get('pax') || 1)));
         const targetId = preferredTripId || tripParam || selectedTripId;
         const activeTrip =
           pool.find((tr) => tr.id === targetId) ||
+          (vehicleParam && vehicleParam !== 'all'
+            ? pool.find((tr) => matchVehicle(tr, vehicleParam) && (!fromParam || tr.origin_city.toLowerCase() === fromParam.toLowerCase()) && computeAvailableSeats(tr).length > 0) ||
+              pool.find((tr) => matchVehicle(tr, vehicleParam))
+            : undefined) ||
           (fromParam ? pool.find((tr) => tr.origin_city.toLowerCase() === fromParam.toLowerCase() && computeAvailableSeats(tr).length > 0) : undefined) ||
           pool.find((tr) => computeAvailableSeats(tr).length > 0) ||
           pool[0];
         setSelectedTripId(activeTrip.id);
+        const cityAreas = DOORSTEP_AREAS[activeTrip.origin_city] || DOORSTEP_AREAS.Jos;
+        const matchedArea = pickupAddrParam
+          ? cityAreas.find((a) => pickupAddrParam.toLowerCase().includes(a.label.split(',')[0].toLowerCase().split('/')[0].trim()))
+          : undefined;
+        const initArea = matchedArea || cityAreas[0];
+        if (initArea) {
+          setPickupCoords({ lat: initArea.lat, lng: initArea.lng });
+        }
         const openSeats = computeAvailableSeats(activeTrip);
         setSelectedSeats((prev) => {
           const valid = prev.filter((s) => openSeats.includes(s));
@@ -909,7 +934,7 @@ export const IntercityPage: React.FC = () => {
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                     <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
-                    Add doorstep pickup to {activeTrip.origin_terminal} (<strong>₦100/km</strong>)
+                    Add City Ride pickup to {activeTrip.origin_terminal} (<strong>₦100/km</strong>)
                   </label>
                   {includeLocalPickup && (
                     <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
@@ -990,7 +1015,7 @@ export const IntercityPage: React.FC = () => {
                   </div>
                   {pickupFeeNgn > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#92400E' }}>
-                      <span>Doorstep pickup ({pickupDistanceKm} km × ₦100/km)</span>
+                      <span>City Ride pickup ({pickupDistanceKm} km × ₦100/km)</span>
                       <strong>+₦{pickupFeeNgn.toLocaleString()}</strong>
                     </div>
                   )}

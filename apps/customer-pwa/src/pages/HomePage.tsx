@@ -27,7 +27,7 @@ const SERVICE_TILES: Array<{
     id: 'intercity',
     label: 'Inter-City',
     desc: 'Jos ⇄ Abuja daily departures',
-    price: 'From ₦16,000',
+    price: '',
     tint: '#FDF1E6',
     accent: '#B45309',
     icon: <BusFront size={24} strokeWidth={1.8} />
@@ -44,8 +44,8 @@ const SERVICE_TILES: Array<{
   {
     id: 'city_ride',
     label: 'City Ride',
-    desc: 'Local rides & doorstep pickup',
-    price: '₦100/km pickup',
+    desc: 'On-demand local rides (Jos & Abuja)',
+    price: 'Instant pickup',
     tint: '#FBF0E4',
     accent: '#9A4D12',
     icon: <CarFront size={24} strokeWidth={1.8} />
@@ -84,6 +84,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
 
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
+  const [intercityVehicle, setIntercityVehicle] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>('all');
+  const [intercityCityRide, setIntercityCityRide] = useState(false);
+  const [intercityPickupLocation, setIntercityPickupLocation] = useState('');
   const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
   const [travelDate, setTravelDate] = useState('');
   const [passengers, setPassengers] = useState(1);
@@ -107,7 +110,21 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
     e.preventDefault();
     if (category === 'intercity') {
       const pax = intercityType === 'group' ? Math.max(2, passengers) : passengers;
-      navigate(`/intercity?from=${fromCity}&to=${toCity}&date=${travelDate}&pax=${pax}&mode=${intercityType}`);
+      const params = new URLSearchParams({
+        from: fromCity,
+        to: toCity,
+        date: travelDate,
+        pax: String(pax),
+        mode: intercityType,
+        vehicle: intercityVehicle
+      });
+      if (intercityCityRide) {
+        params.set('pickup', '1');
+        if (intercityPickupLocation.trim()) {
+          params.set('pickupAddr', intercityPickupLocation.trim());
+        }
+      }
+      navigate(`/intercity?${params.toString()}`);
       return;
     }
     if (category === 'shuttle') {
@@ -164,48 +181,91 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       </div>
 
       {category === 'intercity' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
-          <div>
-            <label className="nv-label">Trip type</label>
-            <select className="nv-select" value={intercityType} onChange={(e) => setIntercityType(e.target.value as typeof intercityType)}>
-              <option value="one_way">One-way seat</option>
-              <option value="return">Return trip</option>
-              <option value="group">Group booking (5+ seats · 5% off)</option>
-            </select>
-          </div>
-          <div>
-            <label className="nv-label">From</label>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
-              <button
-                type="button"
-                title="Swap cities"
-                onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
-                style={{ flexShrink: 0, width: 44, height: 46, borderRadius: 12, border: '1px solid rgba(28,25,23,0.14)', background: '#FCF9F4', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-              >
-                <ArrowLeftRight size={15} />
-              </button>
+        <div style={{ display: 'grid', gap: '0.85rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
+            <div>
+              <label className="nv-label">Trip type</label>
+              <select className="nv-select" value={intercityType} onChange={(e) => setIntercityType(e.target.value as typeof intercityType)}>
+                <option value="one_way">One-way seat</option>
+                <option value="return">Return trip</option>
+                <option value="group">Group booking (5+ seats · 5% off)</option>
+              </select>
+            </div>
+            <div>
+              <label className="nv-label">Vehicle type</label>
+              <select className="nv-select" value={intercityVehicle} onChange={(e) => setIntercityVehicle(e.target.value as typeof intercityVehicle)}>
+                <option value="all">Any vehicle</option>
+                <option value="sienna">Toyota Sienna (5-Seater)</option>
+                <option value="bus12">12-Seater Bus</option>
+                <option value="peugeot406">Peugeot 406 (3-Seater)</option>
+              </select>
+            </div>
+            <div>
+              <label className="nv-label">From</label>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input className="nv-input" value={`${fromCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
+                <button
+                  type="button"
+                  title="Swap cities"
+                  onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
+                  style={{ flexShrink: 0, width: 44, height: 46, borderRadius: 12, border: '1px solid rgba(28,25,23,0.14)', background: '#FCF9F4', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="nv-label">To</label>
+              <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
+            </div>
+            <div>
+              <label className="nv-label">Date</label>
+              <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
+            </div>
+            <div>
+              <label className="nv-label">Seats</label>
+              <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'}</option>
+                ))}
+              </select>
             </div>
           </div>
-          <div>
-            <label className="nv-label">To</label>
-            <input className="nv-input" value={`${toCity} Terminal`} readOnly style={{ fontWeight: 600 }} />
+
+          <div
+            style={{
+              background: '#FCF9F4',
+              border: '1px solid rgba(28, 25, 23, 0.1)',
+              borderRadius: 14,
+              padding: '0.75rem 0.9rem',
+              display: 'grid',
+              gap: '0.6rem'
+            }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: '#1A1715' }}>
+              <input
+                type="checkbox"
+                checked={intercityCityRide}
+                onChange={(e) => setIntercityCityRide(e.target.checked)}
+              />
+              Add City Ride pickup from your location to {fromCity} Terminal (₦100/km · added to checkout)
+            </label>
+            {intercityCityRide && (
+              <input
+                className="nv-input"
+                style={{ background: '#FFFFFF' }}
+                placeholder={`Enter your pickup location in ${fromCity} (e.g. street, estate or landmark)`}
+                value={intercityPickupLocation}
+                onChange={(e) => setIntercityPickupLocation(e.target.value)}
+              />
+            )}
           </div>
-          <div>
-            <label className="nv-label">Date</label>
-            <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="submit" className="nv-btn nv-btn-primary">
+              Continue <ChevronRight size={16} />
+            </button>
           </div>
-          <div>
-            <label className="nv-label">Seats</label>
-            <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'}</option>
-              ))}
-            </select>
-          </div>
-          <button type="submit" className="nv-btn nv-btn-primary">
-            Continue <ChevronRight size={16} />
-          </button>
         </div>
       )}
 
@@ -237,9 +297,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           <div>
             <label className="nv-label">Ride service</label>
             <select className="nv-select" value={cityService} onChange={(e) => setCityService(e.target.value as typeof cityService)}>
-              <option value="on_demand">On-Demand City Ride (Jos & Abuja)</option>
-              <option value="doorstep_pickup">Doorstep Pickup to Terminal (₦100/km)</option>
-              <option value="scheduled">Scheduled Local Ride</option>
+              <option value="on_demand">Book a City Ride Now (Jos & Abuja)</option>
+              <option value="scheduled">Schedule a City Ride</option>
+              <option value="doorstep_pickup">City Ride Pickup to Inter-City Terminal (₦100/km)</option>
             </select>
           </div>
           <button type="submit" className="nv-btn nv-btn-primary">
@@ -353,9 +413,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                   >
                     {tile.icon}
                   </div>
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9A4D12' }}>
-                    {tile.price}
-                  </span>
+                  {tile.price && (
+                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9A4D12' }}>
+                      {tile.price}
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: 'grid', gap: 3 }}>
                   <div style={{ fontWeight: 700, fontSize: '1.02rem', color: '#1A1715' }}>{tile.label}</div>
