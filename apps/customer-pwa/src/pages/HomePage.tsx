@@ -8,8 +8,7 @@ import {
   KeyRound,
   Truck,
   Plane,
-  ChevronRight,
-  Download
+  ChevronRight
 } from 'lucide-react';
 import { AuthUser } from '../api';
 
@@ -18,18 +17,69 @@ type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'airport' | 'car_
 const SERVICE_TILES: Array<{
   id: ServiceCategory;
   label: string;
-  hint: string;
+  desc: string;
+  price: string;
+  tint: string;
+  accent: string;
   icon: React.ReactNode;
 }> = [
-  { id: 'intercity', label: 'Inter-City', hint: 'Jos ⇄ Abuja · From ₦16k', icon: <BusFront size={26} strokeWidth={1.9} /> },
-  { id: 'shuttle', label: 'Metro Shuttle', hint: 'Jos–Bukuru · ₦200/drop', icon: <Bus size={26} strokeWidth={1.9} /> },
-  { id: 'city_ride', label: 'City Ride', hint: 'Local rides & pickup', icon: <CarFront size={26} strokeWidth={1.9} /> },
-  { id: 'airport', label: 'Airport', hint: 'Pickup & drop-off', icon: <Plane size={26} strokeWidth={1.9} /> },
-  { id: 'car_hire', label: 'Car Hire', hint: 'Chauffeur charter', icon: <KeyRound size={25} strokeWidth={1.9} /> },
-  { id: 'logistics', label: 'Logistics', hint: 'Parcels & dispatch', icon: <Truck size={26} strokeWidth={1.9} /> }
+  {
+    id: 'intercity',
+    label: 'Inter-City',
+    desc: 'Jos ⇄ Abuja daily departures',
+    price: 'From ₦16,000',
+    tint: '#FDF1E6',
+    accent: '#B45309',
+    icon: <BusFront size={24} strokeWidth={1.8} />
+  },
+  {
+    id: 'shuttle',
+    label: 'Metro Shuttle',
+    desc: 'Jos–Bukuru 7-seater shuttle',
+    price: '₦200 / drop',
+    tint: '#F3EFE6',
+    accent: '#44403C',
+    icon: <Bus size={24} strokeWidth={1.8} />
+  },
+  {
+    id: 'city_ride',
+    label: 'City Ride',
+    desc: 'Local rides & doorstep pickup',
+    price: '₦100/km pickup',
+    tint: '#FBF0E4',
+    accent: '#9A4D12',
+    icon: <CarFront size={24} strokeWidth={1.8} />
+  },
+  {
+    id: 'airport',
+    label: 'Airport',
+    desc: 'Jos (JOS) & Abuja (ABV)',
+    price: 'Pickup & drop-off',
+    tint: '#EFEBE4',
+    accent: '#292524',
+    icon: <Plane size={24} strokeWidth={1.8} />
+  },
+  {
+    id: 'car_hire',
+    label: 'Car Hire',
+    desc: 'Private chauffeur charter',
+    price: 'Full vehicle',
+    tint: '#FDF1E6',
+    accent: '#B45309',
+    icon: <KeyRound size={23} strokeWidth={1.8} />
+  },
+  {
+    id: 'logistics',
+    label: 'Logistics',
+    desc: 'Parcels, dispatch bikes & cargo',
+    price: 'Same-day',
+    tint: '#F3EFE6',
+    accent: '#44403C',
+    icon: <Truck size={24} strokeWidth={1.8} />
+  }
 ];
 
-export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => void }> = ({ user, onInstallApp }) => {
+export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => void }> = ({ user }) => {
   const navigate = useNavigate();
   const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
 
@@ -87,29 +137,34 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       style={{
         gridColumn: '1 / -1',
         background: '#FFFFFF',
-        borderRadius: 16,
-        border: '1.5px solid #D97706',
-        padding: '1.15rem 1.2rem',
-        boxShadow: '0 8px 24px rgba(28, 25, 23, 0.07)',
+        borderRadius: 20,
+        border: '1.5px solid #C86D1F',
+        padding: '1.35rem 1.4rem',
+        boxShadow: '0 14px 34px rgba(20, 18, 16, 0.08)',
         display: 'grid',
-        gap: '0.9rem'
+        gap: '1rem'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <strong style={{ fontSize: '0.92rem', color: '#1C1917' }}>
-          {SERVICE_TILES.find((t) => t.id === category)?.label}
-        </strong>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: '1rem', color: '#1A1715' }}>
+            {SERVICE_TILES.find((t) => t.id === category)?.label}
+          </div>
+          <div style={{ fontSize: '0.82rem', color: '#6C635B' }}>
+            {SERVICE_TILES.find((t) => t.id === category)?.desc}
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => setOpenCategory(null)}
-          style={{ background: 'none', border: 'none', color: '#6B6258', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}
+          style={{ background: '#F3EFE6', border: 'none', color: '#44403C', fontWeight: 600, cursor: 'pointer', fontSize: '0.78rem', padding: '0.35rem 0.75rem', borderRadius: 999 }}
         >
-          Close ✕
+          Close
         </button>
       </div>
 
       {category === 'intercity' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '0.65rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
             <label className="nv-label">Trip type</label>
             <select className="nv-select" value={intercityType} onChange={(e) => setIntercityType(e.target.value as typeof intercityType)}>
@@ -126,7 +181,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 type="button"
                 title="Swap cities"
                 onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
-                style={{ flexShrink: 0, width: 42, height: 44, borderRadius: 10, border: '1px solid #D6C9B8', background: '#FAF7F2', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                style={{ flexShrink: 0, width: 44, height: 46, borderRadius: 12, border: '1px solid rgba(28,25,23,0.14)', background: '#FCF9F4', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
               >
                 <ArrowLeftRight size={15} />
               </button>
@@ -148,55 +203,55 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               ))}
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Continue <ChevronRight size={16} />
           </button>
         </div>
       )}
 
       {category === 'shuttle' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Jos–Bukuru shuttle route</label>
+            <label className="nv-label">Route</label>
             <select className="nv-select" value={shuttleDirection} onChange={(e) => setShuttleDirection(e.target.value as typeof shuttleDirection)}>
               <option value="jos_bukuru">Terminus (Jos) → Bukuru Express / Gyel</option>
               <option value="bukuru_jos">Bukuru Express / Gyel → Terminus (Jos)</option>
             </select>
           </div>
           <div>
-            <label className="nv-label">Seats (7-seater · ₦200 per drop)</label>
+            <label className="nv-label">Seats (₦200 per drop)</label>
             <select className="nv-select" value={shuttleSeats} onChange={(e) => setShuttleSeats(Number(e.target.value))}>
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                 <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'} — ₦{(n * 200).toLocaleString()}</option>
               ))}
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Pick Shuttle Seat <ChevronRight size={16} />
           </button>
         </div>
       )}
 
       {category === 'city_ride' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Choose ride option</label>
+            <label className="nv-label">Ride service</label>
             <select className="nv-select" value={cityService} onChange={(e) => setCityService(e.target.value as typeof cityService)}>
               <option value="on_demand">On-Demand City Ride (Jos & Abuja)</option>
               <option value="doorstep_pickup">Doorstep Pickup to Terminal (₦100/km)</option>
               <option value="scheduled">Scheduled Local Ride</option>
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Continue <ChevronRight size={16} />
           </button>
         </div>
       )}
 
       {category === 'airport' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Service direction</label>
+            <label className="nv-label">Direction</label>
             <select className="nv-select" value={airportDirection} onChange={(e) => setAirportDirection(e.target.value as typeof airportDirection)}>
               <option value="pickup">Airport Pickup (Airport → City)</option>
               <option value="dropoff">Airport Drop-off (City → Airport)</option>
@@ -209,16 +264,16 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <option value="Jos">Jos — Yakubu Gowon Airport (JOS)</option>
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Continue <ChevronRight size={16} />
           </button>
         </div>
       )}
 
       {category === 'car_hire' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Select vehicle for hire</label>
+            <label className="nv-label">Vehicle class</label>
             <select className="nv-select" value={hireOption} onChange={(e) => setHireOption(e.target.value as typeof hireOption)}>
               <option value="sienna">Toyota Sienna (5 + Driver)</option>
               <option value="shuttle">7-Seater Metro Shuttle (7 + Driver)</option>
@@ -226,16 +281,16 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <option value="peugeot406">Peugeot 406 (3 + Driver)</option>
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Request Quote <ChevronRight size={16} />
           </button>
         </div>
       )}
 
       {category === 'logistics' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.7rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Select delivery or dispatch service</label>
+            <label className="nv-label">Delivery or dispatch type</label>
             <select className="nv-select" value={logisticsOption} onChange={(e) => setLogisticsOption(e.target.value as typeof logisticsOption)}>
               <option value="dispatch_bike">Express Dispatch Bike (Same-Day)</option>
               <option value="intercity_parcel">Inter-City Parcel (Jos ⇄ Abuja)</option>
@@ -243,7 +298,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <option value="doorstep_parcel">Doorstep Parcel Pickup & Drop-off</option>
             </select>
           </div>
-          <button type="submit" className="nv-btn nv-btn-primary" style={{ height: 46 }}>
+          <button type="submit" className="nv-btn nv-btn-primary">
             Continue <ChevronRight size={16} />
           </button>
         </div>
@@ -252,26 +307,28 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   );
 
   return (
-    <div style={{ display: 'grid', gap: '1.5rem', maxWidth: 880, margin: '0 auto' }}>
-      {/* Warm, Calm Editorial Welcome */}
-      <section style={{ paddingTop: '0.4rem', display: 'grid', gap: '0.45rem' }}>
-        <h1 style={{ margin: 0, fontSize: 'clamp(1.65rem, 3.6vw, 2.25rem)', fontWeight: 800, letterSpacing: '-0.025em', color: '#1C1917', lineHeight: 1.18 }}>
-          Where can we take you today?
+    <div style={{ display: 'grid', gap: '2rem', maxWidth: 900, margin: '0 auto' }}>
+      {/* Warm Human Editorial Welcome */}
+      <section style={{ display: 'grid', gap: '0.6rem', maxWidth: 620 }}>
+        <h1
+          className="nv-display"
+          style={{
+            margin: 0,
+            fontSize: 'clamp(2rem, 4.6vw, 2.95rem)',
+            fontWeight: 600,
+            color: '#1A1715',
+            lineHeight: 1.08
+          }}
+        >
+          Travel between Jos, Bukuru &amp; Abuja — simply.
         </h1>
-        <p style={{ margin: 0, color: '#6B6258', fontSize: '0.96rem', lineHeight: 1.55 }}>
-          Pick a service below to get started. No account needed — pay securely on Paystack.
+        <p style={{ margin: 0, color: '#6C635B', fontSize: '1rem', lineHeight: 1.6 }}>
+          Choose the service you need below. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
         </p>
       </section>
 
-      {/* Clean 6-Service Icon Picker — selecting one expands its menu directly underneath and pushes others down */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-          gap: '0.85rem',
-          gridAutoFlow: 'dense'
-        }}
-      >
+      {/* Spacious 3x2 (2x3 mobile) Editorial Service Grid */}
+      <section className="nv-service-grid">
         {SERVICE_TILES.map((tile) => {
           const isOpen = openCategory === tile.id;
           return (
@@ -280,37 +337,29 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => handleToggle(tile.id)}
-                style={{
-                  background: '#FFFFFF',
-                  border: isOpen ? '2px solid #D97706' : '1px solid #E7E0D6',
-                  borderRadius: 16,
-                  padding: '1.1rem 0.75rem 1rem',
-                  cursor: 'pointer',
-                  display: 'grid',
-                  justifyItems: 'center',
-                  gap: '0.55rem',
-                  boxShadow: isOpen ? '0 8px 20px rgba(217, 119, 6, 0.14)' : '0 2px 8px rgba(28, 25, 23, 0.04)',
-                  transition: 'all 0.14s ease'
-                }}
+                className={`nv-service-card ${isOpen ? 'is-open' : ''}`}
               >
-                <div
-                  style={{
-                    width: 54,
-                    height: 54,
-                    borderRadius: 15,
-                    background: isOpen ? '#FEF3C7' : '#F3EDE4',
-                    color: isOpen ? '#B45309' : '#1C1917',
-                    display: 'grid',
-                    placeItems: 'center'
-                  }}
-                >
-                  {tile.icon}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 14,
+                      background: tile.tint,
+                      color: tile.accent,
+                      display: 'grid',
+                      placeItems: 'center'
+                    }}
+                  >
+                    {tile.icon}
+                  </div>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#9A4D12' }}>
+                    {tile.price}
+                  </span>
                 </div>
-                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1C1917', lineHeight: 1.15 }}>
-                  {tile.label}
-                </div>
-                <div style={{ fontSize: '0.73rem', color: '#6B6258', fontWeight: 500, textAlign: 'center' }}>
-                  {tile.hint}
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <div style={{ fontWeight: 700, fontSize: '1.02rem', color: '#1A1715' }}>{tile.label}</div>
+                  <div style={{ fontSize: '0.82rem', color: '#6C635B', lineHeight: 1.4 }}>{tile.desc}</div>
                 </div>
               </button>
               {isOpen && renderServiceMenu(tile.id)}
@@ -319,34 +368,31 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         })}
       </section>
 
-      {/* Single Calm Utility Bar (Manage Booking · Rewards · Install App) */}
+      {/* Understated Human Utility Row */}
       <section
         style={{
-          background: '#F3EDE4',
-          borderRadius: 16,
-          padding: '1rem 1.2rem',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '0.8rem',
-          fontSize: '0.86rem'
+          gap: '1rem',
+          padding: '1.1rem 1.35rem',
+          borderRadius: 18,
+          background: '#EFE8DC',
+          fontSize: '0.88rem'
         }}
       >
-        <div style={{ color: '#44403C' }}>
-          <strong>Already booked?</strong> View your QR ticket, change seat, or track a refund.
+        <div style={{ color: '#3F3A35' }}>
+          <strong style={{ color: '#1A1715' }}>Already have a booking?</strong> Look up your QR ticket, change seats, or check a refund.
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
-          <Link to="/manage" className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.9rem', minHeight: 38, fontSize: '0.82rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <Link to="/manage" className="nv-btn nv-btn-outline" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
             Manage booking
           </Link>
-          <Link to={user && !user.isGuest ? '/ride' : '/login'} className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.9rem', minHeight: 38, fontSize: '0.82rem' }}>
-            {user && !user.isGuest ? 'Novara Miles' : '10 Rides = 1 Free'}
-          </Link>
-          {onInstallApp && (
-            <button type="button" onClick={onInstallApp} className="nv-btn nv-btn-primary" style={{ padding: '0.45rem 0.9rem', minHeight: 38, fontSize: '0.82rem' }}>
-              <Download size={14} /> Install App
-            </button>
+          {(!user || user.isGuest) && (
+            <Link to="/login" className="nv-btn nv-btn-navy" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
+              10 Rides = 1 Free
+            </Link>
           )}
         </div>
       </section>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Shield, Phone, MessageCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -185,40 +185,38 @@ const Shell: React.FC = () => {
     <div>
       <header className="nv-header">
         {isHome ? (
-          <Link to="/" className="nv-brand" style={{ gap: '0.55rem' }}>
+          <Link to="/" className="nv-brand">
             <img
               src="/novara-logo.jpg"
               alt="Novara Ride"
               style={{
                 height: 36,
                 width: 'auto',
-                borderRadius: 8,
                 objectFit: 'contain',
-                background: '#000'
+                display: 'block'
               }}
             />
-            <span>Novara Ride</span>
           </Link>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
             <Link
               to="/"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                padding: '0.42rem 0.78rem',
-                borderRadius: 10,
-                background: '#F3EDE4',
-                color: '#1C1917',
-                fontWeight: 700,
+                gap: 6,
+                padding: '0.44rem 0.85rem',
+                borderRadius: 999,
+                background: 'rgba(255,255,255,0.1)',
+                color: '#FAF7F2',
+                fontWeight: 600,
                 fontSize: '0.82rem',
                 flexShrink: 0
               }}
             >
               <ArrowLeft size={15} /> All Services
             </Link>
-            <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1C1917', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ fontWeight: 700, fontSize: '0.96rem', color: '#FAF7F2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeServiceLabel}
             </span>
           </div>
@@ -235,22 +233,18 @@ const Shell: React.FC = () => {
             </div>
           )}
 
-          <a href="tel:+2347037294858" className="nv-nav-links" style={{ fontSize: '0.8rem', color: '#6B6258', fontWeight: 700, padding: '0.35rem 0.5rem' }}>
-            <Phone size={13} style={{ marginRight: 4 }} /> 07037294858
-          </a>
-
           <button
             type="button"
             onClick={handleInstallClick}
             style={{
-              background: '#D97706',
+              background: '#C86D1F',
               color: '#FFFFFF',
               fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              padding: '0.45rem 0.85rem',
-              borderRadius: 10
+              padding: '0.46rem 0.92rem',
+              borderRadius: 999
             }}
           >
             <Download size={14} /> Install App
@@ -259,7 +253,7 @@ const Shell: React.FC = () => {
           {user && !user.isGuest ? (
             <button
               onClick={logout}
-              style={{ background: '#F3EDE4', color: '#1C1917' }}
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2' }}
               title={`Signed in as ${user.fullName} (${formatLabel(user.role)})`}
             >
               {user.fullName.split(' ')[0]} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
@@ -270,7 +264,7 @@ const Shell: React.FC = () => {
                 setAuthMode('login');
                 setShowAuth(true);
               }}
-              style={{ background: '#1C1917', color: '#FFFFFF', fontWeight: 700 }}
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2', fontWeight: 600 }}
             >
               Sign in
             </button>
@@ -476,43 +470,29 @@ const Shell: React.FC = () => {
 
       <footer
         style={{
-          maxWidth: 1040,
-          margin: '0 auto',
-          padding: '1rem 1.15rem 1.8rem',
-          borderTop: '1px solid #E7E0D6',
+          maxWidth: 980,
+          margin: '1rem auto 0',
+          padding: '1.25rem 1.25rem 2rem',
+          borderTop: '1px solid rgba(28, 25, 23, 0.08)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '0.8rem',
+          gap: '0.85rem',
           fontSize: '0.8rem',
-          color: '#6B6258'
+          color: '#6C635B'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img
-            src="/novara-logo.jpg"
-            alt="Novara Ride"
-            style={{ height: 30, width: 'auto', borderRadius: 6, background: '#000' }}
-          />
-          <span><strong style={{ color: '#1C1917' }}>Novara Ride</strong> · Novara Global Group</span>
+        <div>
+          <strong style={{ color: '#1A1715' }}>Novara Ride</strong> · Novara Global Group
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-          <a href="tel:+2347037294858" style={{ color: '#1C1917', fontWeight: 700 }}>07037294858</a>
-          <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#6B6258', fontWeight: 600 }}>novaraglobalgrouphq@gmail.com</a>
-          <a href="/driver-app/" style={{ color: '#B45309', fontWeight: 700 }}>Driver App →</a>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', alignItems: 'center' }}>
+          <a href="tel:+2347037294858" style={{ color: '#1A1715', fontWeight: 600 }}>07037294858</a>
+          <a href="https://wa.me/2347037294858?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip." target="_blank" rel="noreferrer" style={{ color: '#1A1715', fontWeight: 600 }}>WhatsApp</a>
+          <a href="mailto:novaraglobalgrouphq@gmail.com">novaraglobalgrouphq@gmail.com</a>
+          <a href="/driver-app/" style={{ color: '#C86D1F', fontWeight: 700 }}>Driver App →</a>
         </div>
       </footer>
-
-      <a
-        href="https://wa.me/2347037294858?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip."
-        target="_blank"
-        rel="noreferrer"
-        className="nv-whatsapp-fab"
-        aria-label="WhatsApp us"
-      >
-        <MessageCircle size={16} /> WhatsApp
-      </a>
     </div>
   );
 };
