@@ -314,10 +314,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           className="nv-display"
           style={{
             margin: 0,
-            fontSize: 'clamp(2rem, 4.6vw, 2.95rem)',
-            fontWeight: 600,
+            fontSize: 'clamp(1.85rem, 4vw, 2.55rem)',
+            fontWeight: 800,
             color: '#1A1715',
-            lineHeight: 1.08
+            lineHeight: 1.12
           }}
         >
           Travel between Jos, Bukuru &amp; Abuja — simply.

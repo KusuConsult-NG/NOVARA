@@ -374,9 +374,9 @@ const DriverShell: React.FC = () => {
 
   if (!user) {
     return (
-      <div style={{ minHeight: '100vh', background: '#071B2F', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+      <div style={{ minHeight: '100vh', background: '#141210', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
         <div className="drv-card" style={{ width: '100%', maxWidth: 420, display: 'grid', gap: '0.8rem' }}>
-          <div style={{ fontWeight: 900, fontSize: '1.25rem', color: '#071B2F' }}>NOVARA DRIVER PWA</div>
+          <div style={{ fontWeight: 900, fontSize: '1.25rem', color: '#141210' }}>NOVARA DRIVER PWA</div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button className={`drv-btn ${authMode === 'login' ? 'drv-btn-navy' : 'drv-btn-outline'}`} style={{ flex: 1, padding: '0.45rem' }} onClick={() => setAuthMode('login')}>Sign In</button>
             <button className={`drv-btn ${authMode === 'register' ? 'drv-btn-navy' : 'drv-btn-outline'}`} style={{ flex: 1, padding: '0.45rem' }} onClick={() => setAuthMode('register')}>Register as Driver</button>
@@ -559,7 +559,7 @@ const DriverShell: React.FC = () => {
                 <div className="drv-grid-2">
                   <div className="drv-card">
                     <div className="drv-label">Today's Earnings</div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0891B2' }}>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#C86D1F' }}>
                       ₦{(dashboard?.todayEarnings || 0).toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
@@ -588,12 +588,12 @@ const DriverShell: React.FC = () => {
                     </p>
                   ) : (
                     liveOffers.map((o) => (
-                      <div key={o.id} style={{ border: '2px solid #0891B2', borderRadius: 14, padding: '1rem', display: 'grid', gap: '0.5rem', background: '#F0F9FC' }}>
+                      <div key={o.id} style={{ border: '2px solid #C86D1F', borderRadius: 14, padding: '1rem', display: 'grid', gap: '0.5rem', background: '#FAF7F2' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                           <span className="drv-pill drv-pill-green">
                             {fmt(o.category_code)} · {Math.max(1, Math.ceil((Date.parse(o.expires_at) - nowTick) / 1000))}s left
                           </span>
-                          <strong style={{ fontSize: '1.1rem', color: '#0E5A6F' }}>Est. Earnings: ₦{o.estimated_driver_earnings_ngn.toLocaleString()}</strong>
+                          <strong style={{ fontSize: '1.1rem', color: '#9A4D12' }}>Est. Earnings: ₦{o.estimated_driver_earnings_ngn.toLocaleString()}</strong>
                         </div>
                         <div style={{ fontSize: '0.9rem' }}><strong>Pickup:</strong> {o.pickup_address} ({o.pickup_distance_km} km · ~{o.eta_minutes} min away)</div>
                         <div style={{ fontSize: '0.85rem', color: '#475569' }}><strong>Destination:</strong> {o.destination_address}</div>
@@ -745,7 +745,7 @@ const DriverShell: React.FC = () => {
               <div style={{ display: 'grid', gap: '1rem' }}>
                 <div className="drv-card" style={{ display: 'grid', gap: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <QrCode size={20} color="#F4A62A" />
+                    <QrCode size={20} color="#C86D1F" />
                     <h2 style={{ margin: 0, fontSize: '1.1rem' }}>QR Ticket Scanner & Check-In</h2>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -760,7 +760,7 @@ const DriverShell: React.FC = () => {
 
                 {/* Pre-Trip Vehicle Checklist & Delay / Breakdown Controls (Design Concept Page 10) */}
                 <div className="drv-card" style={{ display: 'grid', gap: '0.7rem' }}>
-                  <strong style={{ fontSize: '0.94rem', color: '#0F1E3D' }}>Pre-Trip Vehicle Checklist & Incident Controls</strong>
+                  <strong style={{ fontSize: '0.94rem', color: '#1A1715' }}>Pre-Trip Vehicle Checklist & Incident Controls</strong>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.82rem' }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Tyres & Spare</label>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><input type="checkbox" defaultChecked /> Lights & Brakes</label>
@@ -805,7 +805,7 @@ const DriverShell: React.FC = () => {
               <div style={{ display: 'grid', gap: '1rem' }}>
                 <div className="drv-grid-2">
                   <div className="drv-card"><div className="drv-label">Total Earnings</div><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>₦{(earningsData?.balance?.total_earnings_ngn || 0).toLocaleString()}</div></div>
-                  <div className="drv-card"><div className="drv-label">Available for Payout</div><div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0891B2' }}>₦{(earningsData?.balance?.available_earnings_ngn || 0).toLocaleString()}</div></div>
+                  <div className="drv-card"><div className="drv-label">Available for Payout</div><div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#C86D1F' }}>₦{(earningsData?.balance?.available_earnings_ngn || 0).toLocaleString()}</div></div>
                   <div className="drv-card"><div className="drv-label">Cash Collected</div><div style={{ fontSize: '1.25rem', fontWeight: 700 }}>₦{(earningsData?.balance?.cash_collections_ngn || 0).toLocaleString()}</div></div>
                   <div className="drv-card"><div className="drv-label">Outstanding Commission Owed</div><div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#DC2626' }}>₦{(earningsData?.balance?.outstanding_commission_ngn || 0).toLocaleString()}</div></div>
                 </div>
@@ -814,7 +814,7 @@ const DriverShell: React.FC = () => {
                   {(earningsData?.ledger || []).map((l) => (
                     <div key={String(l.id)} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', borderBottom: '1px solid #F1F5F9', fontSize: '0.84rem', gap: 8 }}>
                       <span><strong>{fmt(l.entry_type)}</strong> · {String(l.description)}</span>
-                      <span style={{ fontWeight: 700, whiteSpace: 'nowrap', color: l.direction === 'credit' ? '#0E5A6F' : '#E11D48' }}>
+                      <span style={{ fontWeight: 700, whiteSpace: 'nowrap', color: l.direction === 'credit' ? '#9A4D12' : '#E11D48' }}>
                         {l.direction === 'credit' ? '+' : '-'}₦{Number(l.amount_ngn).toLocaleString()}
                       </span>
                     </div>
@@ -830,7 +830,7 @@ const DriverShell: React.FC = () => {
             element={
               <div className="drv-card" style={{ display: 'grid', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Wallet size={20} color="#0891B2" />
+                  <Wallet size={20} color="#C86D1F" />
                   <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request Bank Payout</h2>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -876,7 +876,7 @@ const DriverShell: React.FC = () => {
             element={
               <div className="drv-card" style={{ display: 'grid', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <FileCheck size={20} color="#0891B2" />
+                  <FileCheck size={20} color="#C86D1F" />
                   <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Secure Verification Documents</h2>
                 </div>
                 <div className="drv-grid-2" style={{ alignItems: 'end' }}>

@@ -230,7 +230,7 @@ export const AdminPortal: React.FC<{ initialTab?: AdminTab }> = ({ initialTab = 
       {metrics && (
         <div className="nv-grid-4">
           <div className="nv-card"><div className="nv-label">Active Rides</div><div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{String(metrics.activeRides)}</div></div>
-          <div className="nv-card"><div className="nv-label">Online Drivers</div><div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0E5A6F' }}>{String(metrics.onlineDrivers)}</div></div>
+          <div className="nv-card"><div className="nv-label">Online Drivers</div><div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#9A4D12' }}>{String(metrics.onlineDrivers)}</div></div>
           <div className="nv-card"><div className="nv-label">Completed / Acceptance</div><div style={{ fontSize: '1.25rem', fontWeight: 800 }}>{String(metrics.completedRides)} · {String(metrics.acceptanceRatePct)}%</div></div>
           <div className="nv-card"><div className="nv-label">Platform Commissions</div><div style={{ fontSize: '1.35rem', fontWeight: 800 }}>₦{Number((metrics.financials as { commissions?: number })?.commissions || 0).toLocaleString()}</div></div>
         </div>
