@@ -1,4 +1,4 @@
-const CACHE_NAME = 'novara-driver-pwa-v11';
+const CACHE_NAME = 'novara-driver-pwa-v12';
 const SHELL_ASSETS = ['/driver-app/', '/driver-app/manifest.webmanifest', '/driver-app/novara-logo.jpg', '/driver-app/app-icon-192.png'];
 
 self.addEventListener('install', (event) => {

@@ -317,7 +317,7 @@ const Shell: React.FC = () => {
             )}
             <div>
               <label className="nv-label">Email</label>
-              <input className="nv-input" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className="nv-input" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div>
               <label className="nv-label">Password</label>
@@ -326,6 +326,7 @@ const Shell: React.FC = () => {
                   type={showPassword ? 'text' : 'password'}
                   className="nv-input"
                   style={{ paddingRight: '2.7rem' }}
+                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -354,15 +355,6 @@ const Shell: React.FC = () => {
             <button className="nv-btn nv-btn-primary" onClick={() => (authMode === 'login' ? login() : register())}>
               {authMode === 'login' ? 'Sign In' : 'Create Account'}
             </button>
-            <div style={{ borderTop: '1px solid #EDF2F7', paddingTop: '0.65rem' }}>
-              <div style={{ fontSize: '0.76rem', color: '#64748B', marginBottom: 6 }}>Demo & Portal Switcher:</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button className="nv-btn nv-btn-outline" style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }} onClick={() => login('customer@novara.ng', 'novara123')}>Customer</button>
-                <button className="nv-btn nv-btn-outline" style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }} onClick={() => login('admin@novara.ng', 'novara123', '/admin/rides')}>Admin Portal</button>
-                <button className="nv-btn nv-btn-outline" style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }} onClick={() => login('fleet@novara.ng', 'novara123', '/fleet')}>Fleet Portal</button>
-                <button className="nv-btn nv-btn-outline" style={{ fontSize: '0.75rem', padding: '0.35rem 0.65rem' }} onClick={() => login('terminal@novara.ng', 'novara123', '/terminal')}>Terminal Ops</button>
-              </div>
-            </div>
           </div>
         </div>
       )}

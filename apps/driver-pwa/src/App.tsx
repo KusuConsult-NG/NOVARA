@@ -445,10 +445,6 @@ const DriverShell: React.FC = () => {
           <button className="drv-btn drv-btn-primary" onClick={authMode === 'login' ? login : registerDriver}>
             {authMode === 'login' ? 'Sign In to Driver App' : 'Create Driver Account'}
           </button>
-          <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
-            Demo Jos Driver: <code>driver@novara.ng</code> / <code>novara123</code><br />
-            Demo Abuja Driver: <code>driver2@novara.ng</code> / <code>novara123</code>
-          </div>
         </div>
       </div>
     );

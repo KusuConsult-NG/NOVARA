@@ -79,8 +79,8 @@ class _DriverAuthScreenState extends State<DriverAuthScreen> {
   final _baseUrlCtrl = TextEditingController(text: 'http://localhost:4000');
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController(text: 'driver@novara.ng');
-  final _passCtrl = TextEditingController(text: 'novara123');
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   String _city = 'Jos';
 
   Future<void> _submit() async {
