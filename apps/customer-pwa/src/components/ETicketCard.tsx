@@ -256,7 +256,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
 
         {sosSent && (
           <div className="nv-banner nv-banner-error" style={{ margin: 0 }}>
-            SOS Alert sent to Novara 24/7 Operations Desk (07037294858) with ticket {booking.ticket_code}.
+            SOS Alert sent to Novara Rides Line (09118271561 / 07066500214) with ticket {booking.ticket_code}.
           </div>
         )}
 

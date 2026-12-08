@@ -479,8 +479,13 @@ const Shell: React.FC = () => {
           <strong style={{ color: '#1A1715' }}>Novara Ride</strong> · Novara Global Group
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', alignItems: 'center' }}>
-          <a href="tel:+2347037294858" style={{ color: '#1A1715', fontWeight: 600 }}>07037294858</a>
-          <a href="https://wa.me/2347037294858?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip." target="_blank" rel="noreferrer" style={{ color: '#1A1715', fontWeight: 600 }}>WhatsApp</a>
+          <span style={{ color: '#6C635B' }}>
+            Novara Rides Line:{' '}
+            <a href="tel:+2349118271561" style={{ color: '#1A1715', fontWeight: 600 }}>09118271561</a>
+            {' · '}
+            <a href="tel:+2347066500214" style={{ color: '#1A1715', fontWeight: 600 }}>07066500214</a>
+          </span>
+          <a href="https://wa.me/2349118271561?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip." target="_blank" rel="noreferrer" style={{ color: '#1A1715', fontWeight: 600 }}>WhatsApp</a>
           <a href="mailto:novaraglobalgrouphq@gmail.com">novaraglobalgrouphq@gmail.com</a>
           <a href="/driver-app/" style={{ color: '#C86D1F', fontWeight: 700 }}>Driver App →</a>
         </div>
