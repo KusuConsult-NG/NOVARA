@@ -7,7 +7,7 @@ export interface PostalArea {
   keywords: string[];
 }
 
-export const DOORSTEP_RATE_PER_KM = 100;
+export const DOORSTEP_RATE_PER_KM = 300;
 
 export const TERMINAL_COORDS = {
   Jos: {

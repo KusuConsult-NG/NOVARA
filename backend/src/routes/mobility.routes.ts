@@ -189,7 +189,7 @@ export function createMobilityRouter(): Router {
       }
     }
 
-    // Compute City Ride Pickup distance & fee (₦100/km from origin park — Jos Old Airport or Abuja Utako)
+    // Compute City Ride Pickup distance & fee (₦300/km from origin park — Jos Old Airport or Abuja Utako)
     const originCityKey: 'Jos' | 'Abuja' = trip.origin_city === 'Abuja' ? 'Abuja' : 'Jos';
     const terminalCoords = {
       address: trip.origin_terminal,
@@ -210,7 +210,7 @@ export function createMobilityRouter(): Router {
         { lat: terminalCoords.lat, lng: terminalCoords.lng }
       );
       pickupDistanceKm = Math.max(1, Math.round(straightKm * 1.25 * 10) / 10);
-      pickupFeeNgn = Math.round(pickupDistanceKm * 100);
+      pickupFeeNgn = Math.round(pickupDistanceKm * 300);
     }
 
     const seatCount = chosenSeats.length;
@@ -297,7 +297,7 @@ export function createMobilityRouter(): Router {
     const bookingId = primaryBookingId;
     db.prepare('UPDATE intercity_trips SET available_seats = ? WHERE id = ?').run(Math.max(0, availableSeatNumbers.length - seatCount), trip.id);
 
-    // Optional linked local ride segment from home to origin terminal (₦100/km)
+    // Optional linked local ride segment from home to origin terminal (₦300/km)
     let pickupRide = null;
     if (parsed.data.includePickupRide) {
       const stops = [
@@ -315,7 +315,7 @@ export function createMobilityRouter(): Router {
       db.prepare(
         `INSERT INTO rides (id, ride_request_id, reference_code, customer_user_id, city, category_code, service_type, status, verification_pin, payment_method, estimated_fare_ngn, metadata_json)
          VALUES (?, ?, ?, ?, ?, 'economy', 'ride', 'requested', ?, ?, ?, ?)`
-      ).run(rideId, reqId, `NVR-ITIN-${Math.floor(1000 + Math.random() * 9000)}`, req.user!.id, trip.origin_city, pin, parsed.data.paymentMethod, pickupFeeNgn, JSON.stringify({ itineraryId, linkedIntercityBookingId: bookingId, pickupDistanceKm, ratePerKmNgn: 100 }));
+      ).run(rideId, reqId, `NVR-ITIN-${Math.floor(1000 + Math.random() * 9000)}`, req.user!.id, trip.origin_city, pin, parsed.data.paymentMethod, pickupFeeNgn, JSON.stringify({ itineraryId, linkedIntercityBookingId: bookingId, pickupDistanceKm, ratePerKmNgn: 300 }));
       db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 0, \'pickup\', ?, ?, ?)').run(uuid(), rideId, stops[0].address, stops[0].lat, stops[0].lng);
       db.prepare('INSERT INTO ride_stops (id, ride_id, stop_order, stop_type, address, lat, lng) VALUES (?, ?, 1, \'destination\', ?, ?, ?)').run(uuid(), rideId, stops[1].address, stops[1].lat, stops[1].lng);
       dispatchRideOffers(rideId);

@@ -260,7 +260,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 checked={intercityCityRide}
                 onChange={(e) => setIntercityCityRide(e.target.checked)}
               />
-              Add City Ride pickup from your location to {fromParkLabel} (₦100/km · added to checkout)
+              Add City Ride pickup from your location to {fromParkLabel} (₦300/km · added to checkout)
             </label>
             {intercityCityRide && (
               <div style={{ display: 'grid', gap: '0.5rem' }}>
@@ -350,7 +350,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             <select className="nv-select" value={cityService} onChange={(e) => setCityService(e.target.value as typeof cityService)}>
               <option value="on_demand">Book a City Ride Now (Jos & Abuja)</option>
               <option value="scheduled">Schedule a City Ride</option>
-              <option value="doorstep_pickup">City Ride Pickup to Inter-City Terminal (₦100/km)</option>
+              <option value="doorstep_pickup">City Ride Pickup to Inter-City Terminal (₦300/km)</option>
             </select>
           </div>
           <button type="submit" className="nv-btn nv-btn-primary">

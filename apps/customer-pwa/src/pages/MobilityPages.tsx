@@ -1034,7 +1034,7 @@ export const IntercityPage: React.FC = () => {
                   </label>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                     <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
-                    Add City Ride pickup to {activeTrip.origin_terminal} (<strong>₦100/km</strong>)
+                    Add City Ride pickup to {activeTrip.origin_terminal} (<strong>₦300/km</strong>)
                   </label>
                   {includeLocalPickup && (
                     <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
@@ -1116,7 +1116,7 @@ export const IntercityPage: React.FC = () => {
                         {mappedPickupPostal
                           ? `Matched: ${mappedPickupPostal.label} (Postal ${mappedPickupPostal.postalCode}) · `
                           : ''}
-                        {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦100/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
+                        {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦300/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
                       </div>
                     </div>
                   )}
@@ -1158,7 +1158,7 @@ export const IntercityPage: React.FC = () => {
                   </div>
                   {pickupFeeNgn > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#92400E' }}>
-                      <span>City Ride pickup ({pickupDistanceKm} km × ₦100/km)</span>
+                      <span>City Ride pickup ({pickupDistanceKm} km × ₦300/km)</span>
                       <strong>+₦{pickupFeeNgn.toLocaleString()}</strong>
                     </div>
                   )}

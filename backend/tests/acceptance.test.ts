@@ -402,7 +402,7 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     assert.ok(itin.data.booking.ticket_code.startsWith('NVT-'));
     assert.ok(itin.data.pickupRide.id);
     assert.ok(itin.data.pickupDistanceKm > 0);
-    assert.equal(itin.data.pickupFeeNgn, Math.round(itin.data.pickupDistanceKm * 100));
+    assert.equal(itin.data.pickupFeeNgn, Math.round(itin.data.pickupDistanceKm * 300));
     assert.equal(itin.data.paystack.amountNgn, 22000 + itin.data.pickupFeeNgn);
     assert.ok(itin.data.paystack.reference.startsWith('NV-IC-'));
 
