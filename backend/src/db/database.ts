@@ -92,10 +92,15 @@ function runMigrations(db: DatabaseSync): void {
     { id: 'trip-abj-jos-1', routeName: 'Abuja → Jos Executive', vehicleType: 'Peugeot 406', fareNgn: 25000, totalSeats: 3 }
   ];
   for (const u of tripUpgrades) {
-    const existing = db.prepare('SELECT id, total_seats FROM intercity_trips WHERE id = ?').get(u.id) as
-      | { id: string; total_seats: number }
+    const existing = db.prepare('SELECT id, total_seats, fare_ngn, vehicle_type FROM intercity_trips WHERE id = ?').get(u.id) as
+      | { id: string; total_seats: number; fare_ngn: number; vehicle_type: string }
       | undefined;
-    if (existing && Number(existing.total_seats) !== u.totalSeats) {
+    if (
+      existing &&
+      (Number(existing.total_seats) !== u.totalSeats ||
+        Number(existing.fare_ngn) !== u.fareNgn ||
+        existing.vehicle_type !== u.vehicleType)
+    ) {
       const bookedCount = (
         db
           .prepare("SELECT COUNT(*) as c FROM intercity_bookings WHERE trip_id = ? AND payment_status != 'cancelled' AND seat_number <= ?")
