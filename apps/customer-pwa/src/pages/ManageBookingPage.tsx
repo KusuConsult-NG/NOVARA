@@ -91,8 +91,8 @@ export const ManageBookingPage: React.FC = () => {
       <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h2 style={{ margin: 0, color: '#0F1E3D' }}>Manage Booking & Verify Ticket</h2>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.86rem', color: '#5C6B82' }}>
+            <h2 style={{ margin: 0, color: '#1C1917' }}>Manage Booking & Verify Ticket</h2>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.86rem', color: '#6B6258' }}>
               Look up any booking with your ticket reference — no password required. Verify genuine tickets, change seat, cancel, or track refunds.
             </p>
           </div>
@@ -132,8 +132,8 @@ export const ManageBookingPage: React.FC = () => {
           <div className="nv-card" style={{ display: 'grid', gap: '0.95rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <CheckCircle2 size={20} color="#0891B2" />
-                <strong style={{ color: '#0F1E3D' }}>Genuine Novara Ticket Verified</strong>
+                <CheckCircle2 size={20} color="#B45309" />
+                <strong style={{ color: '#1C1917' }}>Genuine Novara Ticket Verified</strong>
               </div>
               <span className={`nv-badge ${result.booking.payment_status === 'cancelled' ? 'nv-badge-red' : 'nv-badge-green'}`}>
                 {formatLabel(result.booking.payment_status || 'confirmed')}
@@ -142,8 +142,8 @@ export const ManageBookingPage: React.FC = () => {
 
             {result.booking.payment_status !== 'cancelled' ? (
               <div className="nv-grid-2" style={{ gap: '0.9rem' }}>
-                <div style={{ background: '#F4F6FA', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
-                  <strong style={{ fontSize: '0.88rem', color: '#0F1E3D' }}>Change Seat (Free)</strong>
+                <div style={{ background: '#FAF7F2', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
+                  <strong style={{ fontSize: '0.88rem', color: '#1C1917' }}>Change Seat (Free)</strong>
                   {result.availableSeatNumbers.length > 0 ? (
                     <div style={{ display: 'flex', gap: 8 }}>
                       <select className="nv-select" value={newSeat} onChange={(e) => setNewSeat(Number(e.target.value))}>
@@ -156,13 +156,13 @@ export const ManageBookingPage: React.FC = () => {
                       </button>
                     </div>
                   ) : (
-                    <div style={{ fontSize: '0.8rem', color: '#5C6B82' }}>No other open seats on this departure.</div>
+                    <div style={{ fontSize: '0.8rem', color: '#6B6258' }}>No other open seats on this departure.</div>
                   )}
                 </div>
 
-                <div style={{ background: '#FEF5E4', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
+                <div style={{ background: '#FEF3C7', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
                   <strong style={{ fontSize: '0.88rem', color: '#9A5B06' }}>Cancel & Refund Policy</strong>
-                  <div style={{ fontSize: '0.8rem', color: '#1B2540' }}>
+                  <div style={{ fontSize: '0.8rem', color: '#292524' }}>
                     Cancelling now refunds <strong>{result.policies.cancelRefundPct}% (₦{result.policies.estimatedRefundNgn.toLocaleString()})</strong> automatically to your card or Novara Wallet.
                   </div>
                   <button type="button" className="nv-btn nv-btn-danger" style={{ justifySelf: 'start' }} onClick={cancelBooking}>
@@ -171,14 +171,14 @@ export const ManageBookingPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div style={{ background: '#E0F4FA', border: '1px solid #7DD3FC', borderRadius: 12, padding: '0.95rem', display: 'grid', gap: '0.5rem' }}>
-                <strong style={{ color: '#0E5A6F' }}>Refund Tracker · ₦{Number(result.booking.refund_amount_ngn || 0).toLocaleString()}</strong>
+              <div style={{ background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.95rem', display: 'grid', gap: '0.5rem' }}>
+                <strong style={{ color: '#92400E' }}>Refund Tracker · ₦{Number(result.booking.refund_amount_ngn || 0).toLocaleString()}</strong>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.82rem', fontWeight: 700 }}>
-                  <span style={{ color: '#0891B2' }}>✔ Requested</span>
+                  <span style={{ color: '#B45309' }}>✔ Requested</span>
                   <span>→</span>
-                  <span style={{ color: '#0891B2' }}>✔ Approved (Auto-matched)</span>
+                  <span style={{ color: '#B45309' }}>✔ Approved (Auto-matched)</span>
                   <span>→</span>
-                  <span style={{ color: result.booking.refund_status === 'paid' ? '#0891B2' : '#9A5B06' }}>
+                  <span style={{ color: result.booking.refund_status === 'paid' ? '#B45309' : '#9A5B06' }}>
                     {result.booking.refund_status === 'paid' ? '✔ Paid' : '● Processing to Card / Wallet (< 48 hrs)'}
                   </span>
                 </div>

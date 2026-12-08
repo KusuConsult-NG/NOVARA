@@ -8,13 +8,13 @@ export const HelpPage: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
-      <div className="nv-card" style={{ background: '#0F1E3D', color: '#FFFFFF', display: 'grid', gap: '0.5rem' }}>
-        <div style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.12em', color: '#F4A62A' }}>
+      <div className="nv-card" style={{ background: '#1C1917', color: '#FFFFFF', display: 'grid', gap: '0.5rem' }}>
+        <div style={{ fontSize: '0.74rem', fontWeight: 800, letterSpacing: '0.12em', color: '#D97706' }}>
           TERMINALS · POLICIES · 24/7 SUPPORT
         </div>
         <h2 style={{ margin: 0 }}>How can we help with your trip?</h2>
         <p style={{ margin: 0, color: '#CBD5E1', fontSize: '0.9rem' }}>
-          Hotline: <a href="tel:+2347037294858" style={{ color: '#F4A62A', fontWeight: 800 }}>07037294858</a> · Email:{' '}
+          Hotline: <a href="tel:+2347037294858" style={{ color: '#D97706', fontWeight: 800 }}>07037294858</a> · Email:{' '}
           <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#FFFFFF', fontWeight: 700, textDecoration: 'underline' }}>
             novaraglobalgrouphq@gmail.com
           </a>
@@ -25,22 +25,22 @@ export const HelpPage: React.FC = () => {
       <div className="nv-grid-2">
         <div className="nv-card" style={{ display: 'grid', gap: '0.45rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MapPin size={20} color="#F4A62A" />
-            <h3 style={{ margin: 0, color: '#0F1E3D' }}>Novara Jos Terminal (Terminus)</h3>
+            <MapPin size={20} color="#D97706" />
+            <h3 style={{ margin: 0, color: '#1C1917' }}>Novara Jos Terminal (Terminus)</h3>
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Ahmadu Bello Way, Terminus Business District, Jos, Plateau State</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0891B2" /> Open daily: 5:30 AM – 8:00 PM</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Secure passenger lounge & parking</div>
+          <div style={{ fontSize: '0.85rem', color: '#6B6258' }}>Ahmadu Bello Way, Terminus Business District, Jos, Plateau State</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#B45309" /> Open daily: 5:30 AM – 8:00 PM</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#1C1917" /> 07037294858 · Secure passenger lounge & parking</div>
         </div>
 
         <div className="nv-card" style={{ display: 'grid', gap: '0.45rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <MapPin size={20} color="#0891B2" />
-            <h3 style={{ margin: 0, color: '#0F1E3D' }}>Novara Abuja Terminal (Utako)</h3>
+            <MapPin size={20} color="#B45309" />
+            <h3 style={{ margin: 0, color: '#1C1917' }}>Novara Abuja Terminal (Utako)</h3>
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#5C6B82' }}>Obafemi Awolowo Way, Utako District, Abuja FCT</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#0891B2" /> Open daily: 5:30 AM – 8:00 PM</div>
-          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#0F1E3D" /> 07037294858 · Parcel drop-off & pickup desk</div>
+          <div style={{ fontSize: '0.85rem', color: '#6B6258' }}>Obafemi Awolowo Way, Utako District, Abuja FCT</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Clock size={14} color="#B45309" /> Open daily: 5:30 AM – 8:00 PM</div>
+          <div style={{ fontSize: '0.83rem', display: 'flex', gap: 8, alignItems: 'center' }}><Phone size={14} color="#1C1917" /> 07037294858 · Parcel drop-off & pickup desk</div>
         </div>
       </div>
 
@@ -48,7 +48,7 @@ export const HelpPage: React.FC = () => {
       <div className="nv-grid-3">
         <div className="nv-card" style={{ display: 'grid', gap: '0.5rem', alignContent: 'start' }}>
           <span className="nv-badge nv-badge-amber" style={{ justifySelf: 'start' }}><FileText size={13} /> Travel Policies</span>
-          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#1B2540', display: 'grid', gap: '0.45rem' }}>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#292524', display: 'grid', gap: '0.45rem' }}>
             <li><strong>Check-in:</strong> 30 minutes before departure. No-show seats may be released after departure.</li>
             <li><strong>Luggage:</strong> 1 bag up to 20kg free plus a handbag. Extra bag +₦1,500.</li>
             <li><strong>Children:</strong> Ages 2–11 pay child fare; under 2 travel free on an adult's lap.</li>
@@ -59,7 +59,7 @@ export const HelpPage: React.FC = () => {
 
         <div className="nv-card" style={{ display: 'grid', gap: '0.5rem', alignContent: 'start' }}>
           <span className="nv-badge nv-badge-green" style={{ justifySelf: 'start' }}><ShieldCheck size={13} /> Safety & Trust</span>
-          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#1B2540', display: 'grid', gap: '0.45rem' }}>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#292524', display: 'grid', gap: '0.45rem' }}>
             <li>Road-safety passenger manifest with <strong>Next of Kin</strong> on every departure.</li>
             <li>All drivers ID-verified, licence-checked, and rated by verified riders.</li>
             <li>Speed limiting & live GPS trip sharing with family + 24/7 SOS button.</li>
@@ -69,7 +69,7 @@ export const HelpPage: React.FC = () => {
 
         <div className="nv-card" style={{ display: 'grid', gap: '0.5rem', alignContent: 'start' }}>
           <span className="nv-badge" style={{ justifySelf: 'start' }}><CheckCircle2 size={13} /> Data & Payments (NDPA)</span>
-          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#1B2540', display: 'grid', gap: '0.45rem' }}>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.83rem', color: '#292524', display: 'grid', gap: '0.45rem' }}>
             <li>Compliant with the <strong>Nigeria Data Protection Act (NDPA)</strong>.</li>
             <li>Card details never touch Novara servers — all payments handled securely by <strong>Paystack</strong>.</li>
             <li>Automatic payment matching & daily double-debit reversal visible in the <strong>Refund Tracker</strong>.</li>
@@ -79,7 +79,7 @@ export const HelpPage: React.FC = () => {
 
       {/* Callback & WhatsApp Support */}
       <div className="nv-card" style={{ display: 'grid', gap: '0.75rem' }}>
-        <h3 style={{ margin: 0, color: '#0F1E3D' }}>Request a Callback or Chat on WhatsApp</h3>
+        <h3 style={{ margin: 0, color: '#1C1917' }}>Request a Callback or Chat on WhatsApp</h3>
         {submitted ? (
           <div className="nv-banner nv-banner-ok" style={{ margin: 0 }}>
             Support ticket created! Our operations desk will call <strong>{callbackPhone}</strong> shortly.

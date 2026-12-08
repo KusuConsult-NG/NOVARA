@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Home, Car, Bus, Package, HelpCircle, LayoutDashboard, Shield, Ticket, Phone, MessageCircle, Eye, EyeOff } from 'lucide-react';
+import { LogOut, WifiOff, Download, Shield, Phone, MessageCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -164,42 +164,78 @@ const Shell: React.FC = () => {
   const canSeeFleet = user?.role === 'fleet_partner' || user?.role === 'admin';
   const canSeeTerminal = user?.role === 'terminal_ops' || user?.role === 'admin';
 
+  const isHome = location.pathname === '/';
+  const isShuttleMode = location.pathname === '/intercity' && location.search.includes('trip-jos-bukuru-shuttle-1');
+  const activeServiceLabel = (() => {
+    if (isShuttleMode) return 'Metro Shuttle (Jos–Bukuru)';
+    if (location.pathname.startsWith('/intercity')) return 'Inter-City Travel';
+    if (location.pathname.startsWith('/ride')) return 'City Ride';
+    if (location.pathname.startsWith('/airport')) return 'Airport Transfer';
+    if (location.pathname.startsWith('/charter')) return 'Car Hire & Charter';
+    if (location.pathname.startsWith('/delivery')) return 'Logistics & Dispatch';
+    if (location.pathname.startsWith('/manage')) return 'Manage Booking';
+    if (location.pathname.startsWith('/help')) return 'Help & Terminals';
+    if (location.pathname.startsWith('/admin')) return 'Admin Operations';
+    if (location.pathname.startsWith('/fleet')) return 'Fleet Portal';
+    if (location.pathname.startsWith('/terminal')) return 'Terminal Portal';
+    return 'Novara Ride';
+  })();
+
   return (
     <div>
       <header className="nv-header">
-        <Link to="/" className="nv-brand" style={{ gap: '0.55rem' }}>
-          <img
-            src="/novara-logo.jpg"
-            alt="Novara Global Group"
-            style={{
-              height: 38,
-              width: 'auto',
-              borderRadius: 8,
-              objectFit: 'contain',
-              background: '#000',
-              border: '1px solid rgba(255,255,255,0.14)'
-            }}
-          />
-          <span style={{ letterSpacing: '-0.02em' }}>NOVARA</span>
-        </Link>
+        {isHome ? (
+          <Link to="/" className="nv-brand" style={{ gap: '0.55rem' }}>
+            <img
+              src="/novara-logo.jpg"
+              alt="Novara Ride"
+              style={{
+                height: 36,
+                width: 'auto',
+                borderRadius: 8,
+                objectFit: 'contain',
+                background: '#000'
+              }}
+            />
+            <span>Novara Ride</span>
+          </Link>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+            <Link
+              to="/"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '0.42rem 0.78rem',
+                borderRadius: 10,
+                background: '#F3EDE4',
+                color: '#1C1917',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                flexShrink: 0
+              }}
+            >
+              <ArrowLeft size={15} /> All Services
+            </Link>
+            <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1C1917', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {activeServiceLabel}
+            </span>
+          </div>
+        )}
 
         <nav className="nv-nav">
-          <div className="nv-nav-links">
-            <Link to="/" className={location.pathname === '/' ? 'active' : ''}>Services</Link>
-            <Link to="/manage" className={location.pathname === '/manage' ? 'active' : ''}>Manage booking</Link>
-            <Link to="/help" className={location.pathname === '/help' ? 'active' : ''}>Help</Link>
-            {canSeeAdmin && (
-              <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}>Admin</Link>
-            )}
-            {canSeeFleet && (
-              <Link to="/fleet" className={location.pathname.startsWith('/fleet') ? 'active' : ''}>Fleet</Link>
-            )}
-            {canSeeTerminal && (
-              <Link to="/terminal" className={location.pathname === '/terminal' ? 'active' : ''}>Terminal</Link>
-            )}
-          </div>
+          {isHome && (
+            <div className="nv-nav-links">
+              <Link to="/manage">Manage booking</Link>
+              <Link to="/help">Help</Link>
+              {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
+              {canSeeFleet && <Link to="/fleet">Fleet</Link>}
+              {canSeeTerminal && <Link to="/terminal">Terminal</Link>}
+            </div>
+          )}
 
-          <a href="tel:+2347037294858" className="nv-nav-links" style={{ fontSize: '0.78rem', color: '#F4A62A', fontWeight: 700, padding: '0.35rem 0.55rem' }}>
+          <a href="tel:+2347037294858" className="nv-nav-links" style={{ fontSize: '0.8rem', color: '#6B6258', fontWeight: 700, padding: '0.35rem 0.5rem' }}>
             <Phone size={13} style={{ marginRight: 4 }} /> 07037294858
           </a>
 
@@ -207,26 +243,26 @@ const Shell: React.FC = () => {
             type="button"
             onClick={handleInstallClick}
             style={{
-              background: '#0891B2',
+              background: '#D97706',
               color: '#FFFFFF',
-              fontWeight: 800,
+              fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
               padding: '0.45rem 0.85rem',
-              borderRadius: 999,
-              boxShadow: '0 4px 12px rgba(8, 145, 178, 0.35)'
+              borderRadius: 10
             }}
           >
             <Download size={14} /> Install App
           </button>
+
           {user && !user.isGuest ? (
             <button
               onClick={logout}
-              style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}
+              style={{ background: '#F3EDE4', color: '#1C1917' }}
               title={`Signed in as ${user.fullName} (${formatLabel(user.role)})`}
             >
-              {user.fullName.split(' ')[0]} · {formatLabel(user.role)} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
+              {user.fullName.split(' ')[0]} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
             </button>
           ) : (
             <button
@@ -234,7 +270,7 @@ const Shell: React.FC = () => {
                 setAuthMode('login');
                 setShowAuth(true);
               }}
-              style={{ background: '#F4A62A', color: '#0F1E3D', fontWeight: 800 }}
+              style={{ background: '#1C1917', color: '#FFFFFF', fontWeight: 700 }}
             >
               Sign in
             </button>
@@ -440,55 +476,43 @@ const Shell: React.FC = () => {
 
       <footer
         style={{
-          maxWidth: 1180,
+          maxWidth: 1040,
           margin: '0 auto',
           padding: '1rem 1.15rem 1.8rem',
-          borderTop: '1px solid rgba(15, 30, 61, 0.08)',
+          borderTop: '1px solid #E7E0D6',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '0.8rem',
           fontSize: '0.8rem',
-          color: '#5C6B82'
+          color: '#6B6258'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img
             src="/novara-logo.jpg"
-            alt="Novara Global Group"
-            style={{ height: 34, width: 'auto', borderRadius: 6, background: '#000' }}
+            alt="Novara Ride"
+            style={{ height: 30, width: 'auto', borderRadius: 6, background: '#000' }}
           />
-          <div>
-            <strong style={{ color: '#0F1E3D' }}>Novara Transport</strong> · Novara Global Group
-          </div>
+          <span><strong style={{ color: '#1C1917' }}>Novara Ride</strong> · Novara Global Group</span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-          <a href="tel:+2347037294858" style={{ color: '#0F1E3D', fontWeight: 700 }}>📞 07037294858</a>
-          <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#0F1E3D', fontWeight: 600 }}>✉️ novaraglobalgrouphq@gmail.com</a>
+          <a href="tel:+2347037294858" style={{ color: '#1C1917', fontWeight: 700 }}>07037294858</a>
+          <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ color: '#6B6258', fontWeight: 600 }}>novaraglobalgrouphq@gmail.com</a>
+          <a href="/driver-app/" style={{ color: '#B45309', fontWeight: 700 }}>Driver App →</a>
         </div>
       </footer>
 
       <a
-        href="https://wa.me/2347037294858?text=Hello%20Novara%20Transport%2C%20I%20need%20help%20with%20my%20trip."
+        href="https://wa.me/2347037294858?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip."
         target="_blank"
         rel="noreferrer"
         className="nv-whatsapp-fab"
         aria-label="WhatsApp us"
       >
-        <MessageCircle size={16} /> WhatsApp us
+        <MessageCircle size={16} /> WhatsApp
       </a>
-
-      <nav className="nv-mobile-bar" aria-label="Mobile Navigation">
-        <Link to="/" className={location.pathname === '/' ? 'active' : ''}><Home size={18} />Home</Link>
-        <Link to="/intercity" className={location.pathname === '/intercity' ? 'active' : ''}><Bus size={18} />Book</Link>
-        <Link to="/manage" className={location.pathname === '/manage' ? 'active' : ''}><Ticket size={18} />Trips</Link>
-        <Link to="/delivery" className={location.pathname === '/delivery' ? 'active' : ''}><Package size={18} />Parcels</Link>
-        <Link to="/help" className={location.pathname === '/help' ? 'active' : ''}><HelpCircle size={18} />Help</Link>
-        {canSeeAdmin && (
-          <Link to="/admin/rides" className={location.pathname.startsWith('/admin') ? 'active' : ''}><LayoutDashboard size={18} />Admin</Link>
-        )}
-      </nav>
     </div>
   );
 };

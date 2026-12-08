@@ -52,7 +52,7 @@ function renderQrSvg(code: string) {
         dark = (seed & 7) < 4;
       }
       if (dark) {
-        cells.push(<rect key={`${r}-${c}`} x={c * 8} y={r * 8} width="8" height="8" fill="#0F1E3D" />);
+        cells.push(<rect key={`${r}-${c}`} x={c * 8} y={r * 8} width="8" height="8" fill="#1C1917" />);
       }
     }
   }
@@ -122,7 +122,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
     <div className="nv-grid-2" style={{ alignItems: 'start' }}>
       {/* Go Green E-Ticket Card (Design Concept Page 8) */}
       <div className="nv-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ background: '#0891B2', color: '#FFFFFF', padding: '1.1rem 1.25rem', textAlign: 'center' }}>
+        <div style={{ background: '#B45309', color: '#FFFFFF', padding: '1.1rem 1.25rem', textAlign: 'center' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '1.05rem' }}>
             <CheckCircle2 size={20} /> {booking.payment_status === 'reserved_terminal' ? 'Seat Reserved (Pay at Terminal)' : "You're booked!"}
           </div>
@@ -134,13 +134,13 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
         <div style={{ padding: '1.15rem 1.25rem', display: 'grid', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0F1E3D' }}>{originCode}</div>
-              <div style={{ fontSize: '0.75rem', color: '#5C6B82' }}>{formatDateTime(booking.departure_time)}</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#1C1917' }}>{originCode}</div>
+              <div style={{ fontSize: '0.75rem', color: '#6B6258' }}>{formatDateTime(booking.departure_time)}</div>
             </div>
-            <div style={{ fontWeight: 800, color: '#F4A62A', fontSize: '1.2rem' }}>→</div>
+            <div style={{ fontWeight: 800, color: '#D97706', fontSize: '1.2rem' }}>→</div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0F1E3D' }}>{destCode}</div>
-              <div style={{ fontSize: '0.75rem', color: '#5C6B82' }}>{booking.vehicle_type}</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#1C1917' }}>{destCode}</div>
+              <div style={{ fontSize: '0.75rem', color: '#6B6258' }}>{booking.vehicle_type}</div>
             </div>
           </div>
 
@@ -156,16 +156,16 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
             }}
           >
             <div>
-              <div style={{ color: '#5C6B82', fontSize: '0.7rem' }}>Passenger</div>
-              <strong style={{ color: '#0F1E3D' }}>{booking.passenger_name}</strong>
+              <div style={{ color: '#6B6258', fontSize: '0.7rem' }}>Passenger</div>
+              <strong style={{ color: '#1C1917' }}>{booking.passenger_name}</strong>
             </div>
             <div>
-              <div style={{ color: '#5C6B82', fontSize: '0.7rem' }}>Seat</div>
-              <strong style={{ color: '#0F1E3D' }}>Seat #{booking.seat_number}</strong>
+              <div style={{ color: '#6B6258', fontSize: '0.7rem' }}>Seat</div>
+              <strong style={{ color: '#1C1917' }}>Seat #{booking.seat_number}</strong>
             </div>
             <div>
-              <div style={{ color: '#5C6B82', fontSize: '0.7rem' }}>Ticket Ref</div>
-              <strong style={{ color: '#0891B2' }}>{booking.ticket_code}</strong>
+              <div style={{ color: '#6B6258', fontSize: '0.7rem' }}>Ticket Ref</div>
+              <strong style={{ color: '#B45309' }}>{booking.ticket_code}</strong>
             </div>
           </div>
 
@@ -173,7 +173,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
             <div style={{ padding: 8, border: '1px solid #E2E8F0', borderRadius: 12, background: '#FFFFFF' }}>
               {renderQrSvg(booking.ticket_code)}
             </div>
-            <div style={{ fontSize: '0.74rem', color: '#5C6B82' }}>Show this QR code at boarding · works offline</div>
+            <div style={{ fontSize: '0.74rem', color: '#6B6258' }}>Show this QR code at boarding · works offline</div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -199,7 +199,7 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
       {/* Driver & Vehicle Card + Live Status & SOS (Design Concept Page 8) */}
       <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: '0.95rem', color: '#0F1E3D' }}>Your driver</strong>
+          <strong style={{ fontSize: '0.95rem', color: '#1C1917' }}>Your driver</strong>
           <span className="nv-badge nv-badge-green">ASSIGNED</span>
         </div>
 
@@ -209,8 +209,8 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
               width: 52,
               height: 52,
               borderRadius: '50%',
-              background: '#0F1E3D',
-              color: '#F4A62A',
+              background: '#1C1917',
+              color: '#D97706',
               fontWeight: 800,
               fontSize: '1.05rem',
               display: 'grid',
@@ -221,12 +221,12 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
             {driverInitials}
           </div>
           <div style={{ fontSize: '0.84rem' }}>
-            <div style={{ fontWeight: 800, color: '#0F1E3D', fontSize: '0.96rem' }}>
-              {driverName} <span style={{ color: '#F4A62A' }}>★ {rating}</span>
+            <div style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.96rem' }}>
+              {driverName} <span style={{ color: '#D97706' }}>★ {rating}</span>
             </div>
-            <div style={{ color: '#5C6B82' }}>{booking.vehicle_type} · <strong>{plate}</strong></div>
+            <div style={{ color: '#6B6258' }}>{booking.vehicle_type} · <strong>{plate}</strong></div>
             {booking.next_of_kin_name && (
-              <div style={{ color: '#5C6B82', fontSize: '0.76rem', marginTop: 2 }}>
+              <div style={{ color: '#6B6258', fontSize: '0.76rem', marginTop: 2 }}>
                 Manifest Next of Kin: <strong>{booking.next_of_kin_name}</strong> ({booking.next_of_kin_phone || 'on file'})
               </div>
             )}
@@ -248,10 +248,10 @@ export const ETicketCard: React.FC<{ booking: TicketBooking; onAddReturn?: () =>
           </a>
         </div>
 
-        <div style={{ background: '#F4F6FA', borderRadius: 12, padding: '0.8rem 0.9rem', fontSize: '0.8rem', display: 'grid', gap: 6 }}>
-          <div style={{ fontWeight: 700, color: '#0F1E3D' }}>Trip Status & Notifications</div>
-          <div style={{ color: '#0891B2', fontWeight: 600 }}>✔ Seat confirmed · {booking.origin_terminal}</div>
-          <div style={{ color: '#5C6B82' }}>• Boarding opens 30 mins before departure · Live GPS link activates on departure</div>
+        <div style={{ background: '#FAF7F2', borderRadius: 12, padding: '0.8rem 0.9rem', fontSize: '0.8rem', display: 'grid', gap: 6 }}>
+          <div style={{ fontWeight: 700, color: '#1C1917' }}>Trip Status & Notifications</div>
+          <div style={{ color: '#B45309', fontWeight: 600 }}>✔ Seat confirmed · {booking.origin_terminal}</div>
+          <div style={{ color: '#6B6258' }}>• Boarding opens 30 mins before departure · Live GPS link activates on departure</div>
         </div>
 
         {sosSent && (
