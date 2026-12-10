@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft, Phone, ChevronRight } from 'lucide-react';
+import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -183,163 +183,93 @@ const Shell: React.FC = () => {
 
   return (
     <div>
-      {isHome && (
-        <div className="nv-topbar">
-          <div className="nv-topbar-inner">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#F5C542', display: 'inline-block' }} />
-                Jos Metro Shuttle 6AM – 1AM · Jos (Old Airport) ⇄ Abuja Express
-              </span>
-              <span style={{ opacity: 0.4 }}>•</span>
-              <span className="nv-mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#F5C542', fontWeight: 700 }}>
-                <Phone size={12} />
-                <a href="tel:+2349118271561">09118271561</a>
-                <span style={{ opacity: 0.5 }}>/</span>
-                <a href="tel:+2347066500214">07066500214</a>
-              </span>
-            </div>
-            <Link to="/manage" style={{ fontWeight: 700, color: '#A5EDF2', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-              Verify / Manage Booking
+      <header className="nv-header">
+        {isHome ? (
+          <Link to="/" className="nv-brand">
+            <img
+              src="/novara-logo.jpg"
+              alt="Novara Ride"
+              style={{
+                height: 36,
+                width: 'auto',
+                objectFit: 'contain',
+                display: 'block'
+              }}
+            />
+          </Link>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+            <Link
+              to="/"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '0.44rem 0.85rem',
+                borderRadius: 999,
+                background: 'rgba(255,255,255,0.1)',
+                color: '#FAF7F2',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                flexShrink: 0
+              }}
+            >
+              <ArrowLeft size={15} /> All Services
             </Link>
+            <span style={{ fontWeight: 700, fontSize: '0.96rem', color: '#FAF7F2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {activeServiceLabel}
+            </span>
           </div>
-        </div>
-      )}
+        )}
 
-      <header className={`nv-header ${isHome ? '' : 'nv-header-focused'}`}>
-        <div className="nv-header-inner">
-          {isHome ? (
-            <Link to="/" className="nv-brand">
-              <img
-                src="/novara-logo.jpg"
-                alt="Nov-Ara Ride"
-                style={{
-                  height: 36,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  display: 'block',
-                  borderRadius: 8,
-                  background: '#000000',
-                  padding: '2px 5px'
-                }}
-              />
-              <div style={{ display: 'grid', lineHeight: 1.1 }}>
-                <span style={{ fontSize: '0.96rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#022C33' }}>
-                  NOV-ARA <span style={{ color: '#0097A1' }}>RIDE</span>
-                </span>
-                <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.12em', color: '#4A6368' }}>
-                  ABUJA &amp; JOS
-                </span>
-              </div>
-            </Link>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-              <Link
-                to="/"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0.44rem 0.85rem',
-                  borderRadius: 999,
-                  background: 'rgba(255,255,255,0.12)',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  flexShrink: 0
-                }}
-              >
-                <ArrowLeft size={15} /> All Services
-              </Link>
-              <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {activeServiceLabel}
-              </span>
+        <nav className="nv-nav">
+          {isHome && (
+            <div className="nv-nav-links">
+              <Link to="/manage">Manage booking</Link>
+              <Link to="/help">Help</Link>
+              {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
+              {canSeeFleet && <Link to="/fleet">Fleet</Link>}
+              {canSeeTerminal && <Link to="/terminal">Terminal</Link>}
             </div>
           )}
 
-          <nav className="nv-nav">
-            {isHome && (
-              <div className="nv-nav-links">
-                <a href="#booking-console">Book</a>
-                <a href="#routes">Routes</a>
-                <a href="#fleet">Fleet</a>
-                <a href="#terminals">Parks</a>
-                <Link to="/manage">Manage Booking</Link>
-                {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
-                {canSeeFleet && <Link to="/fleet">Fleet Portal</Link>}
-                {canSeeTerminal && <Link to="/terminal">Terminal</Link>}
-              </div>
-            )}
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            style={{
+              background: '#C86D1F',
+              color: '#FFFFFF',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '0.46rem 0.92rem',
+              borderRadius: 999
+            }}
+          >
+            <Download size={14} /> Install App
+          </button>
 
+          {user && !user.isGuest ? (
             <button
-              type="button"
-              onClick={handleInstallClick}
-              style={{
-                background: isHome ? '#F0FCFD' : '#DC1E2B',
-                color: isHome ? '#022C33' : '#FFFFFF',
-                border: isHome ? '1.5px solid #A5EDF2' : 'none',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '0.45rem 0.88rem',
-                borderRadius: 999,
-                fontSize: '0.8rem',
-                cursor: 'pointer'
-              }}
+              onClick={logout}
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2' }}
+              title={`Signed in as ${user.fullName} (${formatLabel(user.role)})`}
             >
-              <Download size={14} /> Install App
+              {user.fullName.split(' ')[0]} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
             </button>
-
-            {user && !user.isGuest ? (
-              <button
-                onClick={logout}
-                style={{
-                  background: isHome ? '#F0FCFD' : 'rgba(255,255,255,0.12)',
-                  color: isHome ? '#022C33' : '#FFFFFF',
-                  border: isHome ? '1px solid #DDF7F9' : 'none',
-                  padding: '0.45rem 0.85rem',
-                  borderRadius: 999,
-                  fontWeight: 700,
-                  fontSize: '0.8rem',
-                  cursor: 'pointer'
-                }}
-                title={`Signed in as ${user.fullName} (${formatLabel(user.role)})`}
-              >
-                {user.fullName.split(' ')[0]} <LogOut size={13} style={{ verticalAlign: 'middle', marginLeft: 3 }} />
-              </button>
-            ) : (
-              <button
-                onClick={() => {
-                  setAuthMode('login');
-                  setShowAuth(true);
-                }}
-                style={{
-                  background: isHome ? 'transparent' : 'rgba(255,255,255,0.12)',
-                  color: isHome ? '#022C33' : '#FFFFFF',
-                  border: 'none',
-                  padding: '0.45rem 0.8rem',
-                  borderRadius: 999,
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Sign In
-              </button>
-            )}
-
-            {isHome && (
-              <a
-                href="#booking-console"
-                className="nv-btn nv-btn-primary"
-                style={{ minHeight: 38, padding: '0.42rem 0.95rem', fontSize: '0.8rem' }}
-              >
-                Book Now <ChevronRight size={14} />
-              </a>
-            )}
-          </nav>
-        </div>
+          ) : (
+            <button
+              onClick={() => {
+                setAuthMode('login');
+                setShowAuth(true);
+              }}
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2', fontWeight: 600 }}
+            >
+              Sign in
+            </button>
+          )}
+        </nav>
       </header>
 
       {isOffline && (
@@ -530,92 +460,34 @@ const Shell: React.FC = () => {
         </Routes>
       </main>
 
-      <footer className="nv-footer">
-        <div className="nv-footer-inner">
-          <div className="nv-footer-grid">
-            <div style={{ display: 'grid', gap: '0.65rem', alignContent: 'start' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <img src="/novara-logo.jpg" alt="Nov-Ara Ride" style={{ height: 34, width: 'auto', borderRadius: 8, background: '#000', padding: '2px 5px' }} />
-                <div>
-                  <div className="nv-display" style={{ fontWeight: 900, color: '#FFFFFF', fontSize: '1rem' }}>NOV-ARA RIDE</div>
-                  <div style={{ fontSize: '0.66rem', letterSpacing: '0.12em', color: '#A5EDF2', fontWeight: 700 }}>NOV-ARA GLOBAL GROUP</div>
-                </div>
-              </div>
-              <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55, color: 'rgba(255,255,255,0.72)' }}>
-                Reliable inter-city transport, Jos–Bukuru metro shuttle, Bolt-style city rides, airport transfers, private car hire, and same-day logistics.
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gap: '0.45rem', alignContent: 'start', fontSize: '0.84rem' }}>
-              <div style={{ fontWeight: 800, color: '#FFFFFF', marginBottom: 4 }}>Navigation</div>
-              <Link to="/intercity">Book Inter-City Seat</Link>
-              <Link to="/intercity?trip=trip-jos-bukuru-shuttle-1">Jos–Bukuru Metro Shuttle</Link>
-              <Link to="/ride">Book City Ride</Link>
-              <Link to="/manage">Verify / Manage Booking</Link>
-              <Link to="/help">Help &amp; Park Locations</Link>
-            </div>
-
-            <div style={{ display: 'grid', gap: '0.45rem', alignContent: 'start', fontSize: '0.84rem' }}>
-              <div style={{ fontWeight: 800, color: '#FFFFFF', marginBottom: 4 }}>Core Services</div>
-              <Link to="/intercity">▸ Jos (Old Airport) ⇄ Abuja</Link>
-              <Link to="/airport">▸ Abuja (ABV) &amp; Jos (JOS) Airport</Link>
-              <Link to="/charter">▸ Private Chauffeur &amp; Car Hire</Link>
-              <Link to="/delivery">▸ Parcels, Dispatch &amp; Cargo</Link>
-              <a href="/driver-app/" style={{ color: '#F5C542', fontWeight: 700 }}>▸ Driver Partner App →</a>
-            </div>
-
-            <div
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(165, 237, 242, 0.18)',
-                borderRadius: 16,
-                padding: '1rem 1.1rem',
-                display: 'grid',
-                gap: '0.55rem',
-                alignContent: 'start'
-              }}
-            >
-              <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', color: '#29D3DC' }}>
-                NOVARA RIDES LINE
-              </div>
-              <div className="nv-mono" style={{ fontSize: '0.96rem', fontWeight: 700, color: '#F5C542', display: 'grid', gap: 2 }}>
-                <a href="tel:+2349118271561">09118271561</a>
-                <a href="tel:+2347066500214">07066500214</a>
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.74)' }}>
-                Jos Park: Old Airport (930253) · Abuja: Utako
-              </div>
-              <a href="mailto:novaraglobalgrouphq@gmail.com" style={{ fontSize: '0.78rem', color: '#A5EDF2' }}>
-                novaraglobalgrouphq@gmail.com
-              </a>
-              <a
-                href="https://wa.me/2349118271561?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip."
-                target="_blank"
-                rel="noreferrer"
-                className="nv-btn nv-btn-primary"
-                style={{ minHeight: 38, padding: '0.45rem 0.9rem', fontSize: '0.8rem', marginTop: 4 }}
-              >
-                WhatsApp Dispatch <ChevronRight size={14} />
-              </a>
-            </div>
-          </div>
-
-          <div
-            style={{
-              borderTop: '1px solid rgba(255,255,255,0.1)',
-              paddingTop: '1rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              fontSize: '0.76rem',
-              color: 'rgba(255,255,255,0.62)'
-            }}
-          >
-            <div>© 2026 Nov-Ara Global Group · Nov-Ara Ride. All rights reserved.</div>
-            <div>Online &amp; Offline QR-Verified Boarding · Abuja &amp; Jos</div>
-          </div>
+      <footer
+        style={{
+          maxWidth: 980,
+          margin: '1rem auto 0',
+          padding: '1.25rem 1.25rem 2rem',
+          borderTop: '1px solid rgba(28, 25, 23, 0.08)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.85rem',
+          fontSize: '0.8rem',
+          color: '#6C635B'
+        }}
+      >
+        <div>
+          <strong style={{ color: '#1A1715' }}>Novara Ride</strong> · Novara Global Group
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', alignItems: 'center' }}>
+          <span style={{ color: '#6C635B' }}>
+            Novara Rides Line:{' '}
+            <a href="tel:+2349118271561" style={{ color: '#1A1715', fontWeight: 600 }}>09118271561</a>
+            {' · '}
+            <a href="tel:+2347066500214" style={{ color: '#1A1715', fontWeight: 600 }}>07066500214</a>
+          </span>
+          <a href="https://wa.me/2349118271561?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip." target="_blank" rel="noreferrer" style={{ color: '#1A1715', fontWeight: 600 }}>WhatsApp</a>
+          <a href="mailto:novaraglobalgrouphq@gmail.com">novaraglobalgrouphq@gmail.com</a>
+          <a href="/driver-app/" style={{ color: '#C86D1F', fontWeight: 700 }}>Driver App →</a>
         </div>
       </footer>
     </div>
