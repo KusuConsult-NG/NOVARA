@@ -182,10 +182,50 @@ function vehicleKeyFromType(vehicleType: string): 'sienna' | 'bus12' | 'peugeot4
   return 'all';
 }
 
+function isShuttleTripId(id: string): boolean {
+  return id.startsWith('trip-jos-bukuru-shuttle-');
+}
+
+function formatDepartureClock(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' });
+}
+
+function getTimeBucket(iso: string): 'morning' | 'afternoon' | 'evening' {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'morning';
+  const watHour = (d.getUTCHours() + 1) % 24;
+  if (watHour < 12) return 'morning';
+  if (watHour < 17) return 'afternoon';
+  return 'evening';
+}
+
+function getVehicleAmenities(vehicleType: string): string[] {
+  const vt = vehicleType.toLowerCase();
+  if (vt.includes('406') || vt.includes('peugeot')) return ['A/C', 'Extra Legroom', 'USB', 'GPS'];
+  if (vt.includes('sienna')) return ['A/C', 'USB', 'GPS', 'Luggage Bay'];
+  if (vt.includes('12') || vt.includes('bus')) return ['A/C', 'GPS', 'Luggage', '5+ Group 5% Off'];
+  return ['Fixed ₦200', 'GPS', 'Instant QR'];
+}
+
+function getTripDurationLabel(trip: IntercityTrip): string {
+  if (isShuttleTripId(trip.id)) return '~25 mins';
+  const vt = trip.vehicle_type.toLowerCase();
+  if (vt.includes('406')) return '~3h 35m';
+  if (vt.includes('sienna')) return '~3h 45m';
+  return '~4h 00m';
+}
+
 export const IntercityPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFrom = searchParams.get('from');
   const initialVehicle = searchParams.get('vehicle') || 'all';
+  const isReturnMode = searchParams.get('mode') === 'return';
+  const returnDateParam = searchParams.get('returnDate') || '';
+  const [timeFilter, setTimeFilter] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
+  const [selectedReturnTripId, setSelectedReturnTripId] = useState<string>('');
+  const [bankTransferRef, setBankTransferRef] = useState('');
   const [routeFilter, setRouteFilter] = useState<'all' | 'Jos' | 'Abuja'>(
     initialFrom === 'Jos' || initialFrom === 'Abuja' ? initialFrom : 'all'
   );
@@ -261,9 +301,9 @@ export const IntercityPage: React.FC = () => {
         if (pickupAddrParam) {
           setPickupAddress(pickupAddrParam);
         }
-        const shuttleMode = tripParam === 'trip-jos-bukuru-shuttle-1';
+        const shuttleMode = isShuttleTripId(tripParam || '');
         const scopedTrips = t.trips.filter((tr) =>
-          shuttleMode ? tr.id === 'trip-jos-bukuru-shuttle-1' : tr.id !== 'trip-jos-bukuru-shuttle-1'
+          shuttleMode ? isShuttleTripId(tr.id) : !isShuttleTripId(tr.id)
         );
         const pool = scopedTrips.length > 0 ? scopedTrips : t.trips;
         const paxParam = Math.max(1, Math.min(12, Number(searchParams.get('pax') || 1)));
@@ -366,7 +406,7 @@ export const IntercityPage: React.FC = () => {
     const defaultArea = resolvedPostal || POSTAL_AREAS.find((a) => a.city === cityKey) || POSTAL_AREAS[0];
     setPickupCoords({ lat: defaultArea.lat, lng: defaultArea.lng });
 
-    if (syncUrl && trip.id !== 'trip-jos-bukuru-shuttle-1') {
+    if (syncUrl && !isShuttleTripId(trip.id)) {
       const nextVehicle = vehicleKeyFromType(trip.vehicle_type);
       setVehicleFilter(nextVehicle);
       const nextParams = new URLSearchParams(searchParams);
@@ -388,7 +428,7 @@ export const IntercityPage: React.FC = () => {
 
     const candidates = trips.filter(
       (t) =>
-        t.id !== 'trip-jos-bukuru-shuttle-1' &&
+        !isShuttleTripId(t.id) &&
         (nextRoute === 'all' || t.origin_city === nextRoute) &&
         matchVehicleKey(t.vehicle_type, nextVehicle)
     );
@@ -406,15 +446,17 @@ export const IntercityPage: React.FC = () => {
     });
   };
 
-  const isShuttleOnly = searchParams.get('trip') === 'trip-jos-bukuru-shuttle-1';
+  const isShuttleOnly = isShuttleTripId(searchParams.get('trip') || '');
   const baseScopedTrips = trips.filter((t) =>
-    isShuttleOnly ? t.id === 'trip-jos-bukuru-shuttle-1' : t.id !== 'trip-jos-bukuru-shuttle-1'
+    isShuttleOnly ? isShuttleTripId(t.id) : !isShuttleTripId(t.id)
   );
   // Keep all vehicles on the chosen route visible so users can easily switch to an alternative car
   const routeScopedTrips = isShuttleOnly
     ? baseScopedTrips
     : baseScopedTrips.filter((t) => routeFilter === 'all' || t.origin_city === routeFilter);
-  const unsortedDisplayTrips = routeScopedTrips.length > 0 ? routeScopedTrips : baseScopedTrips;
+  const timeScopedTrips = routeScopedTrips.filter((t) => timeFilter === 'all' || getTimeBucket(t.departure_time) === timeFilter);
+  const unsortedDisplayTrips =
+    timeScopedTrips.length > 0 ? timeScopedTrips : routeScopedTrips.length > 0 ? routeScopedTrips : baseScopedTrips;
   const activeTrip =
     unsortedDisplayTrips.find((t) => t.id === selectedTripId) ||
     unsortedDisplayTrips.find((t) => matchVehicleKey(t.vehicle_type, vehicleFilter)) ||
@@ -423,6 +465,12 @@ export const IntercityPage: React.FC = () => {
   const displayTrips = activeTrip
     ? [activeTrip, ...unsortedDisplayTrips.filter((t) => t.id !== activeTrip.id)]
     : unsortedDisplayTrips;
+  const returnLegOptions =
+    isReturnMode && activeTrip && !isShuttleOnly
+      ? trips.filter((t) => !isShuttleTripId(t.id) && t.origin_city === activeTrip.destination_city)
+      : [];
+  const activeReturnTrip =
+    returnLegOptions.find((t) => t.id === selectedReturnTripId) || returnLegOptions[0] || null;
   const activeBookedSet = new Set<number>(activeTrip?.booked_seats || []);
   const activeFemaleSet = new Set<number>(activeTrip?.female_seats || []);
   const activeAvailableSeats = activeTrip ? computeAvailableSeats(activeTrip) : [];
@@ -686,47 +734,77 @@ export const IntercityPage: React.FC = () => {
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
 
-        {!isShuttleOnly && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center', marginBottom: '0.85rem' }}>
-            <select
-              className="nv-select"
-              style={{ maxWidth: 210, minHeight: 40, padding: '0.4rem 2.1rem 0.4rem 0.75rem', fontSize: '0.84rem' }}
-              value={routeFilter}
-              onChange={(e) => handleFilterChange(e.target.value as 'all' | 'Jos' | 'Abuja', vehicleFilter)}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.85rem' }}>
+          {[
+            { id: 'all', label: 'All Times' },
+            { id: 'morning', label: 'Morning' },
+            { id: 'afternoon', label: 'Afternoon' },
+            { id: 'evening', label: 'Evening' }
+          ].map((tf) => (
+            <button
+              key={tf.id}
+              type="button"
+              onClick={() => setTimeFilter(tf.id as typeof timeFilter)}
+              style={{
+                padding: '0.36rem 0.78rem',
+                borderRadius: 999,
+                border: timeFilter === tf.id ? '1.5px solid #1C1917' : '1px solid rgba(28,25,23,0.16)',
+                background: timeFilter === tf.id ? '#1C1917' : '#FFFFFF',
+                color: timeFilter === tf.id ? '#FAF7F2' : '#1C1917',
+                fontWeight: 700,
+                fontSize: '0.76rem',
+                cursor: 'pointer'
+              }}
             >
-              <option value="all">All routes (Jos ⇄ Abuja)</option>
-              <option value="Jos">Jos (Old Airport) → Abuja</option>
-              <option value="Abuja">Abuja (Utako) → Jos</option>
-            </select>
-            <select
-              className="nv-select"
-              style={{ maxWidth: 230, minHeight: 40, padding: '0.4rem 2.1rem 0.4rem 0.75rem', fontSize: '0.84rem' }}
-              value={vehicleFilter}
-              onChange={(e) => handleFilterChange(routeFilter, e.target.value as 'all' | 'sienna' | 'bus12' | 'peugeot406')}
-            >
-              <option value="all">All vehicles</option>
-              <option value="sienna">Toyota Sienna (5-Seater)</option>
-              <option value="bus12">12-Seater Bus</option>
-              <option value="peugeot406">Peugeot 406 (3-Seater)</option>
-            </select>
-            {(routeFilter !== 'all' || vehicleFilter !== 'all') && (
-              <button
-                type="button"
-                className="nv-btn nv-btn-outline"
-                style={{ minHeight: 38, padding: '0.35rem 0.8rem', fontSize: '0.78rem' }}
-                onClick={() => handleFilterChange('all', 'all')}
+              {tf.label}
+            </button>
+          ))}
+          {!isShuttleOnly && (
+            <>
+              <select
+                className="nv-select"
+                style={{ maxWidth: 210, minHeight: 38, height: 38, padding: '0.35rem 2.1rem 0.35rem 0.75rem', fontSize: '0.82rem' }}
+                value={routeFilter}
+                onChange={(e) => handleFilterChange(e.target.value as 'all' | 'Jos' | 'Abuja', vehicleFilter)}
               >
-                Show all departures
-              </button>
-            )}
-          </div>
-        )}
+                <option value="all">All routes (Jos ⇄ Abuja)</option>
+                <option value="Jos">Jos (Old Airport) → Abuja</option>
+                <option value="Abuja">Abuja (Utako) → Jos</option>
+              </select>
+              <select
+                className="nv-select"
+                style={{ maxWidth: 220, minHeight: 38, height: 38, padding: '0.35rem 2.1rem 0.35rem 0.75rem', fontSize: '0.82rem' }}
+                value={vehicleFilter}
+                onChange={(e) => handleFilterChange(routeFilter, e.target.value as 'all' | 'sienna' | 'bus12' | 'peugeot406')}
+              >
+                <option value="all">All vehicles</option>
+                <option value="sienna">Toyota Sienna (5-Seater)</option>
+                <option value="bus12">12-Seater Bus</option>
+                <option value="peugeot406">Peugeot 406 (3-Seater)</option>
+              </select>
+              {(routeFilter !== 'all' || vehicleFilter !== 'all' || timeFilter !== 'all') && (
+                <button
+                  type="button"
+                  className="nv-btn nv-btn-outline"
+                  style={{ minHeight: 36, padding: '0.3rem 0.78rem', fontSize: '0.76rem' }}
+                  onClick={() => {
+                    setTimeFilter('all');
+                    handleFilterChange('all', 'all');
+                  }}
+                >
+                  Reset filters
+                </button>
+              )}
+            </>
+          )}
+        </div>
 
         <div className="nv-grid-3">
           {displayTrips.map((t) => {
             const openSeats = computeAvailableSeats(t);
             const totalSeats = Number(t.total_seats || 5);
             const isSelectedTrip = activeTrip?.id === t.id;
+            const amenities = getVehicleAmenities(t.vehicle_type);
 
             return (
               <button
@@ -739,24 +817,45 @@ export const IntercityPage: React.FC = () => {
                   borderRadius: 12,
                   padding: '0.8rem 0.9rem',
                   display: 'grid',
-                  gap: '0.3rem',
+                  gap: '0.32rem',
                   background: isSelectedTrip ? '#FEF3C7' : '#FFFFFF',
                   cursor: 'pointer',
                   transition: 'all 0.14s ease'
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.92rem' }}>{t.route_name}</span>
+                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '1rem' }}>
+                    {formatDepartureClock(t.departure_time)}
+                  </span>
                   <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.94rem' }}>₦{Number(t.fare_ngn).toLocaleString()}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#292524' }}>{t.route_name}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: '#475569', fontWeight: 600 }}>
                   <span>{t.vehicle_type} ({totalSeats} + driver)</span>
                   <span style={{ fontSize: '0.7rem', fontWeight: 700, color: isSelectedTrip ? '#9A4D12' : '#78716C' }}>
                     {isSelectedTrip ? 'Selected ✓' : 'Alternative'}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: '#6B6258' }}>
-                  <span>{formatDateTime(t.departure_time)}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
+                  {amenities.map((a) => (
+                    <span
+                      key={a}
+                      style={{
+                        fontSize: '0.67rem',
+                        fontWeight: 600,
+                        padding: '0.14rem 0.45rem',
+                        borderRadius: 999,
+                        background: isSelectedTrip ? '#FFFFFF' : '#FAF7F2',
+                        border: '1px solid rgba(28,25,23,0.1)',
+                        color: '#57534E'
+                      }}
+                    >
+                      {a}
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: '#6B6258', marginTop: 2 }}>
+                  <span>{getTripDurationLabel(t)} · {t.vehicle_plate || 'NOV-001'}</span>
                   <strong style={{ color: openSeats.length > 0 ? '#B45309' : '#D6455D' }}>
                     ● {openSeats.length} seats left
                   </strong>
@@ -765,6 +864,36 @@ export const IntercityPage: React.FC = () => {
             );
           })}
         </div>
+
+        {returnLegOptions.length > 0 && (
+          <div
+            style={{
+              marginTop: '0.95rem',
+              paddingTop: '0.85rem',
+              borderTop: '1px dashed rgba(28,25,23,0.14)',
+              display: 'grid',
+              gap: '0.5rem'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <strong style={{ fontSize: '0.86rem', color: '#1C1917' }}>
+                Return Departure {returnDateParam ? `(${returnDateParam})` : ''} · {activeTrip?.destination_city} → {activeTrip?.origin_city}
+              </strong>
+              <span className="nv-badge nv-badge-amber">Round Trip Selected</span>
+            </div>
+            <select
+              className="nv-select"
+              value={activeReturnTrip?.id || ''}
+              onChange={(e) => setSelectedReturnTripId(e.target.value)}
+            >
+              {returnLegOptions.map((rt) => (
+                <option key={rt.id} value={rt.id}>
+                  {formatDepartureClock(rt.departure_time)} · {rt.vehicle_type} ({rt.total_seats}+1) · ₦{Number(rt.fare_ngn).toLocaleString()} / seat
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Confirmed E-Tickets + Driver Card (supports single or multi-seat group bookings) */}
@@ -1129,6 +1258,7 @@ export const IntercityPage: React.FC = () => {
                       <option value="paystack_card">Paystack Card (Verve, Mastercard, Visa)</option>
                       <option value="paystack_transfer">Paystack Bank Transfer (auto-matched)</option>
                       <option value="paystack_ussd">Paystack USSD (*737#, *901#, *894#)</option>
+                      <option value="direct_bank_transfer">Direct Bank Transfer (Manual Confirmation)</option>
                       <option value="wallet">Novara Wallet</option>
                       <option value="pay_at_terminal">Pay at terminal (2-hr seat hold)</option>
                     </select>
@@ -1138,6 +1268,22 @@ export const IntercityPage: React.FC = () => {
                     <input className="nv-input" placeholder="GOSA10" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
                   </div>
                 </div>
+
+                {paymentMethod === 'direct_bank_transfer' && (
+                  <div style={{ background: '#FAF7F2', border: '1px solid rgba(28,25,23,0.12)', borderRadius: 12, padding: '0.75rem 0.9rem', display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+                    <div style={{ fontWeight: 700, color: '#1C1917' }}>Direct Bank Transfer Instructions</div>
+                    <div style={{ color: '#57534E' }}>
+                      Transfer to <strong>Novara Global Group Ltd</strong> and send your receipt on WhatsApp to <strong>09118271561</strong> for instant confirmation.
+                    </div>
+                    <input
+                      className="nv-input"
+                      style={{ background: '#FFFFFF' }}
+                      placeholder="Sender name or transfer reference (optional)"
+                      value={bankTransferRef}
+                      onChange={(e) => setBankTransferRef(e.target.value)}
+                    />
+                  </div>
+                )}
 
                 <div
                   style={{

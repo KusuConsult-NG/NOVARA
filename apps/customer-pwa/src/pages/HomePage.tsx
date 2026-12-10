@@ -90,6 +90,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [intercityPickupLocation, setIntercityPickupLocation] = useState('');
   const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
   const [travelDate, setTravelDate] = useState('');
+  const [returnDate, setReturnDate] = useState('');
   const [passengers, setPassengers] = useState(1);
 
   const [shuttleDirection, setShuttleDirection] = useState<'jos_bukuru' | 'bukuru_jos'>('jos_bukuru');
@@ -127,6 +128,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         mode: intercityType,
         vehicle: intercityVehicle
       });
+      if (intercityType === 'return' && returnDate) {
+        params.set('returnDate', returnDate);
+      }
       if (intercityCityRide) {
         params.set('pickup', '1');
         if (mappedPostal) {
@@ -231,9 +235,15 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <input className="nv-input" value={toParkLabel} readOnly style={{ fontWeight: 600 }} />
             </div>
             <div>
-              <label className="nv-label">Date</label>
+              <label className="nv-label">Departure date</label>
               <input className="nv-input" type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
             </div>
+            {intercityType === 'return' && (
+              <div>
+                <label className="nv-label">Return date</label>
+                <input className="nv-input" type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
+              </div>
+            )}
             <div>
               <label className="nv-label">Seats</label>
               <select className="nv-select" value={passengers} onChange={(e) => setPassengers(Number(e.target.value))}>
