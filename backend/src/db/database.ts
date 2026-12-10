@@ -24,6 +24,7 @@ export function getDb(customPath?: string): DatabaseSync {
   initSchema(db);
   runMigrations(db);
   seedDefaults(db);
+  runMigrations(db);
 
   if (!customPath) {
     dbInstance = db;
@@ -43,6 +44,7 @@ export function resetDbForTests(): DatabaseSync {
   dbInstance.exec('PRAGMA foreign_keys = ON;');
   initSchema(dbInstance);
   seedDefaults(dbInstance);
+  runMigrations(dbInstance);
   return dbInstance;
 }
 
