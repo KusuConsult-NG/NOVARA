@@ -217,12 +217,22 @@ function getTripDurationLabel(trip: IntercityTrip): string {
   return '~4h 00m';
 }
 
+function getShortVehicleName(vehicleType: string): string {
+  const vt = vehicleType.toLowerCase();
+  if (vt.includes('406') || vt.includes('peugeot')) return 'Peugeot 406';
+  if (vt.includes('sienna')) return 'Sienna';
+  if (vt.includes('12') || vt.includes('bus')) return '12-Seater Bus';
+  return 'Shuttle';
+}
+
 export const IntercityPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFrom = searchParams.get('from');
   const initialVehicle = searchParams.get('vehicle') || 'all';
+  const initialPax = Math.max(1, Math.min(12, Number(searchParams.get('pax') || 1) || 1));
   const isReturnMode = searchParams.get('mode') === 'return';
   const returnDateParam = searchParams.get('returnDate') || '';
+  const [requestedSeats, setRequestedSeats] = useState<number>(initialPax);
   const [timeFilter, setTimeFilter] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
   const [selectedReturnTripId, setSelectedReturnTripId] = useState<string>('');
   const [bankTransferRef, setBankTransferRef] = useState('');
@@ -249,6 +259,7 @@ export const IntercityPage: React.FC = () => {
   const [promoCode, setPromoCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('paystack_card');
   const [includeLocalPickup, setIncludeLocalPickup] = useState(searchParams.get('pickup') === '1');
+  const [showExtras, setShowExtras] = useState(searchParams.get('pickup') === '1');
   const [pickupPostalCode, setPickupPostalCode] = useState(searchParams.get('pickupPostal') || '');
   const [pickupAddress, setPickupAddress] = useState(searchParams.get('pickupAddr') || '');
   const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number }>({ lat: 9.8524, lng: 8.9022 });
@@ -397,7 +408,8 @@ export const IntercityPage: React.FC = () => {
   const selectTrip = (trip: IntercityTrip, syncUrl = true) => {
     setSelectedTripId(trip.id);
     const openSeats = computeAvailableSeats(trip);
-    setSelectedSeats(openSeats.length > 0 ? [openSeats[0]] : []);
+    const targetCount = Math.min(requestedSeats, openSeats.length);
+    setSelectedSeats(openSeats.slice(0, targetCount));
     setCoPassengerNames({});
     setConfirmedTickets([]);
     setPendingPaystack(null);
@@ -439,10 +451,30 @@ export const IntercityPage: React.FC = () => {
 
   const toggleSeat = (seatNum: number) => {
     setSelectedSeats((prev) => {
+      if (effectiveRequestedSeats <= 1) {
+        return [seatNum];
+      }
       if (prev.includes(seatNum)) {
         return prev.filter((s) => s !== seatNum);
       }
-      return [...prev, seatNum].sort((a, b) => a - b);
+      if (prev.length < effectiveRequestedSeats) {
+        return [...prev, seatNum].sort((a, b) => a - b);
+      }
+      return [...prev.slice(1), seatNum].sort((a, b) => a - b);
+    });
+  };
+
+  const handleSeatCountChange = (nextCount: number) => {
+    const maxSeats = Math.max(1, activeAvailableSeats.length);
+    const clamped = Math.max(1, Math.min(nextCount, maxSeats));
+    setRequestedSeats(clamped);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('pax', String(clamped));
+    setSearchParams(nextParams, { replace: true });
+    setSelectedSeats((prev) => {
+      if (prev.length > clamped) return prev.slice(0, clamped);
+      if (prev.length === 0 && activeAvailableSeats.length > 0) return [activeAvailableSeats[0]];
+      return prev;
     });
   };
 
@@ -475,6 +507,8 @@ export const IntercityPage: React.FC = () => {
   const activeFemaleSet = new Set<number>(activeTrip?.female_seats || []);
   const activeAvailableSeats = activeTrip ? computeAvailableSeats(activeTrip) : [];
   const activeTotalSeats = Number(activeTrip?.total_seats || 5);
+  const maxSelectableSeats = Math.max(1, activeAvailableSeats.length);
+  const effectiveRequestedSeats = Math.min(requestedSeats, maxSelectableSeats);
   const cabinRows = buildCabinRows(activeTotalSeats);
 
   // City Ride pickup auto-calculation (₦100/km from Novara Jos Park Old Airport or Abuja Utako Terminal)
@@ -533,7 +567,12 @@ export const IntercityPage: React.FC = () => {
   const bookTrip = async () => {
     if (!activeTrip) return;
     if (selectedSeats.length === 0) {
-      setErr('Please tap at least one available seat in the cabin before checking out.');
+      setErr('Please tap an available seat in the cabin before checking out.');
+      return;
+    }
+    if (selectedSeats.length < effectiveRequestedSeats) {
+      const remaining = effectiveRequestedSeats - selectedSeats.length;
+      setErr(`Please pick ${remaining} more ${remaining === 1 ? 'seat' : 'seats'} in the cabin (or lower your seat count).`);
       return;
     }
     if (!passengerName.trim() || passengerName.trim().length < 2) {
@@ -799,12 +838,18 @@ export const IntercityPage: React.FC = () => {
           )}
         </div>
 
-        <div className="nv-grid-3">
+        <div
+          style={{
+            display: 'flex',
+            gap: '0.55rem',
+            overflowX: 'auto',
+            paddingBottom: '0.35rem',
+            scrollSnapType: 'x proximity'
+          }}
+        >
           {displayTrips.map((t) => {
             const openSeats = computeAvailableSeats(t);
-            const totalSeats = Number(t.total_seats || 5);
             const isSelectedTrip = activeTrip?.id === t.id;
-            const amenities = getVehicleAmenities(t.vehicle_type);
 
             return (
               <button
@@ -812,58 +857,83 @@ export const IntercityPage: React.FC = () => {
                 type="button"
                 onClick={() => selectTrip(t)}
                 style={{
+                  flex: '0 0 auto',
+                  minWidth: 158,
                   textAlign: 'left',
+                  scrollSnapAlign: 'start',
                   border: isSelectedTrip ? '2px solid #D97706' : '1px solid #E2E8F0',
                   borderRadius: 12,
-                  padding: '0.8rem 0.9rem',
+                  padding: '0.55rem 0.72rem',
                   display: 'grid',
-                  gap: '0.32rem',
+                  gap: '0.18rem',
                   background: isSelectedTrip ? '#FEF3C7' : '#FFFFFF',
                   cursor: 'pointer',
                   transition: 'all 0.14s ease'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '1rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.92rem' }}>
                     {formatDepartureClock(t.departure_time)}
                   </span>
-                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.94rem' }}>₦{Number(t.fare_ngn).toLocaleString()}</span>
-                </div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#292524' }}>{t.route_name}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: '#475569', fontWeight: 600 }}>
-                  <span>{t.vehicle_type} ({totalSeats} + driver)</span>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: isSelectedTrip ? '#9A4D12' : '#78716C' }}>
-                    {isSelectedTrip ? 'Selected ✓' : 'Alternative'}
+                  <span style={{ fontWeight: 800, color: '#9A4D12', fontSize: '0.82rem' }}>
+                    ₦{Number(t.fare_ngn).toLocaleString()}
                   </span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2 }}>
-                  {amenities.map((a) => (
-                    <span
-                      key={a}
-                      style={{
-                        fontSize: '0.67rem',
-                        fontWeight: 600,
-                        padding: '0.14rem 0.45rem',
-                        borderRadius: 999,
-                        background: isSelectedTrip ? '#FFFFFF' : '#FAF7F2',
-                        border: '1px solid rgba(28,25,23,0.1)',
-                        color: '#57534E'
-                      }}
-                    >
-                      {a}
-                    </span>
-                  ))}
+                <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#292524', whiteSpace: 'nowrap' }}>
+                  {getShortVehicleName(t.vehicle_type)} · {t.origin_city} → {t.destination_city}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: '#6B6258', marginTop: 2 }}>
-                  <span>{getTripDurationLabel(t)} · {t.vehicle_plate || 'NOV-001'}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#6B6258' }}>
                   <strong style={{ color: openSeats.length > 0 ? '#B45309' : '#D6455D' }}>
-                    ● {openSeats.length} seats left
+                    ● {openSeats.length} left
                   </strong>
+                  <span>{isSelectedTrip ? 'Selected ✓' : getTripDurationLabel(t)}</span>
                 </div>
               </button>
             );
           })}
         </div>
+
+        {activeTrip && (
+          <div
+            style={{
+              marginTop: '0.55rem',
+              padding: '0.5rem 0.75rem',
+              borderRadius: 10,
+              background: '#FAF7F2',
+              border: '1px solid rgba(28,25,23,0.08)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.45rem',
+              fontSize: '0.76rem',
+              color: '#44403C'
+            }}
+          >
+            <div>
+              <strong style={{ color: '#1C1917' }}>{activeTrip.route_name}</strong> · {formatDepartureClock(activeTrip.departure_time)} ·{' '}
+              {getTripDurationLabel(activeTrip)} · {activeTrip.vehicle_plate || 'NOV-001'}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {getVehicleAmenities(activeTrip.vehicle_type).map((a) => (
+                <span
+                  key={a}
+                  style={{
+                    fontSize: '0.67rem',
+                    fontWeight: 600,
+                    padding: '0.12rem 0.45rem',
+                    borderRadius: 999,
+                    background: '#FFFFFF',
+                    border: '1px solid rgba(28,25,23,0.1)',
+                    color: '#57534E'
+                  }}
+                >
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {returnLegOptions.length > 0 && (
           <div
@@ -935,17 +1005,37 @@ export const IntercityPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>
-                  {activeTrip.vehicle_type} · Tap 1 or more seats
+                  {activeTrip.vehicle_type} ·{' '}
+                  {effectiveRequestedSeats === 1
+                    ? 'Tap a seat to choose your spot'
+                    : `Pick ${effectiveRequestedSeats} seats (${selectedSeats.length}/${effectiveRequestedSeats})`}
                 </h3>
                 <div style={{ fontSize: '0.78rem', color: '#6B6258', marginTop: 2 }}>
                   {activeTrip.origin_terminal} → {activeTrip.destination_terminal}
                 </div>
               </div>
-              {selectedSeats.length > 0 && (
-                <span className="nv-badge nv-badge-amber">
-                  <Clock size={12} /> {selectedSeats.length} {selectedSeats.length === 1 ? 'seat' : 'seats'} held · {holdClock}
-                </span>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {activeAvailableSeats.length > 0 && (
+                  <select
+                    aria-label="Number of seats"
+                    className="nv-select"
+                    style={{ width: 'auto', minHeight: 32, height: 32, padding: '0.2rem 1.8rem 0.2rem 0.65rem', fontSize: '0.76rem', fontWeight: 700 }}
+                    value={effectiveRequestedSeats}
+                    onChange={(e) => handleSeatCountChange(Number(e.target.value))}
+                  >
+                    {Array.from({ length: maxSelectableSeats }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? 'seat' : 'seats'}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {selectedSeats.length > 0 && (
+                  <span className="nv-badge nv-badge-amber">
+                    <Clock size={12} /> {selectedSeats.length} {selectedSeats.length === 1 ? 'seat' : 'seats'} held · {holdClock}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.85rem' }}>
@@ -1096,7 +1186,7 @@ export const IntercityPage: React.FC = () => {
               <>
                 <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
                   <div>
-                    <label className="nv-label">FULL NAME (AS ON YOUR ID)</label>
+                    <label className="nv-label">FULL NAME</label>
                     <input className="nv-input" placeholder="Enter your full name" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
                   </div>
                   <div>
@@ -1105,25 +1195,11 @@ export const IntercityPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                  <div>
-                    <label className="nv-label">EMAIL (PAYSTACK RECEIPT)</label>
-                    <input className="nv-input" type="email" placeholder="you@example.com" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="nv-label">GENDER</label>
-                    <select className="nv-select" value={passengerGender} onChange={(e) => setPassengerGender(e.target.value)}>
-                      <option value="Female">Female</option>
-                      <option value="Male">Male</option>
-                    </select>
-                  </div>
-                </div>
-
                 {selectedSeats.length > 1 && (
                   <div style={{ background: '#FEF3C7', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.7rem 0.85rem', display: 'grid', gap: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 800, color: '#9A5B06' }}>
                       <span>Co-Passengers ({selectedSeats.length - 1} additional {selectedSeats.length === 2 ? 'seat' : 'seats'})</span>
-                      <button type="button" style={{ background: 'none', border: 'none', color: '#9A5B06', fontWeight: 700, cursor: 'pointer', fontSize: '0.74rem' }} onClick={() => setSelectedSeats([selectedSeats[0]])}>
+                      <button type="button" style={{ background: 'none', border: 'none', color: '#9A5B06', fontWeight: 700, cursor: 'pointer', fontSize: '0.74rem' }} onClick={() => handleSeatCountChange(1)}>
                         Reset to 1 seat
                       </button>
                     </div>
@@ -1142,131 +1218,16 @@ export const IntercityPage: React.FC = () => {
                   </div>
                 )}
 
-                <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '0.65rem' }}>
-                  <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1C1917', marginBottom: 6 }}>
-                    Next of kin <span style={{ fontWeight: 500, color: '#6B6258' }}>(required for the road safety manifest)</span>
-                  </div>
-                  <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                    <input className="nv-input" placeholder="Next of kin name" value={nextOfKinName} onChange={(e) => setNextOfKinName(e.target.value)} />
-                    <input className="nv-input" placeholder="Next of kin phone" value={nextOfKinPhone} onChange={(e) => setNextOfKinPhone(e.target.value)} />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gap: 6, fontSize: '0.82rem' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={travelInsurance} onChange={(e) => setTravelInsurance(e.target.checked)} />
-                    Add travel insurance (+₦500)
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={extraLuggage} onChange={(e) => setExtraLuggage(e.target.checked)} />
-                    Extra luggage, 1 bag (+₦1,500)
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
-                    Add City Ride pickup to {activeTrip.origin_terminal} (<strong>₦300/km</strong>)
-                  </label>
-                  {includeLocalPickup && (
-                    <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <input
-                          className="nv-input"
-                          style={{ flex: 1, minWidth: 210, background: '#FFFFFF' }}
-                          value={pickupAddress}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setPickupAddress(val);
-                            const matched = matchStreetToPostal(val, originCityKey);
-                            if (matched) {
-                              setPickupPostalCode(matched.postalCode);
-                              setPickupCoords({ lat: matched.lat, lng: matched.lng });
-                            }
-                          }}
-                          placeholder={
-                            originCityKey === 'Jos'
-                              ? 'Type your street, area or landmark (e.g. Rayfield, Zaramaganda, Rantya)'
-                              : 'Type your street, area or landmark (e.g. Wuse 2, Gwarinpa, Maitama)'
-                          }
-                        />
-                        <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }} onClick={useMyGpsForPickup} disabled={locatingGps}>
-                          <MapPin size={14} /> {locatingGps ? 'Locating...' : 'Use GPS'}
-                        </button>
-                      </div>
-                      {checkoutSuggestions.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                          {checkoutSuggestions.map((a) => (
-                            <button
-                              key={a.postalCode}
-                              type="button"
-                              onClick={() => {
-                                setPickupAddress(a.label);
-                                setPickupPostalCode(a.postalCode);
-                                setPickupCoords({ lat: a.lat, lng: a.lng });
-                              }}
-                              style={{
-                                fontSize: '0.74rem',
-                                padding: '0.28rem 0.6rem',
-                                borderRadius: 999,
-                                border: mappedPickupPostal?.postalCode === a.postalCode ? '1.5px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
-                                background: mappedPickupPostal?.postalCode === a.postalCode ? '#FEF3C7' : '#FFFFFF',
-                                color: '#292524',
-                                cursor: 'pointer',
-                                fontWeight: 600
-                              }}
-                            >
-                              {a.label} ({a.postalCode})
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      <select
-                        className="nv-select"
-                        style={{ background: '#FFFFFF' }}
-                        value={mappedPickupPostal?.postalCode || ''}
-                        onChange={(e) => {
-                          const area = POSTAL_AREAS.find((a) => a.postalCode === e.target.value && a.city === originCityKey);
-                          if (area) {
-                            setPickupPostalCode(area.postalCode);
-                            setPickupCoords({ lat: area.lat, lng: area.lng });
-                            setPickupAddress(area.label);
-                          }
-                        }}
-                      >
-                        <option value="">Or choose a {originCityKey} neighborhood...</option>
-                        {POSTAL_AREAS.filter((a) => a.city === originCityKey).map((a) => {
-                          const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
-                          return (
-                            <option key={a.postalCode} value={a.postalCode}>
-                              {a.label} · ~{km} km (₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
-                        {mappedPickupPostal
-                          ? `Matched: ${mappedPickupPostal.label} (Postal ${mappedPickupPostal.postalCode}) · `
-                          : ''}
-                        {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦300/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                  <div>
-                    <label className="nv-label">HOW WOULD YOU LIKE TO PAY?</label>
-                    <select className="nv-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-                      <option value="paystack_card">Paystack Card (Verve, Mastercard, Visa)</option>
-                      <option value="paystack_transfer">Paystack Bank Transfer (auto-matched)</option>
-                      <option value="paystack_ussd">Paystack USSD (*737#, *901#, *894#)</option>
-                      <option value="direct_bank_transfer">Direct Bank Transfer (Manual Confirmation)</option>
-                      <option value="wallet">Novara Wallet</option>
-                      <option value="pay_at_terminal">Pay at terminal (2-hr seat hold)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="nv-label">PROMO CODE (TRY GOSA10)</label>
-                    <input className="nv-input" placeholder="GOSA10" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
-                  </div>
+                <div>
+                  <label className="nv-label">PAYMENT METHOD</label>
+                  <select className="nv-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                    <option value="paystack_card">Paystack Card (Verve, Mastercard, Visa)</option>
+                    <option value="paystack_transfer">Paystack Bank Transfer (auto-matched)</option>
+                    <option value="paystack_ussd">Paystack USSD (*737#, *901#, *894#)</option>
+                    <option value="direct_bank_transfer">Direct Bank Transfer (Manual Confirmation)</option>
+                    <option value="wallet">Novara Wallet</option>
+                    <option value="pay_at_terminal">Pay at terminal (2-hr seat hold)</option>
+                  </select>
                 </div>
 
                 {paymentMethod === 'direct_bank_transfer' && (
@@ -1282,6 +1243,159 @@ export const IntercityPage: React.FC = () => {
                       value={bankTransferRef}
                       onChange={(e) => setBankTransferRef(e.target.value)}
                     />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowExtras((v) => !v)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '0.55rem 0.8rem',
+                    borderRadius: 10,
+                    border: '1px dashed rgba(28,25,23,0.18)',
+                    background: '#FAF7F2',
+                    color: '#44403C',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <span>
+                    {showExtras ? 'Hide optional details' : '+ Optional: Next of kin, Email, Pickup, Add-ons & Promo'}
+                  </span>
+                  <span style={{ color: '#B45309' }}>
+                    {showExtras ? '−' : '+'}
+                  </span>
+                </button>
+
+                {showExtras && (
+                  <div style={{ display: 'grid', gap: '0.7rem', padding: '0.75rem', borderRadius: 12, border: '1px solid #E2E8F0', background: '#FFFFFF' }}>
+                    <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                      <div>
+                        <label className="nv-label">EMAIL (RECEIPT)</label>
+                        <input className="nv-input" type="email" placeholder="you@example.com" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="nv-label">GENDER</label>
+                        <select className="nv-select" value={passengerGender} onChange={(e) => setPassengerGender(e.target.value)}>
+                          <option value="Female">Female</option>
+                          <option value="Male">Male</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                      <input className="nv-input" placeholder="Next of kin name (optional)" value={nextOfKinName} onChange={(e) => setNextOfKinName(e.target.value)} />
+                      <input className="nv-input" placeholder="Next of kin phone (optional)" value={nextOfKinPhone} onChange={(e) => setNextOfKinPhone(e.target.value)} />
+                    </div>
+
+                    <div>
+                      <label className="nv-label">PROMO CODE (TRY GOSA10)</label>
+                      <input className="nv-input" placeholder="GOSA10" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
+                    </div>
+
+                    <div style={{ display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={travelInsurance} onChange={(e) => setTravelInsurance(e.target.checked)} />
+                        Add travel insurance (+₦500)
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={extraLuggage} onChange={(e) => setExtraLuggage(e.target.checked)} />
+                        Extra luggage, 1 bag (+₦1,500)
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={includeLocalPickup} onChange={(e) => setIncludeLocalPickup(e.target.checked)} />
+                        Add City Ride pickup to {activeTrip.origin_terminal} (<strong>₦300/km</strong>)
+                      </label>
+                      {includeLocalPickup && (
+                        <div style={{ background: '#FFF7ED', border: '1px solid #FCD34D', borderRadius: 12, padding: '0.75rem', display: 'grid', gap: 8 }}>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <input
+                              className="nv-input"
+                              style={{ flex: 1, minWidth: 210, background: '#FFFFFF' }}
+                              value={pickupAddress}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPickupAddress(val);
+                                const matched = matchStreetToPostal(val, originCityKey);
+                                if (matched) {
+                                  setPickupPostalCode(matched.postalCode);
+                                  setPickupCoords({ lat: matched.lat, lng: matched.lng });
+                                }
+                              }}
+                              placeholder={
+                                originCityKey === 'Jos'
+                                  ? 'Type your street, area or landmark (e.g. Rayfield, Zaramaganda, Rantya)'
+                                  : 'Type your street, area or landmark (e.g. Wuse 2, Gwarinpa, Maitama)'
+                              }
+                            />
+                            <button type="button" className="nv-btn nv-btn-outline" style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }} onClick={useMyGpsForPickup} disabled={locatingGps}>
+                              <MapPin size={14} /> {locatingGps ? 'Locating...' : 'Use GPS'}
+                            </button>
+                          </div>
+                          {checkoutSuggestions.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              {checkoutSuggestions.map((a) => (
+                                <button
+                                  key={a.postalCode}
+                                  type="button"
+                                  onClick={() => {
+                                    setPickupAddress(a.label);
+                                    setPickupPostalCode(a.postalCode);
+                                    setPickupCoords({ lat: a.lat, lng: a.lng });
+                                  }}
+                                  style={{
+                                    fontSize: '0.74rem',
+                                    padding: '0.28rem 0.6rem',
+                                    borderRadius: 999,
+                                    border: mappedPickupPostal?.postalCode === a.postalCode ? '1.5px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
+                                    background: mappedPickupPostal?.postalCode === a.postalCode ? '#FEF3C7' : '#FFFFFF',
+                                    color: '#292524',
+                                    cursor: 'pointer',
+                                    fontWeight: 600
+                                  }}
+                                >
+                                  {a.label} ({a.postalCode})
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          <select
+                            className="nv-select"
+                            style={{ background: '#FFFFFF' }}
+                            value={mappedPickupPostal?.postalCode || ''}
+                            onChange={(e) => {
+                              const area = POSTAL_AREAS.find((a) => a.postalCode === e.target.value && a.city === originCityKey);
+                              if (area) {
+                                setPickupPostalCode(area.postalCode);
+                                setPickupCoords({ lat: area.lat, lng: area.lng });
+                                setPickupAddress(area.label);
+                              }
+                            }}
+                          >
+                            <option value="">Or choose a {originCityKey} neighborhood...</option>
+                            {POSTAL_AREAS.filter((a) => a.city === originCityKey).map((a) => {
+                              const km = calcRoadKm(a.lat, a.lng, originTerminalLat, originTerminalLng);
+                              return (
+                                <option key={a.postalCode} value={a.postalCode}>
+                                  {a.label} · ~{km} km (₦{Math.round(km * DOORSTEP_RATE_PER_KM).toLocaleString()})
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400E' }}>
+                            {mappedPickupPostal
+                              ? `Matched: ${mappedPickupPostal.label} (Postal ${mappedPickupPostal.postalCode}) · `
+                              : ''}
+                            {pickupDistanceKm} km to {activeTrip.origin_terminal} × ₦300/km = <strong>+₦{pickupFeeNgn.toLocaleString()}</strong> (added to checkout total)
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -1346,18 +1460,20 @@ export const IntercityPage: React.FC = () => {
                   type="button"
                   className="nv-btn nv-btn-primary"
                   style={{ width: '100%', justifyContent: 'center', padding: '0.85rem 1rem', fontSize: '0.95rem' }}
-                  disabled={seatCount === 0 || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
+                  disabled={seatCount < effectiveRequestedSeats || activeAvailableSeats.length === 0 || submitting || verifyingPaystack}
                   onClick={bookTrip}
                 >
                   {submitting
                     ? 'Initializing Paystack Checkout...'
                     : verifyingPaystack
                       ? 'Verifying Paystack Payment...'
-                      : paymentMethod === 'pay_at_terminal'
-                        ? `Reserve ${seatCount} ${seatCount === 1 ? 'Seat' : 'Seats'} · Pay at Terminal`
-                        : seatCount > 0
-                          ? `Pay ₦${totalDueNgn.toLocaleString()} on Paystack (${seatCount} ${seatCount === 1 ? 'seat' : 'seats'})`
-                          : 'Tap at least 1 seat'}
+                      : seatCount < effectiveRequestedSeats
+                        ? `Select ${effectiveRequestedSeats - seatCount} more ${effectiveRequestedSeats - seatCount === 1 ? 'seat' : 'seats'}`
+                        : paymentMethod === 'pay_at_terminal'
+                          ? `Reserve ${seatCount} ${seatCount === 1 ? 'Seat' : 'Seats'} · Pay at Terminal`
+                          : seatCount > 0
+                            ? `Pay ₦${totalDueNgn.toLocaleString()} on Paystack (${seatCount} ${seatCount === 1 ? 'seat' : 'seats'})`
+                            : 'Tap a seat'}
                 </button>
                 <div style={{ textAlign: 'center', fontSize: '0.72rem', color: '#6B6258' }}>
                   Secured by Paystack · We never store your card details
