@@ -837,7 +837,7 @@ export const IntercityPage: React.FC = () => {
   return (
     <div style={{ display: 'grid', gap: '1.15rem' }}>
       {/* Clean Departure Switcher */}
-      <div className="nv-card" style={{ padding: '1rem 1.25rem' }}>
+      <div className="nv-card nv-reveal-in" style={{ padding: '1rem 1.25rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Bus size={20} color="#D97706" />
@@ -986,6 +986,7 @@ export const IntercityPage: React.FC = () => {
         )}
 
         <div
+          key={displayTrips.map((t) => t.id).join(',')}
           style={{
             display: 'flex',
             gap: '0.55rem',
@@ -994,7 +995,7 @@ export const IntercityPage: React.FC = () => {
             scrollSnapType: 'x proximity'
           }}
         >
-          {displayTrips.map((t) => {
+          {displayTrips.map((t, idx) => {
             const openSeats = computeAvailableSeats(t);
             const isSelectedTrip = activeTrip?.id === t.id;
 
@@ -1003,7 +1004,9 @@ export const IntercityPage: React.FC = () => {
                 key={t.id}
                 type="button"
                 onClick={() => selectTrip(t)}
+                className="nv-reveal-in"
                 style={{
+                  ['--nv-i' as string]: Math.min(idx, 5),
                   flex: '0 0 auto',
                   minWidth: 158,
                   textAlign: 'left',
@@ -1118,7 +1121,7 @@ export const IntercityPage: React.FC = () => {
 
       {/* Confirmed E-Tickets + Driver Card (supports single or multi-seat group bookings) */}
       {confirmedTickets.length > 0 && (
-        <div style={{ display: 'grid', gap: '0.75rem' }}>
+        <div className="nv-reveal-in" style={{ display: 'grid', gap: '0.75rem' }}>
           {confirmedTickets.length > 1 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1C1917' }}>
@@ -1150,8 +1153,8 @@ export const IntercityPage: React.FC = () => {
 
       {/* Main Front Windshield Cabin UI + Paystack Checkout */}
       {activeTrip && (
-        <div className="nv-grid-2" style={{ alignItems: 'start' }}>
-          <div className="nv-card">
+        <div key={activeTrip.id} className="nv-grid-2" style={{ alignItems: 'start' }}>
+          <div className="nv-card nv-reveal-in">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>
@@ -1286,7 +1289,7 @@ export const IntercityPage: React.FC = () => {
           </div>
 
           {/* Passenger Details, Next of Kin & Paystack Checkout */}
-          <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
+          <div className="nv-card nv-reveal-in" style={{ ['--nv-i' as string]: 1, display: 'grid', gap: '0.85rem' } as React.CSSProperties}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>Who's travelling & Paystack Checkout</h3>
               <span className="nv-badge nv-badge-green">Secured by Paystack</span>
@@ -1635,7 +1638,7 @@ export const IntercityPage: React.FC = () => {
       )}
 
       {bookings.length > 0 && (
-        <div className="nv-card">
+        <div className="nv-card nv-reveal-in">
           <h3 style={{ margin: '0 0 0.75rem', color: '#1C1917' }}>My Intercity Tickets</h3>
           <div className="nv-table-wrap">
             <table className="nv-table">
