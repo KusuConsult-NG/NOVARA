@@ -282,7 +282,7 @@ const FAQ_ITEMS = [
 const SectionHeading: React.FC<{ eyebrow: string; title: string; intro?: string }> = ({ eyebrow, title, intro }) => (
   <div className="nv-section-head">
     <div className="nv-section-eyebrow">{eyebrow}</div>
-    <h2 className="nv-serif nv-section-title">{title}</h2>
+    <h2 className="nv-display nv-section-title">{title}</h2>
     {intro && <p className="nv-section-intro">{intro}</p>}
   </div>
 );
@@ -759,7 +759,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             <span className="nv-hero-tag is-light">Novara Global Group</span>
             <span className="nv-hero-tag is-amber">Abuja &amp; Jos</span>
           </div>
-          <h1 className="nv-serif nv-hero2-title">
+          <h1 className="nv-display nv-hero2-title">
             Travel between Jos, Bukuru &amp; Abuja <em>simply.</em>
           </h1>
           <p className="nv-hero2-lead">
@@ -803,14 +803,6 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           <div className="nv-board-foot">
             <BusFront size={15} /> Toyota Sienna · Peugeot 406 · 12-Seater Bus
           </div>
-        </div>
-
-        <div className="nv-corridor" aria-hidden="true">
-          <span className="nv-corridor-stop">Abuja</span>
-          <span className="nv-corridor-line is-long"><i /></span>
-          <span className="nv-corridor-stop is-hub">Jos</span>
-          <span className="nv-corridor-line"><i /></span>
-          <span className="nv-corridor-stop">Bukuru</span>
         </div>
       </section>
 
@@ -968,9 +960,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         <div className="nv-svc-list">
           {SERVICE_CARDS.map((card, idx) => (
             <Link key={card.title} to={card.to} data-reveal className="nv-svc-item" style={stagger(idx)}>
-              <span className="nv-svc-num nv-mono" aria-hidden="true">{String(idx + 1).padStart(2, '0')}</span>
               <span className="nv-svc-eyebrow">{card.eyebrow}</span>
-              <h3 className="nv-serif nv-svc-title">{card.title}</h3>
+              <h3 className="nv-svc-title">{card.title}</h3>
               <p className="nv-svc-desc">{card.desc}</p>
               <span className="nv-svc-cta">
                 {card.cta} <ChevronRight size={14} />
@@ -1149,7 +1140,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                   <Star key={s} size={13} fill="#C86D1F" color="#C86D1F" />
                 ))}
               </div>
-              <p className="nv-serif nv-story-quote">{story.quote}</p>
+              <p className="nv-story-quote">&ldquo;{story.quote}&rdquo;</p>
               <div style={{ fontSize: '0.76rem', color: '#6C635B', fontWeight: 600 }}>
                 {story.author} · <span style={{ color: '#9A4D12' }}>{story.meta}</span>
               </div>
@@ -1202,7 +1193,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', color: '#FCD34D', textTransform: 'uppercase' }}>
             Online &amp; offline booking · Abuja &amp; Jos
           </div>
-          <h2 className="nv-serif" style={{ margin: 0, fontSize: 'clamp(1.45rem, 3.4vw, 2rem)', fontWeight: 600, lineHeight: 1.2 }}>
+          <h2 className="nv-display" style={{ margin: 0, fontSize: 'clamp(1.3rem, 3vw, 1.7rem)', fontWeight: 800, lineHeight: 1.25 }}>
             Prefer to call? <a href="tel:+2349118271561" style={{ color: '#FCD34D' }}>09118271561</a>
             {' · '}
             <a href="tel:+2347066500214" style={{ color: '#FCD34D' }}>07066500214</a>
