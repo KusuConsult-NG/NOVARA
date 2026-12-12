@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft, Menu, X, Phone, MessageCircle } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -86,6 +86,19 @@ const Shell: React.FC = () => {
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname, location.search, location.hash]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const navigate = useNavigate();
 
   const handleInstallClick = async () => {
@@ -181,16 +194,28 @@ const Shell: React.FC = () => {
     return 'Novara Ride';
   })();
 
+  const isPortal = ['/admin', '/fleet', '/terminal'].some((p) => location.pathname.startsWith(p));
+
   return (
     <div>
-      <header className="nv-header">
+      <div className="nv-infobar">
+        <span className="nv-infobar-text">
+          <span className="nv-infobar-dot" aria-hidden="true" />
+          Jos–Bukuru Metro Shuttle 6:00 AM – 1:00 AM · Jos ⇄ Abuja Express
+          <a href="tel:+2349118271561" className="nv-infobar-phone">
+            <Phone size={12} /> 09118271561
+          </a>
+        </span>
+        <Link to="/manage" className="nv-infobar-link">Verify / Resume Booking</Link>
+      </div>
+      <header className={`nv-header${scrolled ? ' is-compact' : ''}`}>
         {isHome ? (
           <Link to="/" className="nv-brand">
             <img
               src="/novara-logo.jpg"
               alt="Novara Ride"
+              className="nv-brand-logo"
               style={{
-                height: 36,
                 width: 'auto',
                 objectFit: 'contain',
                 display: 'block'
@@ -257,6 +282,7 @@ const Shell: React.FC = () => {
           {user && !user.isGuest ? (
             <button
               onClick={logout}
+              className="nv-hide-mobile"
               style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2' }}
               title={`Signed in as ${user.fullName} (${formatLabel(user.role)})`}
             >
@@ -268,12 +294,73 @@ const Shell: React.FC = () => {
                 setAuthMode('login');
                 setShowAuth(true);
               }}
+              className="nv-hide-mobile"
               style={{ background: 'rgba(255,255,255,0.12)', color: '#FAF7F2', fontWeight: 600 }}
             >
               Sign in
             </button>
           )}
+
+          <button
+            type="button"
+            className="nv-menu-toggle"
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileOpen}
+            aria-controls="nv-mobile-menu"
+            onClick={() => setMobileOpen((o) => !o)}
+          >
+            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </nav>
+        {mobileOpen && (
+          <div id="nv-mobile-menu" className="nv-mobile-menu nv-reveal-in">
+            <nav aria-label="Mobile">
+              <a href="/#routes">Routes &amp; Shuttles</a>
+              <a href="/#services">Services</a>
+              <a href="/#fleet">Fleet</a>
+              <a href="/#terminals">Parks</a>
+              <Link to="/intercity">Book Jos ⇄ Abuja</Link>
+              <Link to="/charter">Charter &amp; Escort</Link>
+              <Link to="/manage" className="is-highlight">Verify / Resume Booking</Link>
+              <Link to="/help">Help</Link>
+              {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
+              {canSeeFleet && <Link to="/fleet">Fleet Portal</Link>}
+              {canSeeTerminal && <Link to="/terminal">Terminal</Link>}
+            </nav>
+            <div className="nv-mobile-menu-actions">
+              {user && !user.isGuest ? (
+                <button type="button" className="nv-btn nv-btn-outline" onClick={logout}>
+                  Sign out ({user.fullName.split(' ')[0]})
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="nv-btn nv-btn-outline"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setShowAuth(true);
+                      setMobileOpen(false);
+                    }}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    className="nv-btn nv-btn-primary"
+                    onClick={() => {
+                      setAuthMode('register');
+                      setShowAuth(true);
+                      setMobileOpen(false);
+                    }}
+                  >
+                    Create Account
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       {isOffline && (
@@ -464,49 +551,67 @@ const Shell: React.FC = () => {
         </Routes>
       </main>
 
-      <footer
-        style={{
-          maxWidth: 980,
-          margin: '1rem auto 0',
-          padding: '1.25rem 1.25rem 2rem',
-          borderTop: '1px solid rgba(28, 25, 23, 0.08)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.85rem',
-          fontSize: '0.8rem',
-          color: '#6C635B'
-        }}
-      >
-        <nav
-          aria-label="Footer"
-          style={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.1rem', paddingBottom: '0.85rem', borderBottom: '1px solid rgba(28, 25, 23, 0.08)' }}
-        >
-          <Link to="/intercity">Jos ⇄ Abuja Inter-City</Link>
-          <Link to="/intercity?trip=trip-jos-bukuru-shuttle-1">Jos–Bukuru Metro Shuttle</Link>
-          <Link to="/ride">City Ride</Link>
-          <Link to="/airport">Airport Transfers</Link>
-          <Link to="/charter">Car Hire</Link>
-          <Link to="/delivery">Parcels &amp; Logistics</Link>
-          <Link to="/manage">Verify / Resume Booking</Link>
-          <Link to="/help">Help &amp; Park Locations</Link>
-        </nav>
-        <div>
-          <strong style={{ color: '#1A1715' }}>Novara Ride</strong> · Novara Global Group
+      <footer className="nv-footer">
+        <div className="nv-footer-inner">
+          <div className="nv-footer-brand">
+            <img src="/novara-logo.jpg" alt="Novara Ride" style={{ height: 40, width: 'auto', display: 'block' }} />
+            <div className="nv-footer-eyebrow">Novara Global Group</div>
+            <p>
+              Jos ⇄ Abuja inter-city seats, the Jos–Bukuru Metro Shuttle, city rides, airport transfers, charter &amp; armed
+              escort, and parcels — booked online with QR-verified boarding.
+            </p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <div className="nv-footer-heading">Navigation</div>
+            <Link to="/intercity">Book Inter-City</Link>
+            <Link to="/intercity?trip=trip-jos-bukuru-shuttle-1">Metro Shuttle</Link>
+            <Link to="/charter">Charter &amp; Escort</Link>
+            <Link to="/manage">Verify / Resume Booking</Link>
+            <Link to="/help">Help &amp; Park Locations</Link>
+            <a href="/driver-app/">Driver App</a>
+          </nav>
+          <div>
+            <div className="nv-footer-heading">Core services</div>
+            <ul className="nv-footer-list">
+              <li><Link to="/intercity">Jos ⇄ Abuja (Sienna, 406 &amp; 12-Seater)</Link></li>
+              <li><Link to="/intercity?trip=trip-jos-bukuru-shuttle-1">Jos–Bukuru Metro Shuttle (₦200)</Link></li>
+              <li><Link to="/ride">City Ride (Jos &amp; Abuja)</Link></li>
+              <li><Link to="/airport">Abuja &amp; Jos Airport Transfers</Link></li>
+              <li><Link to="/charter">Car Hire, Escort &amp; Leasing</Link></li>
+              <li><Link to="/delivery">Parcels &amp; Logistics</Link></li>
+            </ul>
+          </div>
+          <div className="nv-footer-desk">
+            <div className="nv-footer-heading">Dispatch desk</div>
+            <a href="tel:+2349118271561" className="nv-footer-phone">09118271561</a>
+            <a href="tel:+2347066500214" className="nv-footer-phone nv-footer-phone-2">07066500214</a>
+            <div className="nv-footer-hubs">Jos Old Airport Park · Abuja Utako Terminal</div>
+            <a href="mailto:novaraglobalgrouphq@gmail.com" className="nv-footer-mail">novaraglobalgrouphq@gmail.com</a>
+            <a
+              href="https://wa.me/2349118271561?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip."
+              target="_blank"
+              rel="noreferrer"
+              className="nv-btn nv-btn-primary nv-footer-wa"
+            >
+              <MessageCircle size={16} /> WhatsApp Dispatch
+            </a>
+          </div>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', alignItems: 'center' }}>
-          <span style={{ color: '#6C635B' }}>
-            Novara Rides Line:{' '}
-            <a href="tel:+2349118271561" style={{ color: '#1A1715', fontWeight: 600 }}>09118271561</a>
-            {' · '}
-            <a href="tel:+2347066500214" style={{ color: '#1A1715', fontWeight: 600 }}>07066500214</a>
-          </span>
-          <a href="https://wa.me/2349118271561?text=Hello%20Novara%20Ride%2C%20I%20need%20help%20with%20my%20trip." target="_blank" rel="noreferrer" style={{ color: '#1A1715', fontWeight: 600 }}>WhatsApp</a>
-          <a href="mailto:novaraglobalgrouphq@gmail.com">novaraglobalgrouphq@gmail.com</a>
-          <a href="/driver-app/" style={{ color: '#C86D1F', fontWeight: 700 }}>Driver App →</a>
+        <div className="nv-footer-bottom">
+          <span>© {new Date().getFullYear()} Novara Global Group · Novara Ride. All rights reserved.</span>
+          <span>QR-verified boarding · Jos &amp; Abuja</span>
         </div>
       </footer>
+
+      {!isPortal && (
+        <a href="tel:+2349118271561" className="nv-dispatch-pill" aria-label="Call Novara dispatch on 09118271561">
+          <span className="nv-dispatch-icon"><Phone size={17} /></span>
+          <span className="nv-dispatch-text">
+            <span className="nv-dispatch-label">Call Dispatch</span>
+            <span className="nv-dispatch-number">09118271561</span>
+          </span>
+        </a>
+      )}
     </div>
   );
 };

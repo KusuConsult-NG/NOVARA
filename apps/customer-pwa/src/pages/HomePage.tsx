@@ -174,6 +174,17 @@ const CHARTER_SERVICES: Array<{ id: string; label: string }> = [
   { id: 'logistics_dispatch', label: 'Logistics & dispatch vehicle' }
 ];
 
+const TICKER_ITEMS = [
+  'Jos ⇄ Abuja · Sienna · 406 · 12-Seater',
+  'Jos–Bukuru Metro Shuttle · ₦200',
+  'Abuja & Jos Airport Pickup',
+  'City Ride Doorstep Pickup',
+  'Armed / Trained Escort',
+  'Car Hire & Corporate Leasing',
+  'Parcels & Logistics',
+  'Call 09118271561'
+];
+
 const SERVICE_CARDS: Array<{ eyebrow: string; title: string; desc: string; cta: string; to: string }> = [
   {
     eyebrow: 'City shuttles',
@@ -778,6 +789,22 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         })}
       </section>
 
+      {/* Scrolling services ticker */}
+      <div className="nv-ticker" aria-label="Novara services">
+        <div className="nv-ticker-track">
+          {[0, 1].map((copy) => (
+            <div key={copy} className="nv-ticker-group" aria-hidden={copy === 1}>
+              {TICKER_ITEMS.map((item, idx) => (
+                <span key={item} className="nv-ticker-item">
+                  <span className={`nv-ticker-dot nv-ticker-dot-${idx % 3}`} />
+                  {item}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Understated Human Utility Row */}
       <section
         style={{
@@ -846,7 +873,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           {filteredRoutes.map((r, idx) => (
             <div
               key={r.id}
-              className="nv-card nv-reveal-in"
+              className="nv-card nv-reveal-in nv-route-card"
               style={{ ...stagger(idx), padding: '1rem 1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem' }}
             >
               <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
@@ -857,7 +884,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                   <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#6C635B' }}>{r.tier}</span>
                 </div>
                 <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#1A1715' }}>
-                  {r.from} <span style={{ color: '#C86D1F' }}>→</span> {r.to}
+                  {r.from} <span className="nv-route-arrow">→</span> {r.to}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: '#6C635B' }}>
                   {r.duration} · {r.hours}
@@ -867,10 +894,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#6C635B', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{r.fareUnit}</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1A1715' }}>{r.fare}</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1A1715', fontVariantNumeric: 'tabular-nums' }}>{r.fare}</div>
                 </div>
-                <Link to={r.toUrl} className="nv-btn nv-btn-navy" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
-                  {r.id === 'r-city-ride' ? 'Book Ride' : 'Book Seat'} <ChevronRight size={15} />
+                <Link to={r.toUrl} className="nv-btn nv-btn-navy nv-route-btn" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
+                  {r.id === 'r-city-ride' ? 'Book Ride' : 'Book Seat'} <ChevronRight size={15} className="nv-route-btn-icon" />
                 </Link>
               </div>
             </div>
