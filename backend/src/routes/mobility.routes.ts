@@ -10,6 +10,15 @@ import { lookupFlightInfo } from '../modules/dispatch/queue.service.js';
 import { initializeCheckout, verifyTransaction } from '../modules/payments/gateway.service.js';
 import { TERMINAL_COORDS, resolvePostalCode, matchStreetToPostal } from '../modules/mobility/postalCodes.js';
 
+
+/** Compare Nigerian phone numbers by their last 10 digits (handles 0803…, +234 803…, 234803…). */
+function samePhone(a: string | null | undefined, b: string | null | undefined): boolean {
+  const norm = (v: string | null | undefined) => String(v || '').replace(/\D/g, '').slice(-10);
+  const na = norm(a);
+  const nb = norm(b);
+  return na.length === 10 && na === nb;
+}
+
 export function createMobilityRouter(): Router {
   const router = Router();
 
@@ -34,7 +43,7 @@ export function createMobilityRouter(): Router {
                 u.full_name AS driver_name,
                 u.phone AS driver_phone,
                 COALESCE(dp.rating_avg, 4.9) AS driver_rating,
-                v.plate_number AS vehicle_plate,
+                COALESCE(t.plate_number, v.plate_number) AS vehicle_plate,
                 v.color AS vehicle_color
          FROM intercity_trips t
          LEFT JOIN users u ON u.id = t.driver_user_id
@@ -94,8 +103,8 @@ export function createMobilityRouter(): Router {
       travelInsurance: z.boolean().optional(),
       extraLuggage: z.boolean().optional(),
       promoCode: z.string().optional(),
-      seatNumber: z.number().int().min(1).max(18).optional(),
-      seatNumbers: z.array(z.number().int().min(1).max(18)).min(1).max(12).optional(),
+      seatNumber: z.number().int().min(1).max(30).optional(),
+      seatNumbers: z.array(z.number().int().min(1).max(30)).min(1).max(24).optional(),
       passengers: z
         .array(
           z.object({
@@ -124,7 +133,7 @@ export function createMobilityRouter(): Router {
     const db = getDb();
     const trip = db
       .prepare(
-        `SELECT t.*, u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, v.plate_number AS vehicle_plate
+        `SELECT t.*, u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, COALESCE(t.plate_number, v.plate_number) AS vehicle_plate
          FROM intercity_trips t
          LEFT JOIN users u ON u.id = t.driver_user_id
          LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_user_id
@@ -325,7 +334,7 @@ export function createMobilityRouter(): Router {
     const bookings = db
       .prepare(
         `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type,
-                u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, v.plate_number AS vehicle_plate
+                u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, COALESCE(t.plate_number, v.plate_number) AS vehicle_plate
          FROM intercity_bookings b
          JOIN intercity_trips t ON t.id = b.trip_id
          LEFT JOIN users u ON u.id = t.driver_user_id
@@ -366,7 +375,7 @@ export function createMobilityRouter(): Router {
     const booking = db
       .prepare(
         `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type, t.total_seats,
-                u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, v.plate_number AS vehicle_plate
+                u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, COALESCE(t.plate_number, v.plate_number) AS vehicle_plate
          FROM intercity_bookings b
          JOIN intercity_trips t ON t.id = b.trip_id
          LEFT JOIN users u ON u.id = t.driver_user_id
@@ -378,6 +387,12 @@ export function createMobilityRouter(): Router {
 
     if (!booking) {
       res.status(404).json({ error: `No booking found for reference ${ref}` });
+      return;
+    }
+    // Verify / Resume Booking: when a phone number is given it must match the passenger on the booking
+    const lookupPhone = String(req.query.phone || '').trim();
+    if (lookupPhone && booking.passenger_phone && !samePhone(lookupPhone, String(booking.passenger_phone))) {
+      res.status(404).json({ error: `No booking found for reference ${ref} with that phone number` });
       return;
     }
 
@@ -458,6 +473,61 @@ export function createMobilityRouter(): Router {
     res.json({ cancelled: true, refundAmountNgn: refundAmount, refundStatus: 'approved', booking: updated });
   });
 
+  // Resume Booking: re-open Paystack checkout for a booking that was reserved but never paid
+  router.post('/intercity/bookings/:id/resume-payment', async (req, res) => {
+    const schema = z.object({ phone: z.string().optional(), callbackUrl: z.string().url().optional() });
+    const parsed = schema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid resume payment request' });
+      return;
+    }
+    const db = getDb();
+    const booking = db.prepare('SELECT * FROM intercity_bookings WHERE id = ?').get(req.params.id) as
+      | { id: string; payment_status: string; payment_reference: string | null; passenger_phone: string | null; passenger_email: string | null; passenger_name: string; customer_user_id: string; itinerary_id: string | null; trip_id: string }
+      | undefined;
+    if (!booking) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+    if (booking.passenger_phone && !samePhone(parsed.data.phone, booking.passenger_phone)) {
+      res.status(403).json({ error: 'Enter the passenger phone number used for this booking to resume payment' });
+      return;
+    }
+    if (!['pending_payment', 'reserved_terminal'].includes(booking.payment_status)) {
+      res.status(409).json({ error: `This booking is already ${booking.payment_status.replace(/_/g, ' ')} — nothing to pay` });
+      return;
+    }
+    const group = (
+      booking.payment_reference
+        ? db.prepare("SELECT id, fare_ngn, seat_number FROM intercity_bookings WHERE payment_reference = ? AND payment_status != 'cancelled'").all(booking.payment_reference)
+        : db.prepare('SELECT id, fare_ngn, seat_number FROM intercity_bookings WHERE id = ?').all(booking.id)
+    ) as Array<{ id: string; fare_ngn: number; seat_number: number }>;
+    let amountNgn = group.reduce((sum, b) => sum + Number(b.fare_ngn || 0), 0);
+    if (booking.itinerary_id) {
+      const pickup = db
+        .prepare("SELECT estimated_fare_ngn FROM rides WHERE metadata_json LIKE ? AND status != 'cancelled'")
+        .get(`%"itineraryId":"${booking.itinerary_id}"%`) as { estimated_fare_ngn: number } | undefined;
+      if (pickup) amountNgn += Number(pickup.estimated_fare_ngn || 0);
+    }
+    const payer = db.prepare('SELECT email FROM users WHERE id = ?').get(booking.customer_user_id) as { email: string } | undefined;
+    const email = booking.passenger_email || payer?.email || 'guest@novararide.ng';
+    const newRef = `NV-IC-${booking.id.slice(0, 8).toUpperCase()}-${Date.now()}`;
+    try {
+      const checkout = await initializeCheckout({
+        email,
+        amountNgn,
+        reference: newRef,
+        callbackUrl: parsed.data.callbackUrl,
+        metadata: { intercityBookingId: booking.id, itineraryId: booking.itinerary_id, tripId: booking.trip_id, resumed: true, seatNumbers: group.map((g) => g.seat_number) }
+      });
+      const setRef = db.prepare("UPDATE intercity_bookings SET payment_reference = ?, payment_status = 'pending_payment' WHERE id = ?");
+      for (const g of group) setRef.run(checkout.reference, g.id);
+      res.json({ authorizationUrl: checkout.authorizationUrl, reference: checkout.reference, mode: checkout.mode, amountNgn, seatNumbers: group.map((g) => g.seat_number) });
+    } catch (err) {
+      res.status(502).json({ error: `Paystack initialization error: ${(err as Error).message}` });
+    }
+  });
+
   router.post('/intercity/verify-payment', optionalAuth, async (req, res) => {
     const reference = String(req.body?.reference || '').trim();
     if (!reference) {
@@ -478,7 +548,7 @@ export function createMobilityRouter(): Router {
       const updatedList = db
         .prepare(
           `SELECT b.*, t.route_name, t.origin_city, t.origin_terminal, t.destination_city, t.destination_terminal, t.departure_time, t.vehicle_type,
-                  u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, v.plate_number AS vehicle_plate
+                  u.full_name AS driver_name, u.phone AS driver_phone, COALESCE(dp.rating_avg, 4.9) AS driver_rating, COALESCE(t.plate_number, v.plate_number) AS vehicle_plate
            FROM intercity_bookings b
            JOIN intercity_trips t ON t.id = b.trip_id
            LEFT JOIN users u ON u.id = t.driver_user_id
@@ -598,7 +668,16 @@ export function createMobilityRouter(): Router {
       tripDate: z.string().min(8),
       durationHours: z.number().int().min(1).default(4),
       passengers: z.number().int().min(1).default(4),
-      notes: z.string().optional()
+      notes: z.string().optional(),
+      contactName: z.string().optional(),
+      contactPhone: z.string().optional(),
+      contactEmail: z.string().email().optional().or(z.literal('')),
+      serviceType: z
+        .enum(['car_hire', 'airport_pickup', 'armed_escort', 'corporate_leasing', 'logistics_dispatch'])
+        .default('car_hire'),
+      departureTime: z.string().optional(),
+      returnDate: z.string().optional(),
+      armedEscort: z.boolean().optional()
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -609,9 +688,28 @@ export function createMobilityRouter(): Router {
     const id = uuid();
     const d = parsed.data;
     db.prepare(
-      `INSERT INTO charter_requests (id, customer_user_id, city, vehicle_type, pickup_address, destination_address, trip_date, duration_hours, passengers, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested')`
-    ).run(id, req.user!.id, d.city, d.vehicleType, d.pickupAddress, d.destinationAddress, d.tripDate, d.durationHours, d.passengers, d.notes || null);
+      `INSERT INTO charter_requests (id, customer_user_id, city, vehicle_type, pickup_address, destination_address, trip_date, duration_hours, passengers, notes, status,
+         contact_name, contact_phone, contact_email, service_type, departure_time, return_date, armed_escort)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      req.user!.id,
+      d.city,
+      d.vehicleType,
+      d.pickupAddress,
+      d.destinationAddress,
+      d.tripDate,
+      d.durationHours,
+      d.passengers,
+      d.notes || null,
+      d.contactName || null,
+      d.contactPhone || null,
+      d.contactEmail || null,
+      d.serviceType,
+      d.departureTime || null,
+      d.returnDate || null,
+      d.armedEscort || d.serviceType === 'armed_escort' ? 1 : 0
+    );
     res.status(201).json({
       charter: db.prepare('SELECT * FROM charter_requests WHERE id = ?').get(id),
       ...(req.autoGuestToken ? { guestToken: req.autoGuestToken, guestUser: req.user } : {})

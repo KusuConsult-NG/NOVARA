@@ -6,6 +6,18 @@ import { formatDateTime, formatLabel } from '../format';
 import { NovaraMap } from '../components/NovaraMap';
 import { ETicketCard, TicketBooking } from '../components/ETicketCard';
 import { DOORSTEP_RATE_PER_KM, POSTAL_AREAS, TERMINAL_COORDS, calcRoadKm, resolvePostalCode, matchStreetToPostal, suggestAreas } from '../postalCodes';
+import {
+  TERMINALS,
+  VEHICLE_CLASSES,
+  VehicleFilterKey,
+  getRouteDuration,
+  getShortVehicleName,
+  getVehicleAmenities as getClassAmenities,
+  isWithinStateTrip,
+  matchVehicleKey,
+  terminalLabel,
+  vehicleKeyFromType
+} from '../network';
 
 interface IntercityTrip {
   id: string;
@@ -149,7 +161,43 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
       }
     ];
   }
-  // Fallback for any other custom vehicle capacity
+  // Shuttle Bus 14-Seater (14 passengers + driver): front pair, then 4 rows of 3
+  if (totalSeats === 14) {
+    const rows14: CabinRow[] = [
+      { label: 'Front Row', cols: 3, cells: [{ kind: 'driver' }, { kind: 'seat', seatNum: 1 }, { kind: 'seat', seatNum: 2 }] }
+    ];
+    for (let r = 0; r < 4; r += 1) {
+      const first = 3 + r * 3;
+      rows14.push({
+        label: r === 3 ? 'Rear Row' : `Row ${r + 2}`,
+        cols: 3,
+        cells: [{ kind: 'seat', seatNum: first }, { kind: 'seat', seatNum: first + 1 }, { kind: 'seat', seatNum: first + 2 }]
+      });
+    }
+    return rows14;
+  }
+  // VIP Coaster 24-Seater (24 passengers + driver): 2 + aisle + 2 across 6 rows
+  if (totalSeats === 24) {
+    const rows24: CabinRow[] = [
+      { label: 'Cockpit', cols: 5, cells: [{ kind: 'driver' }, { kind: 'gap', label: 'Console' }, { kind: 'gap', label: 'Aisle' }, { kind: 'gap', label: 'Door' }, { kind: 'gap', label: 'Door' }] }
+    ];
+    for (let r = 0; r < 6; r += 1) {
+      const first = 1 + r * 4;
+      rows24.push({
+        label: r === 5 ? 'Rear Row' : `Row ${r + 1}`,
+        cols: 5,
+        cells: [
+          { kind: 'seat', seatNum: first },
+          { kind: 'seat', seatNum: first + 1 },
+          { kind: 'gap', label: 'Aisle' },
+          { kind: 'seat', seatNum: first + 2 },
+          { kind: 'seat', seatNum: first + 3 }
+        ]
+      });
+    }
+    return rows24;
+  }
+  // Fallback for any other custom vehicle capacity (e.g. G-Wagon SUV 4 + driver)
   const rows: CabinRow[] = [
     { label: 'Front Cabin', cols: 3, cells: [{ kind: 'driver' }, { kind: 'gap', label: 'Console' }, { kind: 'seat', seatNum: 1 }] }
   ];
@@ -163,23 +211,6 @@ function buildCabinRows(totalSeats: number): CabinRow[] {
     rowIdx += 1;
   }
   return rows;
-}
-
-function matchVehicleKey(vehicleType: string, filterKey: string): boolean {
-  if (!filterKey || filterKey === 'all') return true;
-  const vt = vehicleType.toLowerCase();
-  if (filterKey === 'sienna') return vt.includes('sienna');
-  if (filterKey === 'bus12') return vt.includes('12') || vt.includes('bus');
-  if (filterKey === 'peugeot406') return vt.includes('406') || vt.includes('peugeot');
-  return true;
-}
-
-function vehicleKeyFromType(vehicleType: string): 'sienna' | 'bus12' | 'peugeot406' | 'all' {
-  const vt = vehicleType.toLowerCase();
-  if (vt.includes('sienna')) return 'sienna';
-  if (vt.includes('12') || vt.includes('bus')) return 'bus12';
-  if (vt.includes('406') || vt.includes('peugeot')) return 'peugeot406';
-  return 'all';
 }
 
 function isShuttleTripId(id: string): boolean {
@@ -201,28 +232,12 @@ function getTimeBucket(iso: string): 'morning' | 'afternoon' | 'evening' {
   return 'evening';
 }
 
-function getVehicleAmenities(vehicleType: string): string[] {
-  const vt = vehicleType.toLowerCase();
-  if (vt.includes('406') || vt.includes('peugeot')) return ['A/C', 'Extra Legroom', 'USB', 'GPS'];
-  if (vt.includes('sienna')) return ['A/C', 'USB', 'GPS', 'Luggage Bay'];
-  if (vt.includes('12') || vt.includes('bus')) return ['A/C', 'GPS', 'Luggage', '5+ Group 5% Off'];
-  return ['Fixed ₦200', 'GPS', 'Instant QR'];
+function getVehicleAmenities(trip: IntercityTrip): string[] {
+  return getClassAmenities(trip.vehicle_type, Number(trip.fare_ngn));
 }
 
 function getTripDurationLabel(trip: IntercityTrip): string {
-  if (isShuttleTripId(trip.id)) return '~25 mins';
-  const vt = trip.vehicle_type.toLowerCase();
-  if (vt.includes('406')) return '~3h 35m';
-  if (vt.includes('sienna')) return '~3h 45m';
-  return '~4h 00m';
-}
-
-function getShortVehicleName(vehicleType: string): string {
-  const vt = vehicleType.toLowerCase();
-  if (vt.includes('406') || vt.includes('peugeot')) return 'Peugeot 406';
-  if (vt.includes('sienna')) return 'Sienna';
-  if (vt.includes('12') || vt.includes('bus')) return '12-Seater Bus';
-  return 'Shuttle';
+  return getRouteDuration(trip);
 }
 
 export const IntercityPage: React.FC = () => {
@@ -236,11 +251,12 @@ export const IntercityPage: React.FC = () => {
   const [timeFilter, setTimeFilter] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
   const [selectedReturnTripId, setSelectedReturnTripId] = useState<string>('');
   const [bankTransferRef, setBankTransferRef] = useState('');
-  const [routeFilter, setRouteFilter] = useState<'all' | 'Jos' | 'Abuja'>(
-    initialFrom === 'Jos' || initialFrom === 'Abuja' ? initialFrom : 'all'
-  );
-  const [vehicleFilter, setVehicleFilter] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>(
-    initialVehicle === 'sienna' || initialVehicle === 'bus12' || initialVehicle === 'peugeot406' ? initialVehicle : 'all'
+  const [routeFilter, setRouteFilter] = useState<string>(initialFrom || 'all');
+  const [toCityFilter, setToCityFilter] = useState<string>(searchParams.get('to') || 'all');
+  const [originTerminalFilter, setOriginTerminalFilter] = useState<string>(searchParams.get('originTerminal') || '');
+  const [destTerminalFilter, setDestTerminalFilter] = useState<string>(searchParams.get('destTerminal') || '');
+  const [vehicleFilter, setVehicleFilter] = useState<VehicleFilterKey>(
+    VEHICLE_CLASSES.some((v) => v.key === initialVehicle) ? (initialVehicle as VehicleFilterKey) : 'all'
   );
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
   const [bookings, setBookings] = useState<TicketBooking[]>([]);
@@ -283,6 +299,30 @@ export const IntercityPage: React.FC = () => {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
+  // Search scope: within-state (city shuttles, park pickups, airport rides) or interstate corridors,
+  // narrowed by origin city, destination city and exact pickup / drop-off terminals.
+  const scopeTrips = (
+    all: IntercityTrip[],
+    f: { from: string; to: string; originTerminal: string; destTerminal: string }
+  ): { scoped: IntercityTrip[]; exactStops: boolean; withinScope: boolean; base: IntercityTrip[] } => {
+    const tripParamId = searchParams.get('trip') || '';
+    const tripParamTrip = all.find((t) => t.id === tripParamId);
+    const withinScope =
+      searchParams.get('scope') === 'within' || isShuttleTripId(tripParamId) || (tripParamTrip ? isWithinStateTrip(tripParamTrip) : false);
+    const originTerminal = f.originTerminal || (withinScope && tripParamTrip ? tripParamTrip.origin_terminal : '');
+    const destTerminal = f.destTerminal || (withinScope && tripParamTrip ? tripParamTrip.destination_terminal : '');
+    const base = all.filter((t) => (withinScope ? isWithinStateTrip(t) : !isWithinStateTrip(t)));
+    const cityScoped = base.filter(
+      (t) => (f.from === 'all' || t.origin_city === f.from) && (withinScope || f.to === 'all' || t.destination_city === f.to)
+    );
+    const exact = cityScoped.filter(
+      (t) => (!originTerminal || t.origin_terminal === originTerminal) && (!destTerminal || t.destination_terminal === destTerminal)
+    );
+    if (exact.length > 0) return { scoped: exact, exactStops: true, withinScope, base };
+    // Interstate: same city pair but a different terminal still gets you there
+    return { scoped: cityScoped, exactStops: !originTerminal && !destTerminal, withinScope, base };
+  };
+
   const computeAvailableSeats = (trip: IntercityTrip): number[] => {
     if (Array.isArray(trip.available_seat_numbers)) {
       return trip.available_seat_numbers;
@@ -312,11 +352,13 @@ export const IntercityPage: React.FC = () => {
         if (pickupAddrParam) {
           setPickupAddress(pickupAddrParam);
         }
-        const shuttleMode = isShuttleTripId(tripParam || '');
-        const scopedTrips = t.trips.filter((tr) =>
-          shuttleMode ? isShuttleTripId(tr.id) : !isShuttleTripId(tr.id)
-        );
-        const pool = scopedTrips.length > 0 ? scopedTrips : t.trips;
+        const scope = scopeTrips(t.trips, {
+          from: fromParam || routeFilter,
+          to: toCityFilter,
+          originTerminal: originTerminalFilter,
+          destTerminal: destTerminalFilter
+        });
+        const pool = scope.scoped.length > 0 ? scope.scoped : scope.base.length > 0 ? scope.base : t.trips;
         const paxParam = Math.max(1, Math.min(12, Number(searchParams.get('pax') || 1)));
         const targetId = preferredTripId || tripParam || selectedTripId;
         const activeFrom = fromParam || (routeFilter !== 'all' ? routeFilter : null);
@@ -418,7 +460,7 @@ export const IntercityPage: React.FC = () => {
     const defaultArea = resolvedPostal || POSTAL_AREAS.find((a) => a.city === cityKey) || POSTAL_AREAS[0];
     setPickupCoords({ lat: defaultArea.lat, lng: defaultArea.lng });
 
-    if (syncUrl && !isShuttleTripId(trip.id)) {
+    if (syncUrl && !isWithinStateTrip(trip)) {
       const nextVehicle = vehicleKeyFromType(trip.vehicle_type);
       setVehicleFilter(nextVehicle);
       const nextParams = new URLSearchParams(searchParams);
@@ -428,22 +470,38 @@ export const IntercityPage: React.FC = () => {
     }
   };
 
-  const handleFilterChange = (nextRoute: 'all' | 'Jos' | 'Abuja', nextVehicle: 'all' | 'sienna' | 'bus12' | 'peugeot406') => {
+  const handleFilterChange = (
+    nextRoute: string,
+    nextVehicle: VehicleFilterKey,
+    stops: { to?: string; originTerminal?: string; destTerminal?: string } = {}
+  ) => {
+    const nextTo = stops.to ?? toCityFilter;
+    const nextOriginTerminal = stops.originTerminal ?? originTerminalFilter;
+    const nextDestTerminal = stops.destTerminal ?? destTerminalFilter;
     setRouteFilter(nextRoute);
     setVehicleFilter(nextVehicle);
+    setToCityFilter(nextTo);
+    setOriginTerminalFilter(nextOriginTerminal);
+    setDestTerminalFilter(nextDestTerminal);
     const nextParams = new URLSearchParams(searchParams);
-    if (nextRoute === 'all') nextParams.delete('from');
-    else nextParams.set('from', nextRoute);
-    if (nextVehicle === 'all') nextParams.delete('vehicle');
-    else nextParams.set('vehicle', nextVehicle);
+    const setOrDelete = (key: string, value: string, empty: string) => {
+      if (!value || value === empty) nextParams.delete(key);
+      else nextParams.set(key, value);
+    };
+    setOrDelete('from', nextRoute, 'all');
+    setOrDelete('to', nextTo, 'all');
+    setOrDelete('vehicle', nextVehicle, 'all');
+    setOrDelete('originTerminal', nextOriginTerminal, '');
+    setOrDelete('destTerminal', nextDestTerminal, '');
+    if (stops.originTerminal !== undefined || stops.destTerminal !== undefined) nextParams.delete('trip');
     setSearchParams(nextParams, { replace: true });
 
-    const candidates = trips.filter(
-      (t) =>
-        !isShuttleTripId(t.id) &&
-        (nextRoute === 'all' || t.origin_city === nextRoute) &&
-        matchVehicleKey(t.vehicle_type, nextVehicle)
-    );
+    const candidates = scopeTrips(trips, {
+      from: nextRoute,
+      to: nextTo,
+      originTerminal: nextOriginTerminal,
+      destTerminal: nextDestTerminal
+    }).scoped.filter((t) => matchVehicleKey(t.vehicle_type, nextVehicle));
     if (candidates.length > 0) {
       selectTrip(candidates[0], false);
     }
@@ -478,14 +536,32 @@ export const IntercityPage: React.FC = () => {
     });
   };
 
-  const isShuttleOnly = isShuttleTripId(searchParams.get('trip') || '');
-  const baseScopedTrips = trips.filter((t) =>
-    isShuttleOnly ? isShuttleTripId(t.id) : !isShuttleTripId(t.id)
-  );
+  const tripScope = scopeTrips(trips, {
+    from: routeFilter,
+    to: toCityFilter,
+    originTerminal: originTerminalFilter,
+    destTerminal: destTerminalFilter
+  });
+  const isShuttleOnly = tripScope.withinScope;
+  const baseScopedTrips = tripScope.base;
   // Keep all vehicles on the chosen route visible so users can easily switch to an alternative car
-  const routeScopedTrips = isShuttleOnly
-    ? baseScopedTrips
-    : baseScopedTrips.filter((t) => routeFilter === 'all' || t.origin_city === routeFilter);
+  const routeScopedTrips = tripScope.scoped;
+  const scopeCity = routeFilter !== 'all' ? routeFilter : routeScopedTrips[0]?.origin_city || 'Jos';
+  const withinStops = TERMINALS.filter((tm) => tm.city === scopeCity);
+  const interstateOrigins = Array.from(new Set(baseScopedTrips.map((t) => t.origin_city)));
+  const interstateDestinations = Array.from(
+    new Set(baseScopedTrips.filter((t) => routeFilter === 'all' || t.origin_city === routeFilter).map((t) => t.destination_city))
+  );
+  const vehicleOptions = VEHICLE_CLASSES.filter((v) => routeScopedTrips.some((t) => vehicleKeyFromType(t.vehicle_type) === v.key));
+  const routeHeading = isShuttleOnly
+    ? routeScopedTrips.length > 0 && tripScope.exactStops && (originTerminalFilter || destTerminalFilter || searchParams.get('trip'))
+      ? `${terminalLabel(routeScopedTrips[0].origin_terminal)} → ${terminalLabel(routeScopedTrips[0].destination_terminal)}`
+      : `${scopeCity} City Shuttles, Park Pickups & Airport Rides`
+    : routeFilter !== 'all' && toCityFilter !== 'all'
+      ? `${routeFilter} → ${toCityFilter} Departures`
+      : routeFilter !== 'all'
+        ? `Departures from ${routeFilter}`
+        : 'Inter-City Departures';
   const timeScopedTrips = routeScopedTrips.filter((t) => timeFilter === 'all' || getTimeBucket(t.departure_time) === timeFilter);
   const unsortedDisplayTrips =
     timeScopedTrips.length > 0 ? timeScopedTrips : routeScopedTrips.length > 0 ? routeScopedTrips : baseScopedTrips;
@@ -499,7 +575,9 @@ export const IntercityPage: React.FC = () => {
     : unsortedDisplayTrips;
   const returnLegOptions =
     isReturnMode && activeTrip && !isShuttleOnly
-      ? trips.filter((t) => !isShuttleTripId(t.id) && t.origin_city === activeTrip.destination_city)
+      ? trips.filter(
+          (t) => !isWithinStateTrip(t) && t.origin_city === activeTrip.destination_city && t.destination_city === activeTrip.origin_city
+        )
       : [];
   const activeReturnTrip =
     returnLegOptions.find((t) => t.id === selectedReturnTripId) || returnLegOptions[0] || null;
@@ -764,7 +842,7 @@ export const IntercityPage: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Bus size={20} color="#D97706" />
             <h2 style={{ margin: 0, fontSize: '1.15rem', color: '#1C1917' }}>
-              {isShuttleOnly ? 'Jos–Bukuru Metro Shuttle (₦200 / drop)' : 'Jos ⇄ Abuja Inter-City Departures'}
+              {routeHeading}
             </h2>
           </div>
           <span className="nv-badge nv-badge-amber">No account required</span>
@@ -798,45 +876,114 @@ export const IntercityPage: React.FC = () => {
               {tf.label}
             </button>
           ))}
-          {!isShuttleOnly && (
-            <>
-              <select
-                className="nv-select"
-                style={{ maxWidth: 210, minHeight: 38, height: 38, padding: '0.35rem 2.1rem 0.35rem 0.75rem', fontSize: '0.82rem' }}
-                value={routeFilter}
-                onChange={(e) => handleFilterChange(e.target.value as 'all' | 'Jos' | 'Abuja', vehicleFilter)}
-              >
-                <option value="all">All routes (Jos ⇄ Abuja)</option>
-                <option value="Jos">Jos (Old Airport) → Abuja</option>
-                <option value="Abuja">Abuja (Utako) → Jos</option>
-              </select>
-              <select
-                className="nv-select"
-                style={{ maxWidth: 220, minHeight: 38, height: 38, padding: '0.35rem 2.1rem 0.35rem 0.75rem', fontSize: '0.82rem' }}
-                value={vehicleFilter}
-                onChange={(e) => handleFilterChange(routeFilter, e.target.value as 'all' | 'sienna' | 'bus12' | 'peugeot406')}
-              >
-                <option value="all">All vehicles</option>
-                <option value="sienna">Toyota Sienna (5-Seater)</option>
-                <option value="bus12">12-Seater Bus</option>
-                <option value="peugeot406">Peugeot 406 (3-Seater)</option>
-              </select>
-              {(routeFilter !== 'all' || vehicleFilter !== 'all' || timeFilter !== 'all') && (
-                <button
-                  type="button"
-                  className="nv-btn nv-btn-outline"
-                  style={{ minHeight: 36, padding: '0.3rem 0.78rem', fontSize: '0.76rem' }}
-                  onClick={() => {
-                    setTimeFilter('all');
-                    handleFilterChange('all', 'all');
-                  }}
+          {(() => {
+            const selectStyle: React.CSSProperties = { maxWidth: 230, minHeight: 38, height: 38, padding: '0.35rem 2.1rem 0.35rem 0.75rem', fontSize: '0.82rem' };
+            const hasFilters =
+              routeFilter !== 'all' || toCityFilter !== 'all' || vehicleFilter !== 'all' || timeFilter !== 'all' || !!originTerminalFilter || !!destTerminalFilter;
+            return (
+              <>
+                {isShuttleOnly ? (
+                  <>
+                    <select
+                      className="nv-select"
+                      style={selectStyle}
+                      aria-label="City"
+                      value={scopeCity}
+                      onChange={(e) => handleFilterChange(e.target.value, 'all', { originTerminal: '', destTerminal: '' })}
+                    >
+                      <option value="Jos">Jos (Plateau State)</option>
+                      <option value="Abuja">Abuja (FCT)</option>
+                    </select>
+                    <select
+                      className="nv-select"
+                      style={selectStyle}
+                      aria-label="Pick-up stop"
+                      value={originTerminalFilter}
+                      onChange={(e) => handleFilterChange(scopeCity, vehicleFilter, { originTerminal: e.target.value })}
+                    >
+                      <option value="">Any pick-up stop</option>
+                      {withinStops.map((tm) => (
+                        <option key={tm.name} value={tm.name}>From: {tm.short}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="nv-select"
+                      style={selectStyle}
+                      aria-label="Drop-off stop"
+                      value={destTerminalFilter}
+                      onChange={(e) => handleFilterChange(scopeCity, vehicleFilter, { destTerminal: e.target.value })}
+                    >
+                      <option value="">Any drop-off stop</option>
+                      {withinStops.map((tm) => (
+                        <option key={tm.name} value={tm.name}>To: {tm.short}</option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  <>
+                    <select
+                      className="nv-select"
+                      style={selectStyle}
+                      aria-label="Travelling from"
+                      value={routeFilter}
+                      onChange={(e) => handleFilterChange(e.target.value, vehicleFilter, { to: 'all', originTerminal: '', destTerminal: '' })}
+                    >
+                      <option value="all">From: any city</option>
+                      {interstateOrigins.map((c) => (
+                        <option key={c} value={c}>From: {c}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="nv-select"
+                      style={selectStyle}
+                      aria-label="Destination"
+                      value={toCityFilter}
+                      onChange={(e) => handleFilterChange(routeFilter, vehicleFilter, { to: e.target.value, destTerminal: '' })}
+                    >
+                      <option value="all">To: any destination</option>
+                      {interstateDestinations.map((c) => (
+                        <option key={c} value={c}>To: {c}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                <select
+                  className="nv-select"
+                  style={selectStyle}
+                  aria-label="Vehicle class"
+                  value={vehicleFilter}
+                  onChange={(e) => handleFilterChange(routeFilter, e.target.value as VehicleFilterKey)}
                 >
-                  Reset filters
-                </button>
-              )}
-            </>
-          )}
+                  <option value="all">All vehicles</option>
+                  {vehicleOptions.map((v) => (
+                    <option key={v.key} value={v.key}>
+                      {v.name} ({v.seats} seats)
+                    </option>
+                  ))}
+                </select>
+                {hasFilters && (
+                  <button
+                    type="button"
+                    className="nv-btn nv-btn-outline"
+                    style={{ minHeight: 36, padding: '0.3rem 0.78rem', fontSize: '0.76rem' }}
+                    onClick={() => {
+                      setTimeFilter('all');
+                      handleFilterChange('all', 'all', { to: 'all', originTerminal: '', destTerminal: '' });
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
+
+        {!tripScope.exactStops && (originTerminalFilter || destTerminalFilter) && (
+          <div className="nv-banner nv-banner-warn" style={{ marginBottom: '0.75rem' }}>
+            No direct departures between those exact stops — showing all {routeScopedTrips.length} departures on this {isShuttleOnly ? 'city network' : 'corridor'}.
+          </div>
+        )}
 
         <div
           style={{
@@ -880,7 +1027,10 @@ export const IntercityPage: React.FC = () => {
                   </span>
                 </div>
                 <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#292524', whiteSpace: 'nowrap' }}>
-                  {getShortVehicleName(t.vehicle_type)} · {t.origin_city} → {t.destination_city}
+                  {getShortVehicleName(t.vehicle_type)} ·{' '}
+                  {isWithinStateTrip(t)
+                    ? `${terminalLabel(t.origin_terminal)} → ${terminalLabel(t.destination_terminal)}`
+                    : `${t.origin_city} → ${t.destination_city}`}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#6B6258' }}>
                   <strong style={{ color: openSeats.length > 0 ? '#B45309' : '#D6455D' }}>
@@ -915,7 +1065,7 @@ export const IntercityPage: React.FC = () => {
               {getTripDurationLabel(activeTrip)} · {activeTrip.vehicle_plate || 'NOV-001'}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {getVehicleAmenities(activeTrip.vehicle_type).map((a) => (
+              {getVehicleAmenities(activeTrip).map((a) => (
                 <span
                   key={a}
                   style={{
@@ -1864,38 +2014,96 @@ export const DeliveryPage: React.FC = () => {
   );
 };
 
-const CHARTER_VEHICLE_BY_PARAM: Record<string, string> = {
-  sienna: 'Toyota Sienna (5 + Driver)',
-  shuttle: '7-Seater Metro Shuttle (7 + Driver)',
-  bus12: '12-Seater Bus (12 + Driver)',
-  peugeot406: 'Peugeot 406 (3 + Driver)'
+const CHARTER_SERVICE_OPTIONS: Array<{ id: CharterServiceType; label: string; hint: string }> = [
+  { id: 'car_hire', label: 'Car rental with driver', hint: 'Hourly or daily hire with a vetted Novara chauffeur.' },
+  { id: 'airport_pickup', label: 'Airport pickup / VIP transfer', hint: 'Meet & greet at ABV or Jos Yakubu Gowon Airport.' },
+  { id: 'armed_escort', label: 'Armed escort / VIP security', hint: 'Escort vehicle and licensed security detail for VIP movement.' },
+  { id: 'corporate_leasing', label: 'Corporate fleet leasing', hint: 'Weekly or monthly vehicles with drivers for your staff.' },
+  { id: 'logistics_dispatch', label: 'Logistics & dispatch van', hint: 'Dedicated vehicle for bulk goods or event logistics.' }
+];
+
+type CharterServiceType = 'car_hire' | 'airport_pickup' | 'armed_escort' | 'corporate_leasing' | 'logistics_dispatch';
+
+const charterVehicleLabel = (key: string) => {
+  const v = VEHICLE_CLASSES.find((c) => c.key === key);
+  return v ? `${v.name} (${v.seats} + Driver)` : '';
 };
 
 export const CharterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [city, setCity] = useState<string>('');
-  const [vehicleType, setVehicleType] = useState(
-    CHARTER_VEHICLE_BY_PARAM[searchParams.get('vehicle') || ''] || 'Toyota Sienna (5 + Driver)'
+  const initialService = CHARTER_SERVICE_OPTIONS.find((o) => o.id === searchParams.get('service'))?.id || 'car_hire';
+  const [serviceType, setServiceType] = useState<CharterServiceType>(initialService);
+  const [vehicleKey, setVehicleKey] = useState<string>(
+    VEHICLE_CLASSES.some((c) => c.key === searchParams.get('vehicle'))
+      ? (searchParams.get('vehicle') as string)
+      : initialService === 'armed_escort'
+        ? 'gwagon'
+        : 'sienna'
   );
-  const [pickupAddress, setPickupAddress] = useState('');
+  const [city, setCity] = useState<string>(searchParams.get('city') || '');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [pickupAddress, setPickupAddress] = useState(initialService === 'airport_pickup' ? "Nnamdi Azikiwe Int'l Airport (ABV)" : '');
   const [destinationAddress, setDestinationAddress] = useState('');
   const [tripDate, setTripDate] = useState('');
+  const [departureTime, setDepartureTime] = useState('');
+  const [returnDate, setReturnDate] = useState('');
   const [durationHours, setDurationHours] = useState(4);
   const [passengers, setPassengers] = useState(1);
+  const [armedEscort, setArmedEscort] = useState(initialService === 'armed_escort');
+  const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const selectedVehicle = VEHICLE_CLASSES.find((c) => c.key === vehicleKey) || VEHICLE_CLASSES[0];
+  const selectedService = CHARTER_SERVICE_OPTIONS.find((o) => o.id === serviceType) || CHARTER_SERVICE_OPTIONS[0];
 
   const submit = async () => {
     setErr('');
     setMsg('');
+    if (!contactName.trim() || contactPhone.replace(/\D/g, '').length < 10) {
+      setErr('Enter your name and a valid phone number so operations can send your quotation.');
+      return;
+    }
+    if (!pickupAddress.trim() || !destinationAddress.trim() || !tripDate) {
+      setErr('Enter the pickup location, destination and departure date.');
+      return;
+    }
+    if (passengers > selectedVehicle.seats) {
+      setErr(`${selectedVehicle.name} carries up to ${selectedVehicle.seats} passengers. Choose a bigger vehicle or reduce passengers.`);
+      return;
+    }
+    setSubmitting(true);
     try {
       const res = await api<{ charter: { id: string } }>('/api/mobility/charter/request', {
         method: 'POST',
-        body: JSON.stringify({ city, vehicleType, pickupAddress, destinationAddress, tripDate, durationHours, passengers })
+        body: JSON.stringify({
+          city: city || 'Jos',
+          vehicleType: charterVehicleLabel(selectedVehicle.key),
+          pickupAddress,
+          destinationAddress,
+          tripDate,
+          durationHours,
+          passengers,
+          notes: notes || undefined,
+          contactName,
+          contactPhone,
+          contactEmail: contactEmail || undefined,
+          serviceType,
+          departureTime: departureTime || undefined,
+          returnDate: returnDate || undefined,
+          armedEscort: armedEscort || serviceType === 'armed_escort'
+        })
       });
-      setMsg(`Charter request ${res.charter.id.slice(0, 8)} submitted for operations quotation.`);
+      setMsg(
+        `Request ${res.charter.id.slice(0, 8).toUpperCase()} received. Our operations desk will call ${contactPhone} with a quotation shortly.`
+      );
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -1904,56 +2112,127 @@ export const CharterPage: React.FC = () => {
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Briefcase size={20} color="#B45309" />
-          <h2 style={{ margin: 0 }}>Private Vehicle Charter</h2>
+          <h2 style={{ margin: 0 }}>Charter, Car Hire &amp; Escort</h2>
         </div>
         <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>
-          Reserve a dedicated chauffeur-driven vehicle for corporate delegations, weddings, state tours, or multi-stop itineraries.
+          Book a dedicated chauffeur-driven vehicle for airport transfers, VIP movement with armed escort, corporate leasing, weddings or multi-stop trips. Base rates are shown; operations confirms your final quote by phone.
         </p>
         {err && <div className="nv-banner nv-banner-error">{err}</div>}
         {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
+        <div>
+          <label className="nv-label">Service</label>
+          <select className="nv-select" value={serviceType} onChange={(e) => {
+            const next = e.target.value as CharterServiceType;
+            setServiceType(next);
+            if (next === 'armed_escort') setArmedEscort(true);
+          }}>
+            {CHARTER_SERVICE_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>{o.label}</option>
+            ))}
+          </select>
+          <div style={{ fontSize: '0.78rem', color: '#6C635B', marginTop: 4 }}>{selectedService.hint}</div>
+        </div>
+        <div>
+          <label className="nv-label">Vehicle class</label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
+            {VEHICLE_CLASSES.map((v) => {
+              const active = v.key === vehicleKey;
+              return (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setVehicleKey(v.key)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.6rem 0.75rem',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    border: active ? '1px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
+                    background: active ? '#FDF1E6' : '#FFFFFF',
+                    display: 'grid',
+                    gap: 2
+                  }}
+                >
+                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1A1715' }}>{v.name}</span>
+                  <span style={{ fontSize: '0.74rem', color: '#6C635B' }}>
+                    {v.seats} seats · from ₦{v.charterRateNgn.toLocaleString()}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="nv-grid-2">
           <div>
-            <label className="nv-label">Operating / Origin City</label>
-            <input
-              className="nv-input"
-              placeholder="Enter city (e.g. Jos-Bukuru Metropolis, Abuja)"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
+            <label className="nv-label">Full name</label>
+            <input className="nv-input" placeholder="Your name or company contact" value={contactName} onChange={(e) => setContactName(e.target.value)} />
           </div>
           <div>
-            <label className="nv-label">Preferred Vehicle Class</label>
-            <select className="nv-select" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
-              <option value="Toyota Sienna (5 + Driver)">Toyota Sienna (5 + Driver)</option>
-              <option value="7-Seater Metro Shuttle (7 + Driver)">7-Seater Metro Shuttle (7 + Driver)</option>
-              <option value="12-Seater Bus (12 + Driver)">12-Seater Bus (12 + Driver)</option>
-              <option value="Peugeot 406 (3 + Driver)">Peugeot 406 (3 + Driver)</option>
+            <label className="nv-label">Phone number</label>
+            <input className="nv-input" type="tel" placeholder="080..." value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+          </div>
+          <div>
+            <label className="nv-label">Email (optional)</label>
+            <input className="nv-input" type="email" placeholder="For your quotation & invoice" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+          </div>
+          <div>
+            <label className="nv-label">City</label>
+            <select className="nv-select" value={city} onChange={(e) => setCity(e.target.value)}>
+              <option value="">Select city</option>
+              <option value="Jos">Jos / Bukuru</option>
+              <option value="Abuja">Abuja (FCT)</option>
+              <option value="Kaduna">Kaduna</option>
+              <option value="Makurdi">Makurdi</option>
+              <option value="Lagos">Lagos</option>
             </select>
           </div>
           <div>
-            <label className="nv-label">Pickup Location</label>
-            <input className="nv-input" placeholder="Enter pickup address" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
+            <label className="nv-label">Pickup location</label>
+            <input className="nv-input" placeholder="Address, park or airport" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
           </div>
           <div>
-            <label className="nv-label">Destination / Itinerary</label>
-            <input className="nv-input" placeholder="Enter destination or itinerary" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
+            <label className="nv-label">Destination / itinerary</label>
+            <input className="nv-input" placeholder="Destination or list of stops" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
           </div>
           <div>
-            <label className="nv-label">Departure Date</label>
+            <label className="nv-label">Departure date</label>
             <input type="date" className="nv-input" value={tripDate} onChange={(e) => setTripDate(e.target.value)} />
+          </div>
+          <div>
+            <label className="nv-label">Pickup time</label>
+            <input type="time" className="nv-input" value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} />
+          </div>
+          <div>
+            <label className="nv-label">Return date (optional)</label>
+            <input type="date" className="nv-input" min={tripDate || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <div>
-              <label className="nv-label">Duration (Hrs)</label>
-              <input type="number" className="nv-input" min={2} value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} />
+              <label className="nv-label">Duration (hrs)</label>
+              <input type="number" className="nv-input" min={1} value={durationHours} onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))} />
             </div>
             <div>
               <label className="nv-label">Passengers</label>
-              <input type="number" className="nv-input" min={1} value={passengers} onChange={(e) => setPassengers(Number(e.target.value))} />
+              <input type="number" className="nv-input" min={1} max={selectedVehicle.seats} value={passengers} onChange={(e) => setPassengers(Math.max(1, Number(e.target.value) || 1))} />
             </div>
           </div>
         </div>
-        <button className="nv-btn nv-btn-primary" onClick={submit}>Submit Charter Request</button>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: '#3F3A35', cursor: 'pointer' }}>
+          <input type="checkbox" checked={armedEscort || serviceType === 'armed_escort'} disabled={serviceType === 'armed_escort'} onChange={(e) => setArmedEscort(e.target.checked)} />
+          <ShieldCheck size={15} color="#C86D1F" /> Add armed escort / security detail
+        </label>
+        <div>
+          <label className="nv-label">Notes (optional)</label>
+          <textarea className="nv-input" rows={3} placeholder="Event details, luggage, extra stops..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '0.7rem 0.85rem', borderRadius: 12, background: '#FCF9F4', border: '1px solid rgba(28,25,23,0.08)' }}>
+          <span style={{ fontSize: '0.82rem', color: '#6C635B' }}>{selectedVehicle.name} base rate</span>
+          <strong style={{ color: '#1A1715' }}>from ₦{selectedVehicle.charterRateNgn.toLocaleString()}</strong>
+        </div>
+        <button className="nv-btn nv-btn-primary" onClick={submit} disabled={submitting}>
+          {submitting ? 'Sending request...' : 'Request Quotation'}
+        </button>
       </div>
 
       <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
@@ -1961,7 +2240,8 @@ export const CharterPage: React.FC = () => {
         <div style={{ display: 'grid', gap: '0.65rem' }}>
           {[
             ['Dedicated Chauffeur', 'Senior Novara-vetted driver assigned exclusively to your group schedule.'],
-            ['Flexible Multi-Stop Routing', 'Intra-city executive standby or inter-state Jos ↔ Abuja round-trip packages.'],
+            ['Flexible Multi-Stop Routing', 'Intra-city executive standby or interstate packages across Jos, Abuja, Kaduna, Makurdi & Lagos.'],
+            ['Armed Escort & VIP Security', 'Licensed security detail and escort vehicle on request for high-profile movement.'],
             ['Corporate Invoicing', 'Transparent quotation, VAT receipting, and dedicated operations desk support.']
           ].map(([title, desc]) => (
             <div key={title} style={{ padding: '0.85rem', borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>

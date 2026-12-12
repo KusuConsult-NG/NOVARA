@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AuthUser } from '../api';
 import { TERMINAL_COORDS, DOORSTEP_RATE_PER_KM, calcRoadKm, matchStreetToPostal, suggestAreas } from '../postalCodes';
+import { ROUTE_CARDS, TERMINALS, VEHICLE_CLASSES, VehicleKey, NetworkCity } from '../network';
 
 type ServiceCategory = 'intercity' | 'shuttle' | 'city_ride' | 'airport' | 'car_hire' | 'logistics';
 
@@ -33,7 +34,7 @@ const SERVICE_TILES: Array<{
   {
     id: 'intercity',
     label: 'Inter-City',
-    desc: 'Jos ⇄ Abuja daily departures',
+    desc: 'Jos, Abuja, Kaduna, Makurdi & Lagos',
     price: '',
     tint: '#FDF1E6',
     accent: '#B45309',
@@ -41,9 +42,9 @@ const SERVICE_TILES: Array<{
   },
   {
     id: 'shuttle',
-    label: 'Metro Shuttle',
-    desc: 'Jos–Bukuru 7-seater shuttle',
-    price: '₦200 / drop',
+    label: 'City Shuttle',
+    desc: 'Jos & Abuja stops, park & airport pickups',
+    price: 'From ₦200',
     tint: '#F3EFE6',
     accent: '#44403C',
     icon: <Bus size={24} strokeWidth={1.8} />
@@ -68,8 +69,8 @@ const SERVICE_TILES: Array<{
   },
   {
     id: 'car_hire',
-    label: 'Car Hire',
-    desc: 'Private chauffeur charter',
+    label: 'Charter & Escort',
+    desc: 'Car hire, armed escort & corporate leasing',
     price: 'Full vehicle',
     tint: '#FDF1E6',
     accent: '#B45309',
@@ -86,227 +87,151 @@ const SERVICE_TILES: Array<{
   }
 ];
 
-interface FleetItem {
-  id: 'sienna' | 'bus12' | 'peugeot406' | 'shuttle';
-  name: string;
-  tier: string;
-  seats: number;
-  fareLabel: string;
-  desc: string;
-  amenities: string[];
-  bookTo: string;
-  charterTo: string;
-  rows: Array<Array<'DRV' | 'GAP' | number>>;
+type FleetRow = Array<'DRV' | 'GAP' | number>;
+
+/** Simple cabin preview rows for the fleet showroom, by passenger seat count. */
+function fleetRows(seats: number): FleetRow[] {
+  switch (seats) {
+    case 3:
+      return [['DRV', 'GAP', 1], [2, 'GAP', 3]];
+    case 4:
+      return [['DRV', 'GAP', 1], [2, 3, 4]];
+    case 5:
+      return [['DRV', 'GAP', 1], [2, 'GAP', 3], [4, 'GAP', 5]];
+    case 7:
+      return [['DRV', 'GAP', 1], [2, 3, 4], [5, 6, 7]];
+    case 12:
+      return [['DRV', 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11, 12]];
+    case 14:
+      return [['DRV', 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]];
+    case 24:
+      return [
+        ['DRV', 'GAP', 'GAP', 'GAP', 'GAP'],
+        ...Array.from({ length: 6 }, (_, r): FleetRow => [r * 4 + 1, r * 4 + 2, 'GAP', r * 4 + 3, r * 4 + 4])
+      ];
+    default: {
+      const rows: FleetRow[] = [['DRV', 'GAP', 1]];
+      for (let n = 2; n <= seats; n += 3) rows.push([n, n + 1, n + 2].filter((x) => x <= seats));
+      return rows;
+    }
+  }
 }
 
-const FLEET_SHOWROOM: FleetItem[] = [
-  {
-    id: 'sienna',
-    name: 'Toyota Sienna (5 + Driver)',
-    tier: 'Inter-City Express',
-    seats: 5,
-    fareLabel: '₦22,000 / seat',
-    desc: 'Spacious 5-passenger minivan with cold A/C, individual window seats and a generous luggage bay for Jos ⇄ Abuja.',
-    amenities: ['Air Conditioning', 'GPS Tracking', 'USB Charging', 'Extra Legroom', 'Luggage Bay'],
-    bookTo: '/intercity?from=Jos&vehicle=sienna',
-    charterTo: '/charter?vehicle=sienna',
-    rows: [
-      ['DRV', 'GAP', 1],
-      [2, 'GAP', 3],
-      [4, 'GAP', 5]
-    ]
-  },
-  {
-    id: 'bus12',
-    name: '12-Seater Bus (12 + Driver)',
-    tier: 'Inter-City Coach',
-    seats: 12,
-    fareLabel: '₦16,000 / seat',
-    desc: 'Dependable high-roof 12-seater for group and daily commuter departures between Jos Old Airport Park and Utako.',
-    amenities: ['Air Conditioning', 'GPS Tracking', 'Luggage Compartment', 'Group Discount (5+)'],
-    bookTo: '/intercity?from=Jos&vehicle=bus12',
-    charterTo: '/charter?vehicle=bus12',
-    rows: [
-      ['DRV', 1, 2],
-      [3, 4, 5],
-      [6, 7, 8],
-      [9, 10, 11, 12]
-    ]
-  },
-  {
-    id: 'peugeot406',
-    name: 'Peugeot 406 (3 + Driver)',
-    tier: 'Executive Sedan',
-    seats: 3,
-    fareLabel: '₦25,000 / seat',
-    desc: 'Fast, quiet 3-passenger saloon with extra rear legroom — ideal for business travellers on direct Jos ⇄ Abuja runs.',
-    amenities: ['Air Conditioning', 'Quiet Cabin', 'GPS Tracking', 'USB Charging', 'Fast Boarding'],
-    bookTo: '/intercity?from=Jos&vehicle=peugeot406',
-    charterTo: '/charter?vehicle=peugeot406',
-    rows: [
-      ['DRV', 'GAP', 1],
-      [2, 'GAP', 3]
-    ]
-  },
-  {
-    id: 'shuttle',
-    name: '7-Seater Metro Shuttle (7 + Driver)',
-    tier: 'Jos–Bukuru Metro',
-    seats: 7,
-    fareLabel: '₦200 / drop',
-    desc: 'Frequent fixed-fare Jos–Bukuru city shuttle running 6:00 AM to 1:00 AM with instant seat reservation and QR boarding.',
-    amenities: ['Fixed ₦200 Fare', '6AM – 1AM Daily', 'GPS Tracking', 'Instant QR Pass'],
-    bookTo: '/intercity?trip=trip-jos-bukuru-shuttle-1',
-    charterTo: '/charter?vehicle=shuttle',
-    rows: [
-      ['DRV', 'GAP', 1],
-      [2, 3, 4],
-      [5, 6, 7]
-    ]
-  }
+const FLEET_BOOK_URL: Record<VehicleKey, string> = {
+  shuttle: '/intercity?scope=within&from=Jos&vehicle=shuttle',
+  peugeot406: '/intercity?from=Jos&vehicle=peugeot406',
+  sienna: '/intercity?from=Jos&vehicle=sienna',
+  gwagon: '/intercity?scope=within&from=Abuja&vehicle=gwagon',
+  prestige: '/intercity?from=Jos&vehicle=prestige',
+  bus12: '/intercity?from=Jos&vehicle=bus12',
+  bus14: '/intercity?from=Jos&vehicle=bus14',
+  coaster: '/intercity?from=Abuja&to=Lagos&vehicle=coaster'
+};
+
+const INTERSTATE_DESTINATIONS: Record<'Jos' | 'Abuja', NetworkCity[]> = {
+  Jos: ['Abuja', 'Kaduna', 'Makurdi'],
+  Abuja: ['Jos', 'Kaduna', 'Lagos']
+};
+
+const CHARTER_SERVICES: Array<{ id: string; label: string }> = [
+  { id: 'car_hire', label: 'Car rental with driver' },
+  { id: 'airport_pickup', label: 'Airport pickup / VIP transfer' },
+  { id: 'armed_escort', label: 'Armed / trained security escort' },
+  { id: 'corporate_leasing', label: 'Corporate & long-term leasing' },
+  { id: 'logistics_dispatch', label: 'Logistics & dispatch vehicle' }
 ];
 
-const ROUTE_CARDS: Array<{
-  id: string;
-  kind: 'interstate' | 'within';
-  tier: string;
-  from: string;
-  to: string;
-  meta: string;
-  fare: string;
-  fareUnit: string;
-  toUrl: string;
-}> = [
+const SERVICE_CARDS: Array<{ eyebrow: string; title: string; desc: string; cta: string; to: string }> = [
   {
-    id: 'r-jos-abj-sienna',
-    kind: 'interstate',
-    tier: 'Morning & Midday Express',
-    from: 'Jos (Old Airport Park)',
-    to: 'Abuja (Utako Terminal)',
-    meta: '6:30 AM · 11:30 AM · Toyota Sienna (5 + driver) · ~3h 45m',
-    fare: '₦22,000',
-    fareUnit: 'per seat',
-    toUrl: '/intercity?from=Jos&vehicle=sienna'
+    eyebrow: 'Daily 6:00 AM – 1:00 AM',
+    title: 'Jos City Shuttle, Pickup to Park & Drop-Off',
+    desc: 'Move across Old Airport, Rayfield, Terminus, Bukuru and UNIJOS in air-conditioned shuttles and Peugeot 406 sedans.',
+    cta: 'Book a city shuttle',
+    to: '/intercity?scope=within&from=Jos'
   },
   {
-    id: 'r-jos-abj-bus',
-    kind: 'interstate',
-    tier: 'Daily Coach',
-    from: 'Jos (Old Airport Park)',
-    to: 'Abuja (Utako Terminal)',
-    meta: '8:00 AM · 1:30 PM · 12-Seater Bus (12 + driver) · ~4h 00m',
-    fare: '₦16,000',
-    fareUnit: 'per seat',
-    toUrl: '/intercity?from=Jos&vehicle=bus12'
+    eyebrow: 'Flagship corridor',
+    title: 'Jos ⇄ Abuja Express',
+    desc: 'Toyota Sienna, Prestige, Peugeot 406 or bus — exact seat selection and QR terminal check-in.',
+    cta: 'View departures',
+    to: '/intercity?from=Jos&to=Abuja'
   },
   {
-    id: 'r-jos-abj-406',
-    kind: 'interstate',
-    tier: 'Executive Saloon',
-    from: 'Jos (Old Airport Park)',
-    to: 'Abuja (Utako Terminal)',
-    meta: '9:30 AM · 3:30 PM · Peugeot 406 (3 + driver) · ~3h 35m',
-    fare: '₦25,000',
-    fareUnit: 'per seat',
-    toUrl: '/intercity?from=Jos&vehicle=peugeot406'
+    eyebrow: 'Arrivals & departures',
+    title: 'Airport Pickup',
+    desc: "Meet-and-greet transfers at Nnamdi Azikiwe Int'l Airport Abuja and Yakubu Gowon Airport Jos.",
+    cta: 'Book airport transfer',
+    to: '/airport'
   },
   {
-    id: 'r-abj-jos',
-    kind: 'interstate',
-    tier: 'Abuja Return Departures',
-    from: 'Abuja (Utako Terminal)',
-    to: 'Jos (Old Airport Park)',
-    meta: '7:00 AM – 4:00 PM · Sienna, 12-Seater Bus & Peugeot 406',
-    fare: '₦16,000 – ₦25,000',
-    fareUnit: 'per seat',
-    toUrl: '/intercity?from=Abuja'
+    eyebrow: 'Security mobility',
+    title: 'Armed / Trained Escort',
+    desc: 'Coordinated VIP convoy movement with vetted drivers and trained or armed security escort on request.',
+    cta: 'Request escort',
+    to: '/charter?service=armed_escort&vehicle=gwagon'
   },
   {
-    id: 'r-jos-shuttle',
-    kind: 'within',
-    tier: 'Metro Shuttle',
-    from: 'Terminus (Jos)',
-    to: 'Bukuru Express / Gyel',
-    meta: '6:30 AM – 7:30 PM · 7-Seater Metro Shuttle · Fixed drop fare',
-    fare: '₦200',
-    fareUnit: 'per drop',
-    toUrl: '/intercity?trip=trip-jos-bukuru-shuttle-1'
+    eyebrow: 'Business & fleet',
+    title: 'Car Rentals & Corporate Leasing',
+    desc: 'Chauffeur-driven daily rentals and long-term fleet leasing for NGOs, firms and executives.',
+    cta: 'Get a leasing quote',
+    to: '/charter?service=corporate_leasing'
   },
   {
-    id: 'r-city-ride',
-    kind: 'within',
-    tier: 'On-Demand City Ride',
-    from: 'Your Street / Estate',
-    to: 'Old Airport Park or Citywide',
-    meta: 'Jos & Abuja · Street-matched pickup · ₦300/km add-on at checkout',
-    fare: '₦300',
-    fareUnit: 'per km',
-    toUrl: '/ride'
-  }
-];
-
-const PARK_HUBS = [
-  {
-    city: 'Jos (Plateau)',
-    name: 'Novara Jos Park (Old Airport)',
-    address: 'Old Airport Junction, Jos South, Plateau State',
-    landmark: 'Postal 930253 · Main Jos ⇄ Abuja boarding & City Ride pickup hub',
-    hours: '5:30 AM – 8:00 PM'
-  },
-  {
-    city: 'Abuja (FCT)',
-    name: 'Novara Abuja Terminal (Utako)',
-    address: 'Obafemi Awolowo Way, Utako District, Abuja FCT',
-    landmark: 'Postal 900108 · Opposite Utako Modern Market · Parcel desk',
-    hours: '5:30 AM – 8:00 PM'
-  },
-  {
-    city: 'Jos–Bukuru',
-    name: 'Metro Shuttle Corridor',
-    address: 'Terminus / Ahmadu Bello Way ⇄ Bukuru Express / Gyel',
-    landmark: 'Fixed ₦200 / drop · 7-Seater Shuttle running daily',
-    hours: '6:00 AM – 1:00 AM'
+    eyebrow: 'Cargo & convenience',
+    title: 'Logistics, Dispatch & Offline Booking',
+    desc: 'Same-day Abuja–Jos parcel dispatch, plus walk-in terminal bookings on the same QR platform.',
+    cta: 'Send a parcel',
+    to: '/delivery'
   }
 ];
 
 const RIDER_STORIES = [
   {
-    quote: 'Booked my 6:30 AM Sienna seat from Old Airport Park, added City Ride pickup from Rayfield, and paid once on Paystack. Smooth from doorstep to Utako.',
-    author: 'Chidinma O.',
+    quote: 'I took the Jos City Shuttle from Rayfield straight to Old Airport Park, then connected smoothly to Abuja. One platform for both within-state and interstate travel!',
+    author: 'Adaeze E.',
     meta: 'Jos → Abuja · Toyota Sienna'
   },
   {
-    quote: 'The ₦200 Jos–Bukuru shuttle saves me every morning. QR ticket scans in two seconds with no argument.',
-    author: 'Danjuma G.',
-    meta: 'Terminus ↔ Bukuru · Metro Shuttle'
+    quote: 'My flight landed late at Nnamdi Azikiwe Airport and my Novara driver was waiting at arrivals. Verified my QR ticket in seconds and dropped me straight at Wuse II.',
+    author: 'Kabir S.',
+    meta: 'Abuja Airport Pickup · Peugeot 406'
   },
   {
-    quote: 'Clean Peugeot 406, punctual departure, and zero hassle booking without creating an account first.',
-    author: 'Ibrahim S.',
-    meta: 'Abuja → Jos · Peugeot 406'
+    quote: 'Having a clean, air-conditioned shuttle running inside Jos until 1 AM with fixed Naira fares and QR receipts has completely changed late-evening commuting.',
+    author: 'Grace T.',
+    meta: 'Jos City Shuttle'
   }
 ];
 
 const FAQ_ITEMS = [
   {
-    q: 'Where is the Novara Jos Park located?',
-    a: 'Our Jos departure park is at Novara Jos Park, Old Airport Junction, Jos South (Postal 930253). In Abuja, we operate from Novara Abuja Terminal, Obafemi Awolowo Way, Utako.'
+    q: 'Can I book rides within Jos or Abuja, or only interstate trips?',
+    a: 'Both. Use City Shuttle for Jos stops (Old Airport, Rayfield, Terminus, Bukuru, UNIJOS), park pickups and Abuja airport & city rides — or Inter-City for Jos ⇄ Abuja, Kaduna, Makurdi and Lagos.'
   },
   {
-    q: 'How does the City Ride pickup add-on work when booking Inter-City?',
-    a: 'Tick "Add City Ride pickup" and type your street, area or landmark (like Rayfield, Zaramaganda, Rantya, Bukuru, Wuse 2 or Gwarinpa). We match your postal code, calculate the road distance to the park at ₦300/km, and add it to your checkout total.'
+    q: 'Can I pick my exact seat as soon as I search?',
+    a: 'Yes. The live cabin seat map opens next to the departure times and matches the layout of that vehicle — Sienna, Prestige, Peugeot 406, G-Wagon, shuttle, 12/14-seater bus or Coaster.'
   },
   {
-    q: 'Can I pick my exact seat and book for a group?',
-    a: 'Yes. Pick your departure time and tap your exact seat(s) on the live cabin map. Booking 5 or more seats automatically applies a 5% group discount.'
+    q: 'How do I get my QR boarding pass and receipt?',
+    a: 'Right after checkout your booking reference and scannable QR pass appear on screen. You can retrieve them anytime under Verify / Resume Booking with your reference and phone number.'
   },
   {
-    q: 'Do I need to create an account to book a trip?',
-    a: 'No — guest checkout works in under a minute and issues an instant QR boarding ticket. If you sign in, every 10 completed rides earn you 1 free ride.'
+    q: 'Do I need an account before booking?',
+    a: 'No — guests can book in under a minute. Sign in if you want your passes in one place and to earn 1 free ride after every 10 completed trips.'
   },
   {
-    q: 'How do I reach dispatch if I need help?',
-    a: 'Call or WhatsApp Novara Rides Line on 09118271561 or 07066500214, or email novaraglobalgrouphq@gmail.com.'
+    q: 'I reserved a seat but didn’t finish paying. Can I still pay?',
+    a: 'Yes. Open Verify / Resume Booking, enter your booking reference and phone number, and tap Complete Payment to reopen Paystack checkout for the same seats.'
+  },
+  {
+    q: 'Do you provide Airport Pickup, Armed Escort and Corporate Car Leasing?',
+    a: 'Yes. Request Airport Pickup, Car Rentals with Driver, Armed/Trained Escort, Corporate Leasing or Dispatch under Charter & Escort, or call Novara Rides Line on 09118271561 or 07066500214.'
+  },
+  {
+    q: 'How does the City Ride pickup add-on work for Inter-City trips?',
+    a: 'Tick "Add City Ride pickup" and type your street or landmark. We match your postal code, work out the road distance to the park at ₦300/km and add it to your checkout total.'
   }
 ];
 
@@ -326,7 +251,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
 
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
-  const [intercityVehicle, setIntercityVehicle] = useState<'all' | 'sienna' | 'bus12' | 'peugeot406'>('all');
+  const [intercityVehicle, setIntercityVehicle] = useState<'all' | VehicleKey>('all');
+  const [toCity, setToCity] = useState<NetworkCity>('Abuja');
   const [intercityCityRide, setIntercityCityRide] = useState(false);
   const [intercityPickupLocation, setIntercityPickupLocation] = useState('');
   const [fromCity, setFromCity] = useState<'Jos' | 'Abuja'>('Jos');
@@ -334,24 +260,37 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const [returnDate, setReturnDate] = useState('');
   const [passengers, setPassengers] = useState(1);
 
-  const [shuttleDirection, setShuttleDirection] = useState<'jos_bukuru' | 'bukuru_jos'>('jos_bukuru');
+  const [shuttleCity, setShuttleCity] = useState<'Jos' | 'Abuja'>('Jos');
+  const [shuttleFrom, setShuttleFrom] = useState('Terminus / Ahmadu Bello Way, Jos');
+  const [shuttleTo, setShuttleTo] = useState('Bukuru Express / Gyel Junction');
   const [shuttleSeats, setShuttleSeats] = useState(1);
 
   const [cityService, setCityService] = useState<'on_demand' | 'doorstep_pickup' | 'scheduled'>('on_demand');
-  const [airportDirection, setAirportDirection] = useState<'pickup' | 'dropoff'>('pickup');
+  const [airportDirection, setAirportDirection] = useState<'pickup' | 'dropoff' | 'shared'>('pickup');
   const [airportCity, setAirportCity] = useState<'Abuja' | 'Jos'>('Abuja');
-  const [hireOption, setHireOption] = useState<'sienna' | 'shuttle' | 'bus12' | 'peugeot406'>('sienna');
+  const [hireOption, setHireOption] = useState<VehicleKey>('sienna');
+  const [hireService, setHireService] = useState('car_hire');
   const [logisticsOption, setLogisticsOption] = useState<'dispatch_bike' | 'intercity_parcel' | 'cargo_hijet' | 'doorstep_parcel'>('dispatch_bike');
 
   const [routeTab, setRouteTab] = useState<'all' | 'within' | 'interstate'>('all');
-  const [activeFleetId, setActiveFleetId] = useState<FleetItem['id']>('sienna');
+  const [activeFleetId, setActiveFleetId] = useState<VehicleKey>('sienna');
+  const [parkCity, setParkCity] = useState<'all' | 'Jos' | 'Abuja' | 'other'>('all');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const activeFleet = FLEET_SHOWROOM.find((f) => f.id === activeFleetId) || FLEET_SHOWROOM[0];
+  const activeFleet = VEHICLE_CLASSES.find((f) => f.key === activeFleetId) || VEHICLE_CLASSES[0];
+  const activeFleetRows = fleetRows(activeFleet.seats);
+  const visibleParks = TERMINALS.filter((t) =>
+    parkCity === 'all' ? true : parkCity === 'other' ? t.city !== 'Jos' && t.city !== 'Abuja' : t.city === parkCity
+  );
   const filteredRoutes = ROUTE_CARDS.filter((r) => routeTab === 'all' || r.kind === routeTab);
 
-  const toCity = fromCity === 'Jos' ? 'Abuja' : 'Jos';
   const fromParkLabel = fromCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
-  const toParkLabel = toCity === 'Jos' ? 'Jos Park (Old Airport)' : 'Abuja Terminal (Utako)';
+  const destinationOptions = INTERSTATE_DESTINATIONS[fromCity];
+  const returnUnavailable = intercityType === 'return' && toCity !== 'Jos' && toCity !== 'Abuja';
+  const shuttleStops = TERMINALS.filter((t) => t.city === shuttleCity);
+  const switchFromCity = (next: 'Jos' | 'Abuja') => {
+    setFromCity(next);
+    if (!INTERSTATE_DESTINATIONS[next].includes(toCity)) setToCity(INTERSTATE_DESTINATIONS[next][0]);
+  };
   const mappedPostal = intercityCityRide ? matchStreetToPostal(intercityPickupLocation, fromCity) : null;
   const pickupSuggestions = intercityCityRide ? suggestAreas(intercityPickupLocation, fromCity) : [];
   const previewPickupKm = mappedPostal
@@ -391,7 +330,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       return;
     }
     if (category === 'shuttle') {
-      navigate(`/intercity?trip=trip-jos-bukuru-shuttle-1&pax=${shuttleSeats}&dir=${shuttleDirection}`);
+      const params = new URLSearchParams({ scope: 'within', from: shuttleCity, pax: String(shuttleSeats) });
+      if (shuttleFrom) params.set('originTerminal', shuttleFrom);
+      if (shuttleTo) params.set('destTerminal', shuttleTo);
+      navigate(`/intercity?${params.toString()}`);
       return;
     }
     if (category === 'city_ride') {
@@ -401,11 +343,21 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       return;
     }
     if (category === 'airport') {
+      if (airportDirection === 'shared') {
+        const params = new URLSearchParams({
+          scope: 'within',
+          from: 'Abuja',
+          originTerminal: "Nnamdi Azikiwe Int'l Airport (ABV)",
+          destTerminal: 'Abuja Wuse II Lounge'
+        });
+        navigate(`/intercity?${params.toString()}`);
+        return;
+      }
       navigate(`/airport?direction=${airportDirection}&city=${airportCity}`);
       return;
     }
     if (category === 'car_hire') {
-      navigate(`/charter?vehicle=${hireOption}`);
+      navigate(`/charter?vehicle=${hireOption}&service=${hireService}`);
       return;
     }
     navigate(`/delivery?service=${logisticsOption}`);
@@ -458,19 +410,27 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <label className="nv-label">Vehicle type</label>
               <select className="nv-select" value={intercityVehicle} onChange={(e) => setIntercityVehicle(e.target.value as typeof intercityVehicle)}>
                 <option value="all">Any vehicle</option>
-                <option value="sienna">Toyota Sienna (5-Seater)</option>
-                <option value="bus12">12-Seater Bus</option>
-                <option value="peugeot406">Peugeot 406 (3-Seater)</option>
+                {VEHICLE_CLASSES.filter((v) => v.key !== 'shuttle' && v.key !== 'gwagon').map((v) => (
+                  <option key={v.key} value={v.key}>{v.name} ({v.seats} seats)</option>
+                ))}
               </select>
             </div>
             <div>
               <label className="nv-label">From</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input className="nv-input" value={fromParkLabel} readOnly style={{ fontWeight: 600 }} />
+                <select className="nv-select" value={fromCity} onChange={(e) => switchFromCity(e.target.value as 'Jos' | 'Abuja')} style={{ fontWeight: 600 }}>
+                  <option value="Jos">Jos (Old Airport Park)</option>
+                  <option value="Abuja">Abuja (Utako / Wuse II)</option>
+                </select>
                 <button
                   type="button"
                   title="Swap cities"
-                  onClick={() => setFromCity(fromCity === 'Jos' ? 'Abuja' : 'Jos')}
+                  disabled={toCity !== 'Jos' && toCity !== 'Abuja'}
+                  onClick={() => {
+                    const nextFrom = fromCity === 'Jos' ? 'Abuja' : 'Jos';
+                    setFromCity(nextFrom);
+                    setToCity(fromCity);
+                  }}
                   style={{ flexShrink: 0, width: 44, height: 46, borderRadius: 12, border: '1px solid rgba(28,25,23,0.14)', background: '#FCF9F4', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                 >
                   <ArrowLeftRight size={15} />
@@ -479,7 +439,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             </div>
             <div>
               <label className="nv-label">To</label>
-              <input className="nv-input" value={toParkLabel} readOnly style={{ fontWeight: 600 }} />
+              <select className="nv-select" value={toCity} onChange={(e) => setToCity(e.target.value as NetworkCity)} style={{ fontWeight: 600 }}>
+                {destinationOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="nv-label">Departure date</label>
@@ -569,6 +533,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             )}
           </div>
 
+          {returnUnavailable && (
+            <div style={{ fontSize: '0.78rem', color: '#9A4D12', fontWeight: 600 }}>
+              Return trips are bookable on Jos ⇄ Abuja. For {toCity}, book your outbound seat now and the return leg separately.
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" className="nv-btn nv-btn-primary">
               Continue <ChevronRight size={16} />
@@ -578,24 +547,62 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       )}
 
       {category === 'shuttle' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
-            <label className="nv-label">Route</label>
-            <select className="nv-select" value={shuttleDirection} onChange={(e) => setShuttleDirection(e.target.value as typeof shuttleDirection)}>
-              <option value="jos_bukuru">Terminus (Jos) → Bukuru Express / Gyel</option>
-              <option value="bukuru_jos">Bukuru Express / Gyel → Terminus (Jos)</option>
+            <label className="nv-label">City</label>
+            <select
+              className="nv-select"
+              value={shuttleCity}
+              onChange={(e) => {
+                const next = e.target.value as 'Jos' | 'Abuja';
+                setShuttleCity(next);
+                setShuttleFrom(next === 'Jos' ? 'Terminus / Ahmadu Bello Way, Jos' : "Nnamdi Azikiwe Int'l Airport (ABV)");
+                setShuttleTo(next === 'Jos' ? 'Bukuru Express / Gyel Junction' : 'Abuja Wuse II Lounge');
+              }}
+            >
+              <option value="Jos">Jos (Plateau State)</option>
+              <option value="Abuja">Abuja (FCT)</option>
             </select>
           </div>
           <div>
-            <label className="nv-label">Seats (₦200 per drop)</label>
+            <label className="nv-label">Pick-up stop</label>
+            <select className="nv-select" value={shuttleFrom} onChange={(e) => setShuttleFrom(e.target.value)}>
+              {shuttleStops.map((t) => (
+                <option key={t.name} value={t.name}>{t.short}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="nv-label">Drop-off stop</label>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <select className="nv-select" value={shuttleTo} onChange={(e) => setShuttleTo(e.target.value)}>
+                {shuttleStops.map((t) => (
+                  <option key={t.name} value={t.name}>{t.short}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                title="Swap stops"
+                onClick={() => {
+                  setShuttleFrom(shuttleTo);
+                  setShuttleTo(shuttleFrom);
+                }}
+                style={{ flexShrink: 0, width: 44, height: 46, borderRadius: 12, border: '1px solid rgba(28,25,23,0.14)', background: '#FCF9F4', color: '#78350F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <ArrowLeftRight size={15} />
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="nv-label">Seats</label>
             <select className="nv-select" value={shuttleSeats} onChange={(e) => setShuttleSeats(Number(e.target.value))}>
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'} — ₦{(n * 200).toLocaleString()}</option>
+                <option key={n} value={n}>{n} {n === 1 ? 'seat' : 'seats'}</option>
               ))}
             </select>
           </div>
           <button type="submit" className="nv-btn nv-btn-primary">
-            Pick Shuttle Seat <ChevronRight size={16} />
+            Pick Time &amp; Seat <ChevronRight size={16} />
           </button>
         </div>
       )}
@@ -623,6 +630,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             <select className="nv-select" value={airportDirection} onChange={(e) => setAirportDirection(e.target.value as typeof airportDirection)}>
               <option value="pickup">Airport Pickup (Airport → City)</option>
               <option value="dropoff">Airport Drop-off (City → Airport)</option>
+              <option value="shared">Scheduled seat: ABV → Wuse II (from ₦12,000)</option>
             </select>
           </div>
           <div>
@@ -641,12 +649,21 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       {category === 'car_hire' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '0.75rem', alignItems: 'end' }}>
           <div>
+            <label className="nv-label">Service</label>
+            <select className="nv-select" value={hireService} onChange={(e) => setHireService(e.target.value)}>
+              {CHARTER_SERVICES.map((sv) => (
+                <option key={sv.id} value={sv.id}>{sv.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="nv-label">Vehicle class</label>
-            <select className="nv-select" value={hireOption} onChange={(e) => setHireOption(e.target.value as typeof hireOption)}>
-              <option value="sienna">Toyota Sienna (5 + Driver)</option>
-              <option value="shuttle">7-Seater Metro Shuttle (7 + Driver)</option>
-              <option value="bus12">12-Seater Bus (12 + Driver)</option>
-              <option value="peugeot406">Peugeot 406 (3 + Driver)</option>
+            <select className="nv-select" value={hireOption} onChange={(e) => setHireOption(e.target.value as VehicleKey)}>
+              {VEHICLE_CLASSES.map((v) => (
+                <option key={v.key} value={v.key}>
+                  {v.name} ({v.seats} seats · from ₦{v.charterRateNgn.toLocaleString()})
+                </option>
+              ))}
             </select>
           </div>
           <button type="submit" className="nv-btn nv-btn-primary">
@@ -688,10 +705,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             lineHeight: 1.12
           }}
         >
-          Travel between Jos, Bukuru &amp; Abuja — simply.
+          Travel across Jos, Abuja &amp; beyond — simply.
         </h1>
         <p style={{ margin: 0, color: '#6C635B', fontSize: '1rem', lineHeight: 1.6 }}>
-          Choose the service you need below. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
+          City shuttles, airport pickups and interstate seats to Abuja, Kaduna, Makurdi &amp; Lagos. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
         </p>
       </section>
 
@@ -770,7 +787,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       {/* Route Network & Fixed Naira Fares */}
       <section id="routes" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
-          <SectionHeading eyebrow="Route network" title="Daily departures & fixed Naira fares" />
+          <SectionHeading eyebrow="Route network" title="City shuttles & interstate corridors" />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {[
               { id: 'all', label: `All (${ROUTE_CARDS.length})` },
@@ -819,7 +836,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#1A1715' }}>
                   {r.from} <span style={{ color: '#C86D1F' }}>→</span> {r.to}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#6C635B' }}>{r.meta}</div>
+                <div style={{ fontSize: '0.8rem', color: '#6C635B' }}>
+                  {r.duration} · {r.hours}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#6C635B' }}>Fleet: {r.fleet}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                 <div style={{ textAlign: 'right' }}>
@@ -835,20 +855,37 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         </div>
       </section>
 
+      {/* Services Across Abuja & Jos */}
+      <section id="services" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
+        <SectionHeading eyebrow="Our services" title="Every journey across Abuja & Jos" />
+        <div className="nv-grid-3">
+          {SERVICE_CARDS.map((card) => (
+            <Link key={card.title} to={card.to} className="nv-card" style={{ display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', color: '#9A4D12', textTransform: 'uppercase' }}>{card.eyebrow}</span>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{card.title}</h3>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#6C635B', lineHeight: 1.5 }}>{card.desc}</p>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#C86D1F', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                {card.cta} <ChevronRight size={14} />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* Fleet Showroom with Cabin Layout Preview */}
       <section id="fleet" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <SectionHeading eyebrow="Our fleet" title="See each vehicle & its exact cabin layout" />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="tablist" aria-label="Fleet vehicles">
-          {FLEET_SHOWROOM.map((f) => {
-            const active = f.id === activeFleet.id;
+          {VEHICLE_CLASSES.map((f) => {
+            const active = f.key === activeFleet.key;
             return (
               <button
-                key={f.id}
+                key={f.key}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveFleetId(f.id)}
+                onClick={() => setActiveFleetId(f.key)}
                 style={{
                   padding: '0.45rem 0.95rem',
                   borderRadius: 999,
@@ -884,14 +921,14 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               ))}
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#6C635B' }}>Standard fare:</span>
-              <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1A1715' }}>{activeFleet.fareLabel}</span>
+              <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#6C635B' }}>Private charter from:</span>
+              <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1A1715' }}>₦{activeFleet.charterRateNgn.toLocaleString()}</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <Link to={activeFleet.bookTo} className="nv-btn nv-btn-primary">
+              <Link to={FLEET_BOOK_URL[activeFleet.key]} className="nv-btn nv-btn-primary">
                 Book a Seat <ChevronRight size={15} />
               </Link>
-              <Link to={activeFleet.charterTo} className="nv-btn nv-btn-outline">
+              <Link to={`/charter?vehicle=${activeFleet.key}`} className="nv-btn nv-btn-outline">
                 Charter Full Vehicle
               </Link>
             </div>
@@ -904,29 +941,30 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             <div style={{ textAlign: 'center', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.1em', color: '#6C635B', paddingBottom: '0.35rem', borderBottom: '1px dashed rgba(28,25,23,0.18)' }}>
               ▲ FRONT · {activeFleet.seats} + DRIVER
             </div>
-            {activeFleet.rows.map((row, rIdx) => (
-              <div key={rIdx} style={{ display: 'grid', gridTemplateColumns: `repeat(${row.length}, 1fr)`, gap: '0.45rem' }}>
+            {activeFleetRows.map((row, rIdx) => (
+              <div key={rIdx} style={{ display: 'grid', gridTemplateColumns: `repeat(${row.length}, 1fr)`, gap: '0.4rem' }}>
                 {row.map((cell, cIdx) => {
-                  const base: React.CSSProperties = { borderRadius: 12, minHeight: 50, display: 'grid', placeItems: 'center', alignContent: 'center', fontSize: '0.8rem', fontWeight: 700 };
+                  const compact = activeFleet.seats > 12;
+                  const base: React.CSSProperties = { borderRadius: 10, minHeight: compact ? 36 : 50, display: 'grid', placeItems: 'center', alignContent: 'center', fontSize: compact ? '0.72rem' : '0.8rem', fontWeight: 700 };
                   if (cell === 'DRV') {
                     return (
                       <div key={`drv-${cIdx}`} style={{ ...base, background: '#1C1917', color: '#FAF7F2' }}>
                         DRV
-                        <span style={{ fontSize: '0.6rem', fontWeight: 600, color: '#FCD34D' }}>Driver</span>
+                        {!compact && <span style={{ fontSize: '0.6rem', fontWeight: 600, color: '#FCD34D' }}>Driver</span>}
                       </div>
                     );
                   }
                   if (cell === 'GAP') {
                     return (
-                      <div key={`gap-${cIdx}`} style={{ ...base, fontSize: '0.6rem', fontWeight: 600, color: '#6B6258', letterSpacing: '0.08em' }}>
-                        AISLE
+                      <div key={`gap-${rIdx}-${cIdx}`} style={{ ...base, fontSize: '0.58rem', fontWeight: 600, color: '#6B6258', letterSpacing: '0.08em' }}>
+                        {rIdx === 0 ? '' : 'AISLE'}
                       </div>
                     );
                   }
                   return (
                     <div key={`seat-${cell}`} style={{ ...base, background: '#FFFFFF', color: '#1A1715', border: '1px solid rgba(28,25,23,0.12)' }}>
                       #{cell}
-                      <span style={{ fontSize: '0.6rem', fontWeight: 600, color: '#9A4D12' }}>Open</span>
+                      {!compact && <span style={{ fontSize: '0.6rem', fontWeight: 600, color: '#9A4D12' }}>Open</span>}
                     </div>
                   );
                 })}
@@ -938,22 +976,54 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
 
       {/* Parks & Boarding Hubs */}
       <section id="terminals" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
-        <SectionHeading eyebrow="Parks & boarding hubs" title="Jos Old Airport Park & Abuja Utako Terminal" />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
+          <SectionHeading eyebrow="Pickup & drop-off network" title="Abuja, Jos & regional terminals" />
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[
+              { id: 'all', label: `All (${TERMINALS.length})` },
+              { id: 'Jos', label: 'Jos' },
+              { id: 'Abuja', label: 'Abuja' },
+              { id: 'other', label: 'Kaduna · Makurdi · Lagos' }
+            ].map((tab) => {
+              const active = parkCity === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setParkCity(tab.id as typeof parkCity)}
+                  style={{
+                    padding: '0.42rem 0.9rem',
+                    borderRadius: 999,
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: active ? '1px solid #1C1917' : '1px solid rgba(28,25,23,0.14)',
+                    background: active ? '#1C1917' : '#FFFFFF',
+                    color: active ? '#FAF7F2' : '#44403C'
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="nv-grid-3">
-          {PARK_HUBS.map((hub) => (
+          {visibleParks.map((hub) => (
             <div key={hub.name} className="nv-card" style={{ display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span className="nv-badge">{hub.city}</span>
+                <span className="nv-badge">{hub.city} · {hub.state}</span>
                 <span style={{ fontSize: '0.74rem', color: '#6C635B', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <Clock size={12} color="#C86D1F" /> {hub.hours}
                 </span>
               </div>
-              <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{hub.name}</h3>
+              <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{hub.short}</h3>
               <div style={{ fontSize: '0.84rem', color: '#3F3A35', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                 <MapPin size={15} color="#C86D1F" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>{hub.address}</span>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#6C635B', lineHeight: 1.45 }}>{hub.landmark}</div>
+              <div style={{ fontSize: '0.78rem', color: '#6C635B', lineHeight: 1.45 }}>Landmark: {hub.landmark}</div>
             </div>
           ))}
         </div>

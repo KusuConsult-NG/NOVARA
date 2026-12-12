@@ -225,10 +225,11 @@ const Shell: React.FC = () => {
         <nav className="nv-nav">
           {isHome && (
             <div className="nv-nav-links">
-              <a href="#routes">Routes</a>
-              <a href="#fleet">Fleet</a>
-              <a href="#terminals">Parks</a>
-              <Link to="/manage">Manage booking</Link>
+              <a href="/#routes">Routes</a>
+              <a href="/#services">Services</a>
+              <a href="/#fleet">Fleet</a>
+              <a href="/#terminals">Parks</a>
+              <Link to="/manage">Verify / Resume</Link>
               <Link to="/help">Help</Link>
               {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
               {canSeeFleet && <Link to="/fleet">Fleet</Link>}
@@ -488,7 +489,7 @@ const Shell: React.FC = () => {
           <Link to="/airport">Airport Transfers</Link>
           <Link to="/charter">Car Hire</Link>
           <Link to="/delivery">Parcels &amp; Logistics</Link>
-          <Link to="/manage">Verify / Manage Booking</Link>
+          <Link to="/manage">Verify / Resume Booking</Link>
           <Link to="/help">Help &amp; Park Locations</Link>
         </nav>
         <div>

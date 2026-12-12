@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, ShieldCheck, RefreshCw, XCircle, CheckCircle2 } from 'lucide-react';
+import { Search, ShieldCheck, RefreshCw, XCircle, CheckCircle2, CreditCard } from 'lucide-react';
 import { api } from '../api';
 import { ETicketCard, TicketBooking } from '../components/ETicketCard';
 import { formatLabel } from '../format';
@@ -23,6 +23,8 @@ export const ManageBookingPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [paying, setPaying] = useState(false);
+  const [sandboxRef, setSandboxRef] = useState<{ reference: string; amountNgn: number } | null>(null);
 
   const lookup = async (targetRef = refCode) => {
     const clean = targetRef.trim().toUpperCase();
@@ -71,6 +73,47 @@ export const ManageBookingPage: React.FC = () => {
     }
   };
 
+  const resumePayment = async () => {
+    if (!result) return;
+    setErr('');
+    setMsg('');
+    setPaying(true);
+    try {
+      const res = await api<{ authorizationUrl: string | null; reference: string; mode: string; amountNgn: number }>(
+        `/api/mobility/intercity/bookings/${result.booking.id}/resume-payment`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ phone: phone || undefined, callbackUrl: `${window.location.origin}/intercity` })
+        }
+      );
+      if (res.mode === 'live' && res.authorizationUrl) {
+        window.location.href = res.authorizationUrl;
+        return;
+      }
+      setSandboxRef({ reference: res.reference, amountNgn: res.amountNgn });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const confirmSandboxPayment = async () => {
+    if (!sandboxRef || !result) return;
+    setErr('');
+    try {
+      await api('/api/mobility/intercity/verify-payment', {
+        method: 'POST',
+        body: JSON.stringify({ reference: sandboxRef.reference })
+      });
+      setSandboxRef(null);
+      setMsg('Payment confirmed. Your ticket is now fully paid.');
+      await lookup(result.booking.ticket_code);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
   const cancelBooking = async () => {
     if (!result) return;
     setErr('');
@@ -91,9 +134,9 @@ export const ManageBookingPage: React.FC = () => {
       <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h2 style={{ margin: 0, color: '#1C1917' }}>Manage Booking & Verify Ticket</h2>
+            <h2 style={{ margin: 0, color: '#1C1917' }}>Verify / Resume Booking</h2>
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.86rem', color: '#6B6258' }}>
-              Look up any booking with your ticket reference — no password required. Verify genuine tickets, change seat, cancel, or track refunds.
+              Look up any booking with your ticket reference and phone number — no password required. Verify genuine tickets, complete an unpaid booking, change seat, cancel, or track refunds.
             </p>
           </div>
           <span className="nv-badge nv-badge-green"><ShieldCheck size={14} /> Public Ticket Verifier</span>
@@ -113,7 +156,7 @@ export const ManageBookingPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="nv-label">PHONE NUMBER (OPTIONAL)</label>
+            <label className="nv-label">PHONE NUMBER USED TO BOOK</label>
             <input
               className="nv-input"
               placeholder="0803..."
@@ -139,6 +182,30 @@ export const ManageBookingPage: React.FC = () => {
                 {formatLabel(result.booking.payment_status || 'confirmed')}
               </span>
             </div>
+
+            {(result.booking.payment_status === 'pending_payment' || result.booking.payment_status === 'reserved_terminal') && (
+              <div style={{ background: '#FDF1E6', border: '1px solid rgba(200,109,31,0.35)', borderRadius: 12, padding: '0.9rem', display: 'grid', gap: '0.55rem' }}>
+                <strong style={{ fontSize: '0.9rem', color: '#9A4D12' }}>
+                  {result.booking.payment_status === 'reserved_terminal' ? 'Seat reserved — not yet paid' : 'Payment not completed'}
+                </strong>
+                <div style={{ fontSize: '0.82rem', color: '#3F3A35' }}>
+                  Pay online now to secure your seat{result.booking.fare_ngn ? <> (₦{Number(result.booking.fare_ngn).toLocaleString()} per seat)</> : null}. Unpaid reservations can be released before departure.
+                </div>
+                {!phone.trim() && (
+                  <div style={{ fontSize: '0.78rem', color: '#6C635B' }}>Enter the phone number you booked with above to continue.</div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="nv-btn nv-btn-primary" disabled={paying || !phone.trim()} onClick={resumePayment}>
+                    <CreditCard size={15} /> {paying ? 'Starting checkout...' : 'Complete Payment'}
+                  </button>
+                  {sandboxRef && (
+                    <button type="button" className="nv-btn nv-btn-outline" onClick={confirmSandboxPayment}>
+                      Confirm test payment · ₦{sandboxRef.amountNgn.toLocaleString()}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {result.booking.payment_status !== 'cancelled' ? (
               <div className="nv-grid-2" style={{ gap: '0.9rem' }}>
