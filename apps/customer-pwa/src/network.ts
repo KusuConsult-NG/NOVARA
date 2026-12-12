@@ -19,17 +19,17 @@ export const TERMINALS: Terminal[] = [
     short: 'Jos Old Airport Park',
     city: 'Jos',
     state: 'Plateau State',
-    address: 'Old Airport Roundabout, Bukuru Expressway, Jos South (Postal 930253)',
-    landmark: 'Main Jos interstate boarding & City Ride pickup hub',
-    hours: '5:30 AM – 1:00 AM'
+    address: 'Old Airport Junction, Jos South, Plateau State',
+    landmark: 'Postal 930253 · Main Jos ⇄ Abuja boarding & City Ride pickup hub',
+    hours: '5:30 AM – 8:00 PM'
   },
   {
     name: 'Terminus / Ahmadu Bello Way, Jos',
     short: 'Jos Terminus',
     city: 'Jos',
     state: 'Plateau State',
-    address: 'Ahmadu Bello Way, Terminus Commercial District, Jos',
-    landmark: 'Opposite Old Terminus Market Plaza',
+    address: 'Terminus / Ahmadu Bello Way, Jos',
+    landmark: 'Jos–Bukuru Metro Shuttle stop · Fixed ₦200 / drop',
     hours: '6:00 AM – 1:00 AM'
   },
   {
@@ -37,8 +37,8 @@ export const TERMINALS: Terminal[] = [
     short: 'Bukuru Express / Gyel',
     city: 'Jos',
     state: 'Plateau State',
-    address: 'Bukuru Roundabout, Jos South, Plateau State',
-    landmark: 'Bukuru Low-Cost Junction',
+    address: 'Bukuru Express / Gyel, Jos South, Plateau State',
+    landmark: 'Jos–Bukuru Metro Shuttle stop · Fixed ₦200 / drop',
     hours: '6:00 AM – 1:00 AM'
   },
   {
@@ -46,36 +46,9 @@ export const TERMINALS: Terminal[] = [
     short: 'Abuja Utako Terminal',
     city: 'Abuja',
     state: 'FCT',
-    address: 'Obafemi Awolowo Way, Utako District, Abuja (Postal 900108)',
-    landmark: 'Opposite Utako Modern Market · Parcel desk',
-    hours: '5:30 AM – 10:00 PM'
-  },
-  {
-    name: 'Abuja Wuse II Lounge',
-    short: 'Abuja Wuse II Lounge',
-    city: 'Abuja',
-    state: 'FCT',
-    address: 'Plot 142 Ahmadu Bello Way, near Riverplate Garden, Wuse II, Abuja',
-    landmark: 'After NITEL Junction, Wuse II',
-    hours: '5:30 AM – 11:00 PM'
-  },
-  {
-    name: 'Maitama / Transcorp Axis',
-    short: 'Maitama / Transcorp',
-    city: 'Abuja',
-    state: 'FCT',
-    address: 'Aguiyi Ironsi Street, Maitama District, Abuja',
-    landmark: 'Near Transcorp Hilton gate',
-    hours: '6:00 AM – 11:00 PM'
-  },
-  {
-    name: 'Kaduna Kachia Road Terminal',
-    short: 'Kaduna Kachia Road',
-    city: 'Kaduna',
-    state: 'Kaduna State',
-    address: 'Plot 3 Kachia Road, opposite Kalapanzi Barracks, Kaduna South',
-    landmark: 'Before Enyo Filling Station',
-    hours: '6:00 AM – 8:00 PM'
+    address: 'Obafemi Awolowo Way, Utako District, Abuja FCT',
+    landmark: 'Postal 900108 · Opposite Utako Modern Market · Parcel desk',
+    hours: '5:30 AM – 8:00 PM'
   }
 ];
 
@@ -149,7 +122,7 @@ export const VEHICLE_CLASSES: VehicleClass[] = [
     tier: 'Premium Interstate',
     seats: 5,
     charterRateNgn: 135000,
-    desc: 'Premium 5-seater with Wi-Fi and VIP rear seats on the Jos → Abuja and Jos → Kaduna corridors.',
+    desc: 'Premium 5-seater with Wi-Fi and VIP rear seats for executive charters.',
     amenities: ['Air Conditioning', 'Wi-Fi', 'USB Charging', 'Extra Legroom']
   },
   {
@@ -159,7 +132,7 @@ export const VEHICLE_CLASSES: VehicleClass[] = [
     tier: 'Inter-City Coach',
     seats: 12,
     charterRateNgn: 165000,
-    desc: 'Dependable high-roof 12-seater for group and daily commuter departures across Jos, Abuja and Kaduna.',
+    desc: 'Dependable high-roof 12-seater for group and daily commuter departures between Jos and Abuja.',
     amenities: ['Air Conditioning', 'USB Charging', 'GPS Tracking', 'Luggage Compartment', 'Group Discount (5+)']
   },
   {
@@ -278,19 +251,6 @@ export const ROUTE_CARDS: RouteCard[] = [
     toUrl: '/intercity?trip=trip-jos-bukuru-shuttle-1'
   },
   {
-    id: 'r-abj-uta-mai',
-    kind: 'within',
-    tier: 'Abuja City Shuttle',
-    from: 'Abuja Utako Terminal',
-    to: 'Maitama / Transcorp',
-    duration: '~25 mins',
-    hours: '7:30 AM · 2:00 PM',
-    fleet: '7-Seater Metro Shuttle, Peugeot 406',
-    fare: '₦2,500',
-    fareUnit: 'from',
-    toUrl: searchUrl({ scope: 'within', from: 'Abuja', originTerminal: 'Novara Abuja Terminal (Utako)', destTerminal: 'Maitama / Transcorp Axis' })
-  },
-  {
     id: 'r-city-ride',
     kind: 'within',
     tier: 'On-Demand City Ride',
@@ -311,8 +271,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     to: 'Abuja',
     duration: '~4h 00m',
     hours: '6:30 AM – 3:30 PM',
-    fleet: 'Toyota Sienna, Prestige, Peugeot 406, 12 & 14-Seater Bus',
-    fare: '₦13,000',
+    fleet: 'Toyota Sienna, Peugeot 406, 12-Seater Bus',
+    fare: '₦16,000',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Jos', to: 'Abuja' })
   },
@@ -328,18 +288,5 @@ export const ROUTE_CARDS: RouteCard[] = [
     fare: '₦16,000',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Abuja', to: 'Jos' })
-  },
-  {
-    id: 'r-jos-kad',
-    kind: 'interstate',
-    tier: 'Interstate Express',
-    from: 'Jos',
-    to: 'Kaduna',
-    duration: '~3h 45m',
-    hours: '7:30 AM · 10:30 AM',
-    fleet: 'Prestige, 12-Seater Bus',
-    fare: '₦13,000',
-    fareUnit: 'from',
-    toUrl: searchUrl({ from: 'Jos', to: 'Kaduna' })
   }
 ];

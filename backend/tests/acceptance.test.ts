@@ -743,10 +743,11 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const byId = new Map(tripsRes.data.trips.map((tr) => [tr.id, tr]));
     assert.equal(byId.get('trip-jos-abj-1')?.fare_ngn, 22000, 'Our Jos → Abuja Sienna fare must stay ₦22,000');
     assert.equal(byId.get('trip-jos-bukuru-shuttle-1')?.fare_ngn, 200, 'Our Jos–Bukuru shuttle fare must stay ₦200');
-    assert.ok(tripsRes.data.trips.some((tr) => tr.destination_city === 'Kaduna'), 'Expected interstate departures to Kaduna');
-    const bus14 = byId.get('trip-net-jos-abj-bus14');
-    assert.equal(bus14?.total_seats, 14);
-    assert.equal(bus14?.vehicle_plate, 'MKD-117-NV', 'Per-trip plate numbers must be returned');
+    assert.equal(byId.get('trip-abj-jos-5')?.total_seats, 12);
+    assert.ok(
+      tripsRes.data.trips.every((tr) => !tr.id.startsWith('trip-net-')),
+      'Only the original Novara trips may be listed'
+    );
     for (const removedId of [
       'trip-net-abj-jos-prestige',
       'trip-net-abj-kad-sienna',
@@ -765,19 +766,24 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
       'trip-net-jos-uni-oa-1',
       'trip-net-jos-uni-oa-2',
       'trip-net-jos-uni-oa-3',
-      'trip-net-abv-wuse-406'
+      'trip-net-abv-wuse-406',
+      'trip-net-jos-abj-prestige',
+      'trip-net-jos-abj-bus14',
+      'trip-net-jos-kad-prestige',
+      'trip-net-jos-kad-bus12',
+      'trip-net-abj-uta-mai-shuttle',
+      'trip-net-abj-uta-mai-406'
     ]) {
-      assert.equal(byId.get(removedId), undefined, `${removedId} was never published on novararide.ng and must not be listed`);
+      assert.equal(byId.get(removedId), undefined, `${removedId} is not an original Novara trip and must not be listed`);
     }
-    assert.ok(byId.get('trip-net-abj-uta-mai-shuttle'), 'Abuja Utako → Maitama city shuttle must exist');
 
-    // 2. Seat 14 on the 14-seater can be booked (pay at terminal → reserved, resumable)
+    // 2. Seat 12 on the Abuja → Jos 12-seater can be booked (pay at terminal → reserved, resumable)
     const coachBook = await req<{ booking: { id: string; ticket_code: string; seat_number: number; payment_status: string } }>('/api/mobility/intercity/book', {
       method: 'POST',
-      body: { tripId: 'trip-net-jos-abj-bus14', passengerName: 'Test Passenger', passengerPhone: '08125449082', seatNumber: 14, paymentMethod: 'pay_at_terminal' }
+      body: { tripId: 'trip-abj-jos-5', passengerName: 'Test Passenger', passengerPhone: '08125449082', seatNumber: 12, paymentMethod: 'pay_at_terminal' }
     });
     assert.equal(coachBook.status, 201);
-    assert.equal(coachBook.data.booking.seat_number, 14);
+    assert.equal(coachBook.data.booking.seat_number, 12);
     assert.equal(coachBook.data.booking.payment_status, 'reserved_terminal');
     const ticket = coachBook.data.booking.ticket_code;
 
@@ -796,7 +802,7 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
       { method: 'POST', body: { phone: '08125449082' } }
     );
     assert.equal(resumed.status, 200);
-    assert.equal(resumed.data.amountNgn, 13000);
+    assert.equal(resumed.data.amountNgn, 16000);
     assert.ok(resumed.data.authorizationUrl.length > 0);
     const paid = await req<{ verified: boolean; booking: { payment_status: string } }>('/api/mobility/intercity/verify-payment', {
       method: 'POST',
