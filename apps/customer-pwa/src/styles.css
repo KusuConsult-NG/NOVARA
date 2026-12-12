@@ -1164,3 +1164,18 @@ input[type="range"] {
 .nv-story-quote { margin: 0; font-size: 0.9rem; line-height: 1.6; color: #1A1715; }
 .nv-faq { padding: 1rem 1.15rem; background: #FFFFFF; border: 1px solid rgba(20, 18, 16, 0.09); border-radius: 12px; }
 .nv-faq.is-open { border-color: rgba(20, 18, 16, 0.2); }
+
+/* Route board: light card */
+.nv-board { background: #FFFFFF; border: 1px solid rgba(20, 18, 16, 0.08); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28); }
+.nv-board-head { background: #FAF7F2; border-bottom: 1px solid rgba(20, 18, 16, 0.08); }
+.nv-board-title { color: #141210; }
+.nv-board-title .nv-infobar-dot { background: #C86D1F; }
+.nv-board-clock { color: #6C635B; }
+.nv-board-cols { color: #8C837A; }
+.nv-board-row { color: #141210; border-top: 1px solid rgba(20, 18, 16, 0.07); }
+.nv-board-row:hover { background: #FDF6EE; }
+.nv-board-to { color: #6C635B; }
+.nv-board-hours { color: #3F3A35; }
+.nv-board-fare { color: #C86D1F; }
+.nv-board-foot { color: #6C635B; background: #FAF7F2; border-top: 1px solid rgba(20, 18, 16, 0.07); }
+.nv-board-foot svg { color: #C86D1F; }
