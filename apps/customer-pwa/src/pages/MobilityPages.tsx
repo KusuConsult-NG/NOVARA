@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Bus, Plane, Package, Briefcase, QrCode, CheckCircle2, Clock, ShieldCheck, MapPin } from 'lucide-react';
 import { api } from '../api';
 import { formatDateTime, formatLabel } from '../format';
@@ -259,6 +259,7 @@ export const IntercityPage: React.FC = () => {
     VEHICLE_CLASSES.some((v) => v.key === initialVehicle) ? (initialVehicle as VehicleFilterKey) : 'all'
   );
   const [trips, setTrips] = useState<IntercityTrip[]>([]);
+  const [tripsLoaded, setTripsLoaded] = useState(false);
   const [bookings, setBookings] = useState<TicketBooking[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>('');
   const [selectedSeats, setSelectedSeats] = useState<number[]>([]);
@@ -336,6 +337,7 @@ export const IntercityPage: React.FC = () => {
     try {
       const t = await api<{ trips: IntercityTrip[] }>('/api/mobility/intercity/trips');
       setTrips(t.trips);
+      setTripsLoaded(true);
       if (t.trips.length > 0) {
         const tripParam = searchParams.get('trip');
         const fromParam = searchParams.get('from');
@@ -563,6 +565,8 @@ export const IntercityPage: React.FC = () => {
         ? `Departures from ${routeFilter}`
         : 'Inter-City Departures';
   const timeScopedTrips = routeScopedTrips.filter((t) => timeFilter === 'all' || getTimeBucket(t.departure_time) === timeFilter);
+  const noExactMatch =
+    tripsLoaded && trips.length > 0 && (routeScopedTrips.length === 0 || (timeFilter !== 'all' && timeScopedTrips.length === 0));
   const unsortedDisplayTrips =
     timeScopedTrips.length > 0 ? timeScopedTrips : routeScopedTrips.length > 0 ? routeScopedTrips : baseScopedTrips;
   const activeTrip =
@@ -836,8 +840,67 @@ export const IntercityPage: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: '1.15rem' }}>
+      {/* Step header band */}
+      <div className="nv-step-band nv-reveal-in">
+        <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+          <span className="nv-step-eyebrow">
+            {passengerName.trim() || passengerPhone.trim() ? 'Step 2 of 2 · Passenger details & payment' : 'Step 1 of 2 · Departure + live seat picker'}
+          </span>
+          <h1 className="nv-step-title">{routeHeading}</h1>
+          <span className="nv-step-meta">
+            {tripsLoaded ? (
+              <>
+                <strong>{displayTrips.length}</strong> {displayTrips.length === 1 ? 'departure' : 'departures'} ·{' '}
+                <strong className="nv-step-highlight">
+                  {effectiveRequestedSeats} {effectiveRequestedSeats === 1 ? 'seat' : 'seats'}
+                </strong>
+                {activeTrip && (
+                  <>
+                    {' '}· Selected: <strong>{formatDepartureClock(activeTrip.departure_time)}</strong> {getShortVehicleName(activeTrip.vehicle_type)}
+                  </>
+                )}
+              </>
+            ) : (
+              'Loading departures…'
+            )}
+          </span>
+        </div>
+        <Link to="/" className="nv-step-modify">← Modify Search</Link>
+      </div>
+
+      {noExactMatch && (
+        <div className="nv-step-notice nv-reveal-in" role="status">
+          <span>
+            No scheduled departures matched that exact search, so all available departures are shown below.
+          </span>
+          <Link to="/charter">Request Private Charter →</Link>
+        </div>
+      )}
+
+      {tripsLoaded && displayTrips.length === 0 && (
+        <div className="nv-card nv-reveal-in" style={{ textAlign: 'center', display: 'grid', gap: '0.6rem', justifyItems: 'center', padding: '2rem 1.25rem' }}>
+          <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#1A1715' }}>No scheduled departures matched that search.</h3>
+          <p style={{ margin: 0, fontSize: '0.88rem', color: '#6C635B', maxWidth: 460 }}>
+            Try all times and vehicle classes, pick another route, or request a private vehicle charter.
+          </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="nv-btn nv-btn-outline"
+              onClick={() => {
+                setTimeFilter('all');
+                handleFilterChange('all', 'all', { to: 'all', originTerminal: '', destTerminal: '' });
+              }}
+            >
+              Reset filters
+            </button>
+            <Link to="/charter" className="nv-btn nv-btn-primary">Request Private Charter</Link>
+          </div>
+        </div>
+      )}
+
       {/* Clean Departure Switcher */}
-      <div className="nv-card" style={{ padding: '1rem 1.25rem' }}>
+      <div className="nv-card nv-reveal-in" style={{ padding: '1rem 1.25rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Bus size={20} color="#D97706" />
@@ -986,6 +1049,7 @@ export const IntercityPage: React.FC = () => {
         )}
 
         <div
+          key={displayTrips.map((t) => t.id).join(',')}
           style={{
             display: 'flex',
             gap: '0.55rem',
@@ -994,7 +1058,7 @@ export const IntercityPage: React.FC = () => {
             scrollSnapType: 'x proximity'
           }}
         >
-          {displayTrips.map((t) => {
+          {displayTrips.map((t, idx) => {
             const openSeats = computeAvailableSeats(t);
             const isSelectedTrip = activeTrip?.id === t.id;
 
@@ -1003,7 +1067,9 @@ export const IntercityPage: React.FC = () => {
                 key={t.id}
                 type="button"
                 onClick={() => selectTrip(t)}
+                className="nv-reveal-in"
                 style={{
+                  ['--nv-i' as string]: Math.min(idx, 5),
                   flex: '0 0 auto',
                   minWidth: 158,
                   textAlign: 'left',
@@ -1118,7 +1184,7 @@ export const IntercityPage: React.FC = () => {
 
       {/* Confirmed E-Tickets + Driver Card (supports single or multi-seat group bookings) */}
       {confirmedTickets.length > 0 && (
-        <div style={{ display: 'grid', gap: '0.75rem' }}>
+        <div className="nv-reveal-in" style={{ display: 'grid', gap: '0.75rem' }}>
           {confirmedTickets.length > 1 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1C1917' }}>
@@ -1150,8 +1216,8 @@ export const IntercityPage: React.FC = () => {
 
       {/* Main Front Windshield Cabin UI + Paystack Checkout */}
       {activeTrip && (
-        <div className="nv-grid-2" style={{ alignItems: 'start' }}>
-          <div className="nv-card">
+        <div key={activeTrip.id} className="nv-grid-2" style={{ alignItems: 'start' }}>
+          <div className="nv-card nv-reveal-in">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>
@@ -1286,7 +1352,7 @@ export const IntercityPage: React.FC = () => {
           </div>
 
           {/* Passenger Details, Next of Kin & Paystack Checkout */}
-          <div className="nv-card" style={{ display: 'grid', gap: '0.85rem' }}>
+          <div className="nv-card nv-reveal-in" style={{ ['--nv-i' as string]: 1, display: 'grid', gap: '0.85rem' } as React.CSSProperties}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>Who's travelling & Paystack Checkout</h3>
               <span className="nv-badge nv-badge-green">Secured by Paystack</span>
@@ -1635,7 +1701,7 @@ export const IntercityPage: React.FC = () => {
       )}
 
       {bookings.length > 0 && (
-        <div className="nv-card">
+        <div className="nv-card nv-reveal-in">
           <h3 style={{ margin: '0 0 0.75rem', color: '#1C1917' }}>My Intercity Tickets</h3>
           <div className="nv-table-wrap">
             <table className="nv-table">
