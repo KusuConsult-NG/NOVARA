@@ -121,7 +121,7 @@ const FLEET_BOOK_URL: Record<VehicleKey, string> = {
   shuttle: '/intercity?scope=within&from=Jos&vehicle=shuttle',
   peugeot406: '/intercity?from=Jos&vehicle=peugeot406',
   sienna: '/intercity?from=Jos&vehicle=sienna',
-  gwagon: '/intercity?scope=within&from=Abuja&vehicle=gwagon',
+  gwagon: '/charter?vehicle=gwagon',
   prestige: '/intercity?from=Jos&vehicle=prestige',
   bus12: '/intercity?from=Jos&vehicle=bus12',
   bus14: '/intercity?from=Jos&vehicle=bus14',
@@ -211,7 +211,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I pick my exact seat as soon as I search?',
-    a: 'Yes. The live cabin seat map opens next to the departure times and matches the layout of that vehicle — Sienna, Prestige, Peugeot 406, G-Wagon, shuttle, 12/14-seater bus or Coaster.'
+    a: 'Yes. The live cabin seat map opens next to the departure times and matches the layout of that vehicle — Sienna, Prestige, Peugeot 406, shuttle, 12/14-seater bus or Coaster.'
   },
   {
     q: 'How do I get my QR boarding pass and receipt?',
@@ -925,12 +925,20 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1A1715' }}>₦{activeFleet.charterRateNgn.toLocaleString()}</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <Link to={FLEET_BOOK_URL[activeFleet.key]} className="nv-btn nv-btn-primary">
-                Book a Seat <ChevronRight size={15} />
-              </Link>
-              <Link to={`/charter?vehicle=${activeFleet.key}`} className="nv-btn nv-btn-outline">
-                Charter Full Vehicle
-              </Link>
+              {activeFleet.key === 'gwagon' ? (
+                <Link to={FLEET_BOOK_URL.gwagon} className="nv-btn nv-btn-primary">
+                  Request G-Wagon Charter <ChevronRight size={15} />
+                </Link>
+              ) : (
+                <>
+                  <Link to={FLEET_BOOK_URL[activeFleet.key]} className="nv-btn nv-btn-primary">
+                    Book a Seat <ChevronRight size={15} />
+                  </Link>
+                  <Link to={`/charter?vehicle=${activeFleet.key}`} className="nv-btn nv-btn-outline">
+                    Charter Full Vehicle
+                  </Link>
+                </>
+              )}
             </div>
           </div>
 

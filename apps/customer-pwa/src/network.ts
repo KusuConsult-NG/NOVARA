@@ -316,8 +316,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     from: 'Jos Terminus',
     to: 'Bukuru Express / Gyel',
     duration: '~35 mins',
-    hours: '7:30 AM – 7:30 PM · 406 at 6:00 PM',
-    fleet: '7-Seater Metro Shuttle, Peugeot 406',
+    hours: '7:30 AM – 7:30 PM',
+    fleet: '7-Seater Metro Shuttle',
     fare: '₦200',
     fareUnit: 'per drop',
     toUrl: '/intercity?trip=trip-jos-bukuru-shuttle-1'
@@ -355,8 +355,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     from: 'Abuja Airport (ABV)',
     to: 'Abuja Wuse II Lounge',
     duration: '~45 mins',
-    hours: '24/7 airport pickup · scheduled 8 AM, 12:30 PM, 5 PM',
-    fleet: 'Peugeot 406, Toyota Sienna, G-Wagon SUV',
+    hours: '24/7 airport pickup · scheduled 8:00 AM',
+    fleet: 'Peugeot 406',
     fare: '₦12,000',
     fareUnit: 'from',
     toUrl: searchUrl({ scope: 'within', from: 'Abuja', originTerminal: "Nnamdi Azikiwe Int'l Airport (ABV)", destTerminal: 'Abuja Wuse II Lounge' })
@@ -408,7 +408,7 @@ export const ROUTE_CARDS: RouteCard[] = [
     to: 'Jos',
     duration: '~4h 00m',
     hours: '7:00 AM – 4:00 PM',
-    fleet: 'Toyota Sienna, Prestige, Peugeot 406, 12-Seater Bus',
+    fleet: 'Toyota Sienna, Peugeot 406, 12-Seater Bus',
     fare: '₦16,000',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Abuja', to: 'Jos' })
@@ -433,8 +433,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     from: 'Abuja',
     to: 'Kaduna',
     duration: '~2h 30m',
-    hours: '8:00 AM · 2:00 PM',
-    fleet: 'Toyota Sienna, 12-Seater Bus',
+    hours: '2:00 PM',
+    fleet: '12-Seater Bus',
     fare: '₦10,500',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Abuja', to: 'Kaduna' })
@@ -446,8 +446,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     from: 'Jos',
     to: 'Makurdi',
     duration: '~5h 00m',
-    hours: '7:00 AM · 11:30 AM',
-    fleet: '12-Seater Bus, 14-Seater Bus',
+    hours: '11:30 AM',
+    fleet: 'Shuttle Bus 14-Seater',
     fare: '₦14,000',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Jos', to: 'Makurdi' })
@@ -459,8 +459,8 @@ export const ROUTE_CARDS: RouteCard[] = [
     from: 'Abuja',
     to: 'Lagos',
     duration: '~10h 30m',
-    hours: '6:30 AM · 7:00 AM daily',
-    fleet: 'VIP Coaster 24-Seater, Prestige',
+    hours: '6:30 AM daily',
+    fleet: 'VIP Coaster 24-Seater',
     fare: '₦30,000',
     fareUnit: 'from',
     toUrl: searchUrl({ from: 'Abuja', to: 'Lagos' })

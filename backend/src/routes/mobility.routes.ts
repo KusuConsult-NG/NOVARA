@@ -49,6 +49,7 @@ export function createMobilityRouter(): Router {
          LEFT JOIN users u ON u.id = t.driver_user_id
          LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_user_id
          LEFT JOIN vehicles v ON v.driver_user_id = t.driver_user_id
+         WHERE t.status != 'retired'
          ORDER BY t.departure_time ASC`
       )
       .all() as Array<Record<string, unknown> & { id: string; total_seats: number }>;
@@ -138,7 +139,7 @@ export function createMobilityRouter(): Router {
          LEFT JOIN users u ON u.id = t.driver_user_id
          LEFT JOIN driver_profiles dp ON dp.user_id = t.driver_user_id
          LEFT JOIN vehicles v ON v.driver_user_id = t.driver_user_id
-         WHERE t.id = ?`
+         WHERE t.id = ? AND t.status != 'retired'`
       )
       .get(parsed.data.tripId) as
       | {

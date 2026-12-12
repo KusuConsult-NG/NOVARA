@@ -362,20 +362,6 @@ function runMigrations(db: DatabaseSync): void {
       plateNumber: 'MKD-117-NV'
     },
     {
-      id: 'trip-net-abj-jos-prestige',
-      routeName: 'Abuja → Jos Prestige',
-      originCity: 'Abuja',
-      originTerminal: 'Abuja Wuse II Lounge',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Novara Jos Park (Old Airport)',
-      vehicleType: 'Prestige 5-Seater',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T06:30:00Z',
-      fareNgn: 22000,
-      totalSeats: 5,
-      plateNumber: 'ABJ-904-NV'
-    },
-    {
       id: 'trip-net-jos-kad-prestige',
       routeName: 'Jos → Kaduna Express',
       originCity: 'Jos',
@@ -404,20 +390,6 @@ function runMigrations(db: DatabaseSync): void {
       plateNumber: 'PL-701-NR'
     },
     {
-      id: 'trip-net-abj-kad-sienna',
-      routeName: 'Abuja → Kaduna Express',
-      originCity: 'Abuja',
-      originTerminal: 'Novara Abuja Terminal (Utako)',
-      destinationCity: 'Kaduna',
-      destinationTerminal: 'Kaduna Kachia Road Terminal',
-      vehicleType: 'Toyota Sienna',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T07:00:00Z',
-      fareNgn: 13500,
-      totalSeats: 5,
-      plateNumber: 'ABJ-312-NV'
-    },
-    {
       id: 'trip-net-abj-kad-bus12',
       routeName: 'Abuja → Kaduna Coach',
       originCity: 'Abuja',
@@ -430,20 +402,6 @@ function runMigrations(db: DatabaseSync): void {
       fareNgn: 10500,
       totalSeats: 12,
       plateNumber: 'KD-208-NR'
-    },
-    {
-      id: 'trip-net-jos-mkd-bus12',
-      routeName: 'Jos → Makurdi Coach',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Makurdi',
-      destinationTerminal: 'Makurdi High Level Park',
-      vehicleType: '12-Seater Bus',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T06:00:00Z',
-      fareNgn: 15500,
-      totalSeats: 12,
-      plateNumber: 'PL-701-NR'
     },
     {
       id: 'trip-net-jos-mkd-bus14',
@@ -472,20 +430,6 @@ function runMigrations(db: DatabaseSync): void {
       fareNgn: 30000,
       totalSeats: 24,
       plateNumber: 'LAG-774-NR'
-    },
-    {
-      id: 'trip-net-abj-lag-prestige',
-      routeName: 'Abuja → Lagos Executive',
-      originCity: 'Abuja',
-      originTerminal: 'Novara Abuja Terminal (Utako)',
-      destinationCity: 'Lagos',
-      destinationTerminal: 'Lagos Jibowu Interstate Lounge',
-      vehicleType: 'Prestige 5-Seater',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T06:00:00Z',
-      fareNgn: 48000,
-      totalSeats: 5,
-      plateNumber: 'ABJ-904-NV'
     },
     {
       id: 'trip-net-jos-oa-ray-1',
@@ -544,20 +488,6 @@ function runMigrations(db: DatabaseSync): void {
       plateNumber: 'PL-104-NV'
     },
     {
-      id: 'trip-net-jos-ter-buk-406',
-      routeName: 'Jos City Shuttle',
-      originCity: 'Jos',
-      originTerminal: 'Terminus / Ahmadu Bello Way, Jos',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Bukuru Express / Gyel Junction',
-      vehicleType: 'Peugeot 406',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T17:00:00Z',
-      fareNgn: 2000,
-      totalSeats: 3,
-      plateNumber: 'PL-406-NV'
-    },
-    {
       id: 'trip-net-jos-uni-oa-1',
       routeName: 'Pickup to Park',
       originCity: 'Jos',
@@ -612,34 +542,6 @@ function runMigrations(db: DatabaseSync): void {
       fareNgn: 12000,
       totalSeats: 3,
       plateNumber: 'ABJ-406-NV'
-    },
-    {
-      id: 'trip-net-abv-wuse-sienna',
-      routeName: 'Abuja Airport Pickup',
-      originCity: 'Abuja',
-      originTerminal: 'Nnamdi Azikiwe Int\'l Airport (ABV)',
-      destinationCity: 'Abuja',
-      destinationTerminal: 'Abuja Wuse II Lounge',
-      vehicleType: 'Toyota Sienna',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T11:30:00Z',
-      fareNgn: 15000,
-      totalSeats: 5,
-      plateNumber: 'ABJ-312-NV'
-    },
-    {
-      id: 'trip-net-abv-wuse-gwagon',
-      routeName: 'Abuja Airport Pickup',
-      originCity: 'Abuja',
-      originTerminal: 'Nnamdi Azikiwe Int\'l Airport (ABV)',
-      destinationCity: 'Abuja',
-      destinationTerminal: 'Abuja Wuse II Lounge',
-      vehicleType: 'VIP G-Wagon & Executive SUV',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T16:00:00Z',
-      fareNgn: 45000,
-      totalSeats: 4,
-      plateNumber: 'ABJ-001-GW'
     },
     {
       id: 'trip-net-abj-uta-mai-shuttle',
@@ -728,6 +630,28 @@ function runMigrations(db: DatabaseSync): void {
         u.plateNumber || null,
         u.id
       );
+    }
+  }
+
+  // Remove network trips whose fares were never published on novararide.ng.
+  // Trips with booking history are retired (hidden) instead of deleted.
+  const retiredTripIds = [
+    'trip-net-abj-jos-prestige',
+    'trip-net-abj-kad-sienna',
+    'trip-net-jos-mkd-bus12',
+    'trip-net-abj-lag-prestige',
+    'trip-net-jos-ter-buk-406',
+    'trip-net-abv-wuse-sienna',
+    'trip-net-abv-wuse-gwagon'
+  ];
+  for (const tripId of retiredTripIds) {
+    const bookingCount = (
+      db.prepare('SELECT COUNT(*) as c FROM intercity_bookings WHERE trip_id = ?').get(tripId) as { c: number }
+    ).c;
+    if (bookingCount === 0) {
+      db.prepare('DELETE FROM intercity_trips WHERE id = ?').run(tripId);
+    } else {
+      db.prepare("UPDATE intercity_trips SET status = 'retired', available_seats = 0 WHERE id = ?").run(tripId);
     }
   }
 
