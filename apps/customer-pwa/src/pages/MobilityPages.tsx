@@ -223,6 +223,15 @@ function formatDepartureClock(iso: string): string {
   return d.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' });
 }
 
+const PAYMENT_OPTIONS: { id: string; title: string; desc: string; tag?: string }[] = [
+  { id: 'paystack_card', title: 'Paystack card', desc: 'Verve, Mastercard or Visa. Your QR boarding pass activates once payment confirms.', tag: 'Instant' },
+  { id: 'paystack_transfer', title: 'Paystack bank transfer', desc: 'Transfer to a one-time account number; payment is matched automatically.' },
+  { id: 'paystack_ussd', title: 'Paystack USSD', desc: 'Dial your bank code (*737#, *901#, *894#) to pay from any phone.' },
+  { id: 'direct_bank_transfer', title: 'Direct bank transfer', desc: 'Transfer to Novara Global Group Ltd; confirmed manually once we receive it.' },
+  { id: 'wallet', title: 'Novara Wallet', desc: 'Pay from your Novara wallet balance.' },
+  { id: 'pay_at_terminal', title: 'Pay at terminal', desc: 'Reserve now and pay cash or POS at the park. Seats are held for 2 hours.' }
+];
+
 function getTimeBucket(iso: string): 'morning' | 'afternoon' | 'evening' {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'morning';
@@ -577,6 +586,23 @@ export const IntercityPage: React.FC = () => {
   const displayTrips = activeTrip
     ? [activeTrip, ...unsortedDisplayTrips.filter((t) => t.id !== activeTrip.id)]
     : unsortedDisplayTrips;
+  // Departure list keeps a stable time-of-day order so picking a card never reshuffles it
+  const watMinutes = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? 0 : ((d.getUTCHours() + 1) % 24) * 60 + d.getUTCMinutes();
+  };
+  const listTrips = [...unsortedDisplayTrips].sort((a, b) => watMinutes(a.departure_time) - watMinutes(b.departure_time));
+  const activeTripId = activeTrip?.id;
+  useEffect(() => {
+    // Keep the chosen departure visible inside the scrollable list without moving the page
+    const list = document.querySelector<HTMLElement>('.nv-dep-list');
+    const card = list?.querySelector<HTMLElement>('.nv-dep-card.is-selected');
+    if (!list || !card || list.scrollHeight <= list.clientHeight) return;
+    const top = card.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + card.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
+    }
+  }, [activeTripId]);
   const returnLegOptions =
     isReturnMode && activeTrip && !isShuttleOnly
       ? trips.filter(
@@ -911,10 +937,10 @@ export const IntercityPage: React.FC = () => {
           <span className="nv-badge nv-badge-amber">No account required</span>
         </div>
 
-        {err && <div className="nv-banner nv-banner-error">{err}</div>}
-        {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
+        {!activeTrip && err && <div className="nv-banner nv-banner-error">{err}</div>}
+        {!activeTrip && msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.85rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
           {[
             { id: 'all', label: 'All Times' },
             { id: 'morning', label: 'Morning' },
@@ -1048,138 +1074,6 @@ export const IntercityPage: React.FC = () => {
           </div>
         )}
 
-        <div
-          key={displayTrips.map((t) => t.id).join(',')}
-          style={{
-            display: 'flex',
-            gap: '0.55rem',
-            overflowX: 'auto',
-            paddingBottom: '0.35rem',
-            scrollSnapType: 'x proximity'
-          }}
-        >
-          {displayTrips.map((t, idx) => {
-            const openSeats = computeAvailableSeats(t);
-            const isSelectedTrip = activeTrip?.id === t.id;
-
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectTrip(t)}
-                className="nv-reveal-in"
-                style={{
-                  ['--nv-i' as string]: Math.min(idx, 5),
-                  flex: '0 0 auto',
-                  minWidth: 158,
-                  textAlign: 'left',
-                  scrollSnapAlign: 'start',
-                  border: isSelectedTrip ? '2px solid #D97706' : '1px solid #E2E8F0',
-                  borderRadius: 12,
-                  padding: '0.55rem 0.72rem',
-                  display: 'grid',
-                  gap: '0.18rem',
-                  background: isSelectedTrip ? '#FEF3C7' : '#FFFFFF',
-                  cursor: 'pointer',
-                  transition: 'all 0.14s ease'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontWeight: 800, color: '#1C1917', fontSize: '0.92rem' }}>
-                    {formatDepartureClock(t.departure_time)}
-                  </span>
-                  <span style={{ fontWeight: 800, color: '#9A4D12', fontSize: '0.82rem' }}>
-                    ₦{Number(t.fare_ngn).toLocaleString()}
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#292524', whiteSpace: 'nowrap' }}>
-                  {getShortVehicleName(t.vehicle_type)} ·{' '}
-                  {isWithinStateTrip(t)
-                    ? `${terminalLabel(t.origin_terminal)} → ${terminalLabel(t.destination_terminal)}`
-                    : `${t.origin_city} → ${t.destination_city}`}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#6B6258' }}>
-                  <strong style={{ color: openSeats.length > 0 ? '#B45309' : '#D6455D' }}>
-                    ● {openSeats.length} left
-                  </strong>
-                  <span>{isSelectedTrip ? 'Selected ✓' : getTripDurationLabel(t)}</span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {activeTrip && (
-          <div
-            style={{
-              marginTop: '0.55rem',
-              padding: '0.5rem 0.75rem',
-              borderRadius: 10,
-              background: '#FAF7F2',
-              border: '1px solid rgba(28,25,23,0.08)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '0.45rem',
-              fontSize: '0.76rem',
-              color: '#44403C'
-            }}
-          >
-            <div>
-              <strong style={{ color: '#1C1917' }}>{activeTrip.route_name}</strong> · {formatDepartureClock(activeTrip.departure_time)} ·{' '}
-              {getTripDurationLabel(activeTrip)} · {activeTrip.vehicle_plate || 'NOV-001'}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {getVehicleAmenities(activeTrip).map((a) => (
-                <span
-                  key={a}
-                  style={{
-                    fontSize: '0.67rem',
-                    fontWeight: 600,
-                    padding: '0.12rem 0.45rem',
-                    borderRadius: 999,
-                    background: '#FFFFFF',
-                    border: '1px solid rgba(28,25,23,0.1)',
-                    color: '#57534E'
-                  }}
-                >
-                  {a}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {returnLegOptions.length > 0 && (
-          <div
-            style={{
-              marginTop: '0.95rem',
-              paddingTop: '0.85rem',
-              borderTop: '1px dashed rgba(28,25,23,0.14)',
-              display: 'grid',
-              gap: '0.5rem'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <strong style={{ fontSize: '0.86rem', color: '#1C1917' }}>
-                Return Departure {returnDateParam ? `(${returnDateParam})` : ''} · {activeTrip?.destination_city} → {activeTrip?.origin_city}
-              </strong>
-              <span className="nv-badge nv-badge-amber">Round Trip Selected</span>
-            </div>
-            <select
-              className="nv-select"
-              value={activeReturnTrip?.id || ''}
-              onChange={(e) => setSelectedReturnTripId(e.target.value)}
-            >
-              {returnLegOptions.map((rt) => (
-                <option key={rt.id} value={rt.id}>
-                  {formatDepartureClock(rt.departure_time)} · {rt.vehicle_type} ({rt.total_seats}+1) · ₦{Number(rt.fare_ngn).toLocaleString()} / seat
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
 
       {/* Confirmed E-Tickets + Driver Card (supports single or multi-seat group bookings) */}
@@ -1214,23 +1108,118 @@ export const IntercityPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main Front Windshield Cabin UI + Paystack Checkout */}
+      {/* Departure list + live cabin seat picker */}
       {activeTrip && (
-        <div key={activeTrip.id} className="nv-grid-2" style={{ alignItems: 'start' }}>
-          <div className="nv-card nv-reveal-in">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: '0.75rem' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>
-                  {activeTrip.vehicle_type} ·{' '}
-                  {effectiveRequestedSeats === 1
-                    ? 'Tap a seat to choose your spot'
-                    : `Pick ${effectiveRequestedSeats} seats (${selectedSeats.length}/${effectiveRequestedSeats})`}
+        <div className="nv-book-grid">
+          <section className="nv-card nv-dep-panel nv-reveal-in" aria-label="Pick departure time">
+            <div className="nv-panel-head">
+              <h2 className="nv-panel-title">1. Pick departure time</h2>
+              <span className="nv-panel-meta">
+                {displayTrips.length} {displayTrips.length === 1 ? 'departure' : 'departures'}
+              </span>
+            </div>
+            <div key={listTrips.map((t) => t.id).join(',')} className="nv-dep-list" role="radiogroup" aria-label="Departures">
+              {listTrips.map((t, idx) => {
+                const openSeats = computeAvailableSeats(t);
+                const isSelectedTrip = activeTrip.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelectedTrip}
+                    onClick={() => selectTrip(t)}
+                    className={`nv-dep-card nv-reveal-in${isSelectedTrip ? ' is-selected' : ''}`}
+                    style={{ ['--nv-i' as string]: Math.min(idx, 5) } as React.CSSProperties}
+                  >
+                    <span className="nv-dep-radio" aria-hidden="true" />
+                    <span className="nv-dep-body">
+                      <span className="nv-dep-top">
+                        <span className="nv-dep-time">{formatDepartureClock(t.departure_time)}</span>
+                        <span className="nv-dep-tag">{getShortVehicleName(t.vehicle_type)}</span>
+                        <span className={`nv-dep-open${openSeats.length === 0 ? ' is-full' : ''}`}>
+                          {openSeats.length > 0 ? `${openSeats.length} ${openSeats.length === 1 ? 'seat' : 'seats'} open` : 'Full'}
+                        </span>
+                      </span>
+                      <span className="nv-dep-line">
+                        {isWithinStateTrip(t)
+                          ? `${terminalLabel(t.origin_terminal)} → ${terminalLabel(t.destination_terminal)}`
+                          : `${t.origin_city} → ${t.destination_city}`}{' '}
+                        · {getTripDurationLabel(t)}
+                        {t.vehicle_plate ? (
+                          <>
+                            {' '}· Plate <span className="nv-mono">{t.vehicle_plate}</span>
+                          </>
+                        ) : null}
+                      </span>
+                      <span className="nv-dep-amenities">
+                        {getVehicleAmenities(t)
+                          .slice(0, 4)
+                          .map((a) => (
+                            <span key={a}>{a}</span>
+                          ))}
+                      </span>
+                    </span>
+                    <span className="nv-dep-price">
+                      <small>Per seat</small>
+                      <strong>₦{Number(t.fare_ngn).toLocaleString()}</strong>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {returnLegOptions.length > 0 && (
+              <div
+                style={{
+                  marginTop: '0.95rem',
+                  paddingTop: '0.85rem',
+                  borderTop: '1px dashed rgba(28,25,23,0.14)',
+                  display: 'grid',
+                  gap: '0.5rem'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <strong style={{ fontSize: '0.86rem', color: '#1C1917' }}>
+                    Return Departure {returnDateParam ? `(${returnDateParam})` : ''} · {activeTrip?.destination_city} → {activeTrip?.origin_city}
+                  </strong>
+                  <span className="nv-badge nv-badge-amber">Round Trip Selected</span>
+                </div>
+                <select
+                  className="nv-select"
+                  value={activeReturnTrip?.id || ''}
+                  onChange={(e) => setSelectedReturnTripId(e.target.value)}
+                >
+                  {returnLegOptions.map((rt) => (
+                    <option key={rt.id} value={rt.id}>
+                      {formatDepartureClock(rt.departure_time)} · {rt.vehicle_type} ({rt.total_seats}+1) · ₦{Number(rt.fare_ngn).toLocaleString()} / seat
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </section>
+
+          <section
+            key={activeTrip.id}
+            className="nv-card nv-seat-panel nv-reveal-in"
+            style={{ ['--nv-i' as string]: 1 } as React.CSSProperties}
+            aria-label="Pick your seat"
+          >
+            <div className="nv-panel-head">
+              <div style={{ minWidth: 0 }}>
+                <span className="nv-panel-eyebrow">2. Interactive cabin seat picker</span>
+                <h3 className="nv-panel-title">
+                  {activeTrip.vehicle_type} ({formatDepartureClock(activeTrip.departure_time)})
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: '#6B6258', marginTop: 2 }}>
+                <div className="nv-panel-sub">
                   {activeTrip.origin_terminal} → {activeTrip.destination_terminal}
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span className={`nv-picked-badge${seatCount >= effectiveRequestedSeats && seatCount > 0 ? ' is-done' : ''}`}>
+                {seatCount} / {effectiveRequestedSeats} picked
+              </span>
+            </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: '0.75rem' }}>
                 {activeAvailableSeats.length > 0 && (
                   <select
                     aria-label="Number of seats"
@@ -1252,7 +1241,6 @@ export const IntercityPage: React.FC = () => {
                   </span>
                 )}
               </div>
-            </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: '0.85rem' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -1349,166 +1337,187 @@ export const IntercityPage: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* Passenger Details, Next of Kin & Paystack Checkout */}
-          <div className="nv-card nv-reveal-in" style={{ ['--nv-i' as string]: 1, display: 'grid', gap: '0.85rem' } as React.CSSProperties}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#1C1917' }}>Who's travelling & Paystack Checkout</h3>
-              <span className="nv-badge nv-badge-green">Secured by Paystack</span>
-            </div>
-
-            {pendingPaystack ? (
-              <div
-                style={{
-                  border: '2px solid #D97706',
-                  borderRadius: 14,
-                  background: '#FFFDF8',
-                  padding: '1rem',
-                  display: 'grid',
-                  gap: '0.75rem'
+            <div className="nv-seat-summary">
+              <div>
+                <span>
+                  Selected:{' '}
+                  <strong>{seatCount > 0 ? selectedSeats.map((s) => `#${s}`).join(', ') : 'tap an open seat'}</strong>
+                </span>
+                <strong className="nv-seat-summary-total">₦{baseSubtotal.toLocaleString()}</strong>
+              </div>
+              <button
+                type="button"
+                className="nv-btn nv-btn-primary"
+                disabled={seatCount < effectiveRequestedSeats || seatCount === 0}
+                onClick={() => {
+                  document.getElementById('nv-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  window.setTimeout(() => document.getElementById('nv-passenger-name')?.focus({ preventScroll: true }), 450);
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#1C1917', fontSize: '0.95rem' }}>Paystack Checkout Prompt</strong>
-                  <span className="nv-badge nv-badge-amber">Sandbox Mode</span>
-                </div>
-                <div style={{ fontSize: '0.82rem', color: '#292524', display: 'grid', gap: 4 }}>
-                  <div>
-                    Seats held ({pendingPaystack.seatNumbers.length}):{' '}
-                    <strong>{pendingPaystack.seatNumbers.map((s) => `#${s}`).join(', ')}</strong>
+                Continue to passenger details →
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Passenger details, payment method & trip itinerary */}
+      {activeTrip && (
+        <div id="nv-checkout" key={`co-${activeTrip.id}`} className="nv-checkout-grid">
+          <div className="nv-checkout-main">
+            {pendingPaystack ? (
+              <div className="nv-card nv-reveal-in">
+                <div
+                  style={{
+                    border: '2px solid #D97706',
+                    borderRadius: 14,
+                    background: '#FFFDF8',
+                    padding: '1rem',
+                    display: 'grid',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ color: '#1C1917', fontSize: '0.95rem' }}>Paystack Checkout Prompt</strong>
+                    <span className="nv-badge nv-badge-amber">Sandbox Mode</span>
                   </div>
-                  <div>Tickets: <code>{pendingPaystack.ticketCodes.join(', ')}</code></div>
-                  <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
-                  <div>Reference: <code>{pendingPaystack.reference}</code></div>
-                  <div>Total due: <strong style={{ color: '#B45309' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="nv-btn nv-btn-primary"
-                    style={{ flex: 1, justifyContent: 'center' }}
-                    disabled={verifyingPaystack}
-                    onClick={confirmSandboxPaystack}
-                  >
-                    {verifyingPaystack ? 'Verifying with Paystack...' : `Confirm Paystack Payment · ₦${pendingPaystack.amountNgn.toLocaleString()}`}
-                  </button>
-                  <button type="button" className="nv-btn nv-btn-outline" onClick={() => setPendingPaystack(null)}>
-                    Close
-                  </button>
+                  <div style={{ fontSize: '0.82rem', color: '#292524', display: 'grid', gap: 4 }}>
+                    <div>
+                      Seats held ({pendingPaystack.seatNumbers.length}):{' '}
+                      <strong>{pendingPaystack.seatNumbers.map((s) => `#${s}`).join(', ')}</strong>
+                    </div>
+                    <div>Tickets: <code>{pendingPaystack.ticketCodes.join(', ')}</code></div>
+                    <div>Payer email: <strong>{pendingPaystack.email}</strong></div>
+                    <div>Reference: <code>{pendingPaystack.reference}</code></div>
+                    <div>Total due: <strong style={{ color: '#B45309' }}>₦{pendingPaystack.amountNgn.toLocaleString()}</strong></div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="nv-btn nv-btn-primary"
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      disabled={verifyingPaystack}
+                      onClick={confirmSandboxPaystack}
+                    >
+                      {verifyingPaystack ? 'Verifying with Paystack...' : `Confirm Paystack Payment · ₦${pendingPaystack.amountNgn.toLocaleString()}`}
+                    </button>
+                    <button type="button" className="nv-btn nv-btn-outline" onClick={() => setPendingPaystack(null)}>
+                      Close
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
               <>
-                <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                  <div>
-                    <label className="nv-label">FULL NAME</label>
-                    <input className="nv-input" placeholder="Enter your full name" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
+                <section className="nv-card nv-co-section nv-reveal-in">
+                  <div className="nv-panel-head">
+                    <h3 className="nv-panel-title">1. Lead passenger</h3>
+                    <span className="nv-badge nv-badge-amber">No account required</span>
                   </div>
-                  <div>
-                    <label className="nv-label">PHONE (WHATSAPP)</label>
-                    <input className="nv-input" placeholder="e.g. 0803..." value={passengerPhone} onChange={(e) => setPassengerPhone(e.target.value)} />
-                  </div>
-                </div>
-
-                {selectedSeats.length > 1 && (
-                  <div style={{ background: '#FEF3C7', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.7rem 0.85rem', display: 'grid', gap: 6 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 800, color: '#9A5B06' }}>
-                      <span>Co-Passengers ({selectedSeats.length - 1} additional {selectedSeats.length === 2 ? 'seat' : 'seats'})</span>
-                      <button type="button" style={{ background: 'none', border: 'none', color: '#9A5B06', fontWeight: 700, cursor: 'pointer', fontSize: '0.74rem' }} onClick={() => handleSeatCountChange(1)}>
-                        Reset to 1 seat
-                      </button>
+                  <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                    <div>
+                      <label className="nv-label" htmlFor="nv-passenger-name">FULL NAME</label>
+                      <input id="nv-passenger-name" className="nv-input" placeholder="Enter your full name" value={passengerName} onChange={(e) => setPassengerName(e.target.value)} />
                     </div>
-                    <div className="nv-grid-2" style={{ gap: '0.5rem' }}>
-                      {selectedSeats.slice(1).map((seatNum, idx) => (
-                        <input
-                          key={seatNum}
-                          className="nv-input"
-                          style={{ background: '#FFFFFF', padding: '0.55rem 0.7rem', fontSize: '0.82rem' }}
-                          placeholder={`Seat #${seatNum} passenger name (Guest ${idx + 2})`}
-                          value={coPassengerNames[seatNum] || ''}
-                          onChange={(e) => setCoPassengerNames((prev) => ({ ...prev, [seatNum]: e.target.value }))}
-                        />
-                      ))}
+                    <div>
+                      <label className="nv-label" htmlFor="nv-passenger-phone">PHONE (WHATSAPP)</label>
+                      <input id="nv-passenger-phone" className="nv-input" placeholder="e.g. 0803..." value={passengerPhone} onChange={(e) => setPassengerPhone(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="nv-label" htmlFor="nv-passenger-email">EMAIL (FOR RECEIPT)</label>
+                      <input id="nv-passenger-email" className="nv-input" type="email" placeholder="you@example.com" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="nv-label" htmlFor="nv-passenger-gender">GENDER</label>
+                      <select id="nv-passenger-gender" className="nv-select" value={passengerGender} onChange={(e) => setPassengerGender(e.target.value)}>
+                        <option value="Female">Female</option>
+                        <option value="Male">Male</option>
+                      </select>
                     </div>
                   </div>
-                )}
-
-                <div>
-                  <label className="nv-label">PAYMENT METHOD</label>
-                  <select className="nv-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-                    <option value="paystack_card">Paystack Card (Verve, Mastercard, Visa)</option>
-                    <option value="paystack_transfer">Paystack Bank Transfer (auto-matched)</option>
-                    <option value="paystack_ussd">Paystack USSD (*737#, *901#, *894#)</option>
-                    <option value="direct_bank_transfer">Direct Bank Transfer (Manual Confirmation)</option>
-                    <option value="wallet">Novara Wallet</option>
-                    <option value="pay_at_terminal">Pay at terminal (2-hr seat hold)</option>
-                  </select>
-                </div>
-
-                {paymentMethod === 'direct_bank_transfer' && (
-                  <div style={{ background: '#FAF7F2', border: '1px solid rgba(28,25,23,0.12)', borderRadius: 12, padding: '0.75rem 0.9rem', display: 'grid', gap: 6, fontSize: '0.82rem' }}>
-                    <div style={{ fontWeight: 700, color: '#1C1917' }}>Direct Bank Transfer Instructions</div>
-                    <div style={{ color: '#57534E' }}>
-                      Transfer to <strong>Novara Global Group Ltd</strong> and send your receipt on WhatsApp to <strong>09118271561</strong> for instant confirmation.
-                    </div>
-                    <input
-                      className="nv-input"
-                      style={{ background: '#FFFFFF' }}
-                      placeholder="Sender name or transfer reference (optional)"
-                      value={bankTransferRef}
-                      onChange={(e) => setBankTransferRef(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowExtras((v) => !v)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.55rem 0.8rem',
-                    borderRadius: 10,
-                    border: '1px dashed rgba(28,25,23,0.18)',
-                    background: '#FAF7F2',
-                    color: '#44403C',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span>
-                    {showExtras ? 'Hide optional details' : '+ Optional: Next of kin, Email, Pickup, Add-ons & Promo'}
-                  </span>
-                  <span style={{ color: '#B45309' }}>
-                    {showExtras ? '−' : '+'}
-                  </span>
-                </button>
-
-                {showExtras && (
-                  <div style={{ display: 'grid', gap: '0.7rem', padding: '0.75rem', borderRadius: 12, border: '1px solid #E2E8F0', background: '#FFFFFF' }}>
-                    <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                      <div>
-                        <label className="nv-label">EMAIL (RECEIPT)</label>
-                        <input className="nv-input" type="email" placeholder="you@example.com" value={passengerEmail} onChange={(e) => setPassengerEmail(e.target.value)} />
+                  {selectedSeats.length > 1 && (
+                    <div style={{ background: '#FEF3C7', border: '1px solid #F9DC9E', borderRadius: 12, padding: '0.7rem 0.85rem', display: 'grid', gap: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 800, color: '#9A5B06' }}>
+                        <span>Co-Passengers ({selectedSeats.length - 1} additional {selectedSeats.length === 2 ? 'seat' : 'seats'})</span>
+                        <button type="button" style={{ background: 'none', border: 'none', color: '#9A5B06', fontWeight: 700, cursor: 'pointer', fontSize: '0.74rem' }} onClick={() => handleSeatCountChange(1)}>
+                          Reset to 1 seat
+                        </button>
                       </div>
-                      <div>
-                        <label className="nv-label">GENDER</label>
-                        <select className="nv-select" value={passengerGender} onChange={(e) => setPassengerGender(e.target.value)}>
-                          <option value="Female">Female</option>
-                          <option value="Male">Male</option>
-                        </select>
+                      <div className="nv-grid-2" style={{ gap: '0.5rem' }}>
+                        {selectedSeats.slice(1).map((seatNum, idx) => (
+                          <input
+                            key={seatNum}
+                            className="nv-input"
+                            style={{ background: '#FFFFFF', padding: '0.55rem 0.7rem', fontSize: '0.82rem' }}
+                            placeholder={`Seat #${seatNum} passenger name (Guest ${idx + 2})`}
+                            value={coPassengerNames[seatNum] || ''}
+                            onChange={(e) => setCoPassengerNames((prev) => ({ ...prev, [seatNum]: e.target.value }))}
+                          />
+                        ))}
                       </div>
                     </div>
+                  )}
+                </section>
 
-                    <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
-                      <input className="nv-input" placeholder="Next of kin name (optional)" value={nextOfKinName} onChange={(e) => setNextOfKinName(e.target.value)} />
-                      <input className="nv-input" placeholder="Next of kin phone (optional)" value={nextOfKinPhone} onChange={(e) => setNextOfKinPhone(e.target.value)} />
+                <section className="nv-card nv-co-section nv-reveal-in" style={{ ['--nv-i' as string]: 1 } as React.CSSProperties}>
+                  <div className="nv-panel-head">
+                    <h3 className="nv-panel-title">2. Next of kin / emergency contact</h3>
+                    <span className="nv-badge">Optional · for the manifest</span>
+                  </div>
+                  <div className="nv-grid-2" style={{ gap: '0.65rem' }}>
+                    <div>
+                      <label className="nv-label" htmlFor="nv-nok-name">NEXT OF KIN FULL NAME</label>
+                      <input id="nv-nok-name" className="nv-input" placeholder="e.g. Chinedu Okafor" value={nextOfKinName} onChange={(e) => setNextOfKinName(e.target.value)} />
                     </div>
+                    <div>
+                      <label className="nv-label" htmlFor="nv-nok-phone">NEXT OF KIN PHONE</label>
+                      <input id="nv-nok-phone" className="nv-input" placeholder="e.g. 0806..." value={nextOfKinPhone} onChange={(e) => setNextOfKinPhone(e.target.value)} />
+                    </div>
+                  </div>
+                </section>
 
+                <section className="nv-card nv-co-section nv-reveal-in" style={{ ['--nv-i' as string]: 2 } as React.CSSProperties}>
+                  <div className="nv-panel-head">
+                    <h3 className="nv-panel-title">3. Payment method</h3>
+                    <span className="nv-badge nv-badge-green">Secured by Paystack</span>
+                  </div>
+                  <div className="nv-pay-options" role="radiogroup" aria-label="Payment method">
+                    {PAYMENT_OPTIONS.map((o) => (
+                      <label key={o.id} className={`nv-pay-option${paymentMethod === o.id ? ' is-selected' : ''}`}>
+                        <input type="radio" name="nv-payment-method" value={o.id} checked={paymentMethod === o.id} onChange={() => setPaymentMethod(o.id)} />
+                        <span className="nv-pay-text">
+                          <strong>{o.title}</strong>
+                          <small>{o.desc}</small>
+                        </span>
+                        {o.tag && <span className="nv-pay-tag">{o.tag}</span>}
+                      </label>
+                    ))}
+                  </div>
+                  {paymentMethod === 'direct_bank_transfer' && (
+                    <div style={{ background: '#FAF7F2', border: '1px solid rgba(28,25,23,0.12)', borderRadius: 12, padding: '0.75rem 0.9rem', display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+                      <div style={{ fontWeight: 700, color: '#1C1917' }}>Direct Bank Transfer Instructions</div>
+                      <div style={{ color: '#57534E' }}>
+                        Transfer to <strong>Novara Global Group Ltd</strong> and send your receipt on WhatsApp to <strong>09118271561</strong> for instant confirmation.
+                      </div>
+                      <input
+                        className="nv-input"
+                        style={{ background: '#FFFFFF' }}
+                        placeholder="Sender name or transfer reference (optional)"
+                        value={bankTransferRef}
+                        onChange={(e) => setBankTransferRef(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </section>
+
+                <section className="nv-card nv-co-section nv-reveal-in" style={{ ['--nv-i' as string]: 3 } as React.CSSProperties}>
+                  <button type="button" className="nv-extras-toggle" aria-expanded={showExtras} onClick={() => setShowExtras((v) => !v)}>
+                    <span className="nv-panel-title">4. Add-ons, promo &amp; City Ride pickup</span>
+                    <span className="nv-extras-hint">{showExtras ? 'Hide −' : 'Optional +'}</span>
+                  </button>
+                  {showExtras && (
+                    <div style={{ display: 'grid', gap: '0.7rem' }}>
                     <div>
                       <label className="nv-label">PROMO CODE (TRY GOSA10)</label>
                       <input className="nv-input" placeholder="GOSA10" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} />
@@ -1612,20 +1621,31 @@ export const IntercityPage: React.FC = () => {
                         </div>
                       )}
                     </div>
-                  </div>
-                )}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
 
-                <div
-                  style={{
-                    background: '#FAF7F2',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: 12,
-                    padding: '0.8rem 0.95rem',
-                    display: 'grid',
-                    gap: '0.35rem',
-                    fontSize: '0.83rem'
-                  }}
-                >
+          <aside className="nv-card nv-itinerary nv-reveal-in" style={{ ['--nv-i' as string]: 1 } as React.CSSProperties} aria-label="Trip itinerary">
+            <h3 className="nv-panel-title">Trip itinerary</h3>
+            <div className="nv-itin-leg">
+              <span className="nv-leg-tag">Outbound</span>
+              <div className="nv-itin-route">
+                {isWithinStateTrip(activeTrip)
+                  ? `${terminalLabel(activeTrip.origin_terminal)} → ${terminalLabel(activeTrip.destination_terminal)}`
+                  : `${activeTrip.origin_city} → ${activeTrip.destination_city}`}
+              </div>
+              <div className="nv-itin-meta">
+                Departs <strong>{formatDepartureClock(activeTrip.departure_time)}</strong> · {getTripDurationLabel(activeTrip)}
+              </div>
+              <div className="nv-itin-meta">{activeTrip.vehicle_type}</div>
+              <div className="nv-itin-meta">
+                Seats: <strong>{seatCount > 0 ? selectedSeats.map((s) => `#${s}`).join(', ') : '—'}</strong>
+              </div>
+            </div>
+            <div className="nv-itin-breakdown">
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: '#6B6258' }}>
                       Fare · {seatCount > 0 ? `${seatCount} ${seatCount === 1 ? 'seat' : 'seats'} (${selectedSeats.map((s) => `#${s}`).join(', ')})` : 'Tap seats'}
@@ -1666,12 +1686,15 @@ export const IntercityPage: React.FC = () => {
                     <span style={{ color: '#6B6258' }}>Booking fee</span>
                     <strong>₦0</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #CBD5E1', paddingTop: '0.45rem', marginTop: 2 }}>
-                    <span style={{ fontWeight: 800, color: '#1C1917' }}>Total</span>
-                    <strong style={{ fontSize: '1.15rem', color: '#1C1917' }}>₦{totalDueNgn.toLocaleString()}</strong>
-                  </div>
-                </div>
-
+            </div>
+            <div className="nv-itin-total">
+              <span>Grand total</span>
+              <strong>₦{totalDueNgn.toLocaleString()}</strong>
+            </div>
+            {err && <div className="nv-banner nv-banner-error">{err}</div>}
+            {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
+            {!pendingPaystack && (
+              <>
                 <button
                   type="button"
                   className="nv-btn nv-btn-primary"
@@ -1691,12 +1714,10 @@ export const IntercityPage: React.FC = () => {
                             ? `Pay ₦${totalDueNgn.toLocaleString()} on Paystack (${seatCount} ${seatCount === 1 ? 'seat' : 'seats'})`
                             : 'Tap a seat'}
                 </button>
-                <div style={{ textAlign: 'center', fontSize: '0.72rem', color: '#6B6258' }}>
-                  Secured by Paystack · We never store your card details
-                </div>
               </>
             )}
-          </div>
+            <p className="nv-itin-note">Secured by Paystack · We never store your card details</p>
+          </aside>
         </div>
       )}
 
