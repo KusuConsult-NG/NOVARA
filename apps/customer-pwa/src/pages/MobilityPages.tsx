@@ -2195,148 +2195,168 @@ export const CharterPage: React.FC = () => {
   };
 
   return (
-    <div className="nv-grid-2">
-      <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Briefcase size={20} color="#B45309" />
-          <h2 style={{ margin: 0 }}>Charter, Car Hire &amp; Escort</h2>
-        </div>
-        <p style={{ margin: 0, fontSize: '0.86rem', color: '#64748B' }}>
+    <div style={{ display: 'grid', gap: '1.25rem' }}>
+      <section className="nv-page-band nv-reveal-in">
+        <span className="nv-band-eyebrow">Executive &amp; group hire</span>
+        <h1 className="nv-band-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Briefcase size={26} color="#FCD34D" /> Charter a private Novara vehicle
+        </h1>
+        <p className="nv-band-text" style={{ maxWidth: 760 }}>
           Book a dedicated chauffeur-driven vehicle for airport transfers, VIP movement with armed escort, corporate leasing, weddings or multi-stop trips. Base rates are shown; operations confirms your final quote by phone.
         </p>
-        {err && <div className="nv-banner nv-banner-error">{err}</div>}
-        {msg && <div className="nv-banner nv-banner-ok">{msg}</div>}
-        <div>
-          <label className="nv-label">Service</label>
-          <select className="nv-select" value={serviceType} onChange={(e) => {
-            const next = e.target.value as CharterServiceType;
-            setServiceType(next);
-            if (next === 'armed_escort') setArmedEscort(true);
-          }}>
-            {CHARTER_SERVICE_OPTIONS.map((o) => (
-              <option key={o.id} value={o.id}>{o.label}</option>
-            ))}
-          </select>
-          <div style={{ fontSize: '0.78rem', color: '#6C635B', marginTop: 4 }}>{selectedService.hint}</div>
-        </div>
-        <div>
-          <label className="nv-label">Vehicle class</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
-            {VEHICLE_CLASSES.map((v) => {
-              const active = v.key === vehicleKey;
-              return (
-                <button
-                  key={v.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setVehicleKey(v.key)}
-                  style={{
-                    textAlign: 'left',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: 12,
-                    cursor: 'pointer',
-                    border: active ? '1px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
-                    background: active ? '#FDF1E6' : '#FFFFFF',
-                    display: 'grid',
-                    gap: 2
-                  }}
-                >
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1A1715' }}>{v.name}</span>
-                  <span style={{ fontSize: '0.74rem', color: '#6C635B' }}>
-                    {v.seats} seats · from ₦{v.charterRateNgn.toLocaleString()}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="nv-grid-2">
-          <div>
-            <label className="nv-label">Full name</label>
-            <input className="nv-input" placeholder="Your name or company contact" value={contactName} onChange={(e) => setContactName(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Phone number</label>
-            <input className="nv-input" type="tel" placeholder="080..." value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Email (optional)</label>
-            <input className="nv-input" type="email" placeholder="For your quotation & invoice" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">City</label>
-            <select className="nv-select" value={city} onChange={(e) => setCity(e.target.value)}>
-              <option value="">Select city</option>
-              <option value="Jos">Jos / Bukuru</option>
-              <option value="Abuja">Abuja (FCT)</option>
-              <option value="Kaduna">Kaduna</option>
-              <option value="Makurdi">Makurdi</option>
-              <option value="Lagos">Lagos</option>
-            </select>
-          </div>
-          <div>
-            <label className="nv-label">Pickup location</label>
-            <input className="nv-input" placeholder="Address, park or airport" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Destination / itinerary</label>
-            <input className="nv-input" placeholder="Destination or list of stops" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Departure date</label>
-            <input type="date" className="nv-input" value={tripDate} onChange={(e) => setTripDate(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Pickup time</label>
-            <input type="time" className="nv-input" value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} />
-          </div>
-          <div>
-            <label className="nv-label">Return date (optional)</label>
-            <input type="date" className="nv-input" min={tripDate || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div>
-              <label className="nv-label">Duration (hrs)</label>
-              <input type="number" className="nv-input" min={1} value={durationHours} onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))} />
-            </div>
-            <div>
-              <label className="nv-label">Passengers</label>
-              <input type="number" className="nv-input" min={1} max={selectedVehicle.seats} value={passengers} onChange={(e) => setPassengers(Math.max(1, Number(e.target.value) || 1))} />
-            </div>
-          </div>
-        </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: '#3F3A35', cursor: 'pointer' }}>
-          <input type="checkbox" checked={armedEscort || serviceType === 'armed_escort'} disabled={serviceType === 'armed_escort'} onChange={(e) => setArmedEscort(e.target.checked)} />
-          <ShieldCheck size={15} color="#C86D1F" /> Add armed escort / security detail
-        </label>
-        <div>
-          <label className="nv-label">Notes (optional)</label>
-          <textarea className="nv-input" rows={3} placeholder="Event details, luggage, extra stops..." value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '0.7rem 0.85rem', borderRadius: 12, background: '#FCF9F4', border: '1px solid rgba(28,25,23,0.08)' }}>
-          <span style={{ fontSize: '0.82rem', color: '#6C635B' }}>{selectedVehicle.name} base rate</span>
-          <strong style={{ color: '#1A1715' }}>from ₦{selectedVehicle.charterRateNgn.toLocaleString()}</strong>
-        </div>
-        <button className="nv-btn nv-btn-primary" onClick={submit} disabled={submitting}>
-          {submitting ? 'Sending request...' : 'Request Quotation'}
-        </button>
-      </div>
+      </section>
 
-      <div className="nv-card" style={{ display: 'grid', gap: '0.85rem', alignContent: 'start' }}>
-        <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Novara Charter Standards</h3>
-        <div style={{ display: 'grid', gap: '0.65rem' }}>
+      <div className="nv-charter-grid">
+        <div className="nv-card nv-charter-form nv-reveal-in">
+          {err && <div className="nv-banner nv-banner-error" style={{ margin: 0 }}>{err}</div>}
+          {msg && <div className="nv-banner nv-banner-ok" style={{ margin: 0 }}>{msg}</div>}
+
+          <div className="nv-form-section">
+            <h2 className="nv-form-section-title">1. Service &amp; vehicle</h2>
+            <div>
+              <label className="nv-label">Service</label>
+              <select className="nv-select" value={serviceType} onChange={(e) => {
+                const next = e.target.value as CharterServiceType;
+                setServiceType(next);
+                if (next === 'armed_escort') setArmedEscort(true);
+              }}>
+                {CHARTER_SERVICE_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+              <div style={{ fontSize: '0.78rem', color: '#6C635B', marginTop: 4 }}>{selectedService.hint}</div>
+            </div>
+            <div>
+              <label className="nv-label">Vehicle class</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8 }}>
+                {VEHICLE_CLASSES.map((v) => {
+                  const active = v.key === vehicleKey;
+                  return (
+                    <button
+                      key={v.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setVehicleKey(v.key)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.6rem 0.75rem',
+                        borderRadius: 12,
+                        cursor: 'pointer',
+                        border: active ? '1px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
+                        background: active ? '#FDF1E6' : '#FFFFFF',
+                        display: 'grid',
+                        gap: 2
+                      }}
+                    >
+                      <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1A1715' }}>{v.name}</span>
+                      <span style={{ fontSize: '0.74rem', color: '#6C635B' }}>
+                        {v.seats} seats · from ₦{v.charterRateNgn.toLocaleString()}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="nv-form-section">
+            <h2 className="nv-form-section-title">2. Contact details</h2>
+            <div className="nv-form-grid">
+              <div>
+                <label className="nv-label">Full name</label>
+                <input className="nv-input" placeholder="Your name or company contact" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Phone number</label>
+                <input className="nv-input" type="tel" placeholder="080..." value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Email (optional)</label>
+                <input className="nv-input" type="email" placeholder="For your quotation & invoice" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+              </div>
+            </div>
+          </div>
+
+          <div className="nv-form-section">
+            <h2 className="nv-form-section-title">3. Trip details</h2>
+            <div className="nv-form-grid">
+              <div>
+                <label className="nv-label">City</label>
+                <select className="nv-select" value={city} onChange={(e) => setCity(e.target.value)}>
+                  <option value="">Select city</option>
+                  <option value="Jos">Jos / Bukuru</option>
+                  <option value="Abuja">Abuja (FCT)</option>
+                  <option value="Kaduna">Kaduna</option>
+                  <option value="Makurdi">Makurdi</option>
+                  <option value="Lagos">Lagos</option>
+                </select>
+              </div>
+              <div>
+                <label className="nv-label">Pickup location</label>
+                <input className="nv-input" placeholder="Address, park or airport" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Destination / itinerary</label>
+                <input className="nv-input" placeholder="Destination or list of stops" value={destinationAddress} onChange={(e) => setDestinationAddress(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Departure date</label>
+                <input type="date" className="nv-input" value={tripDate} onChange={(e) => setTripDate(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Pickup time</label>
+                <input type="time" className="nv-input" value={departureTime} onChange={(e) => setDepartureTime(e.target.value)} />
+              </div>
+              <div>
+                <label className="nv-label">Return date (optional)</label>
+                <input type="date" className="nv-input" min={tripDate || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <label className="nv-label">Duration (hrs)</label>
+                  <input type="number" className="nv-input" min={1} value={durationHours} onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))} />
+                </div>
+                <div>
+                  <label className="nv-label">Passengers</label>
+                  <input type="number" className="nv-input" min={1} max={selectedVehicle.seats} value={passengers} onChange={(e) => setPassengers(Math.max(1, Number(e.target.value) || 1))} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: '#3F3A35', cursor: 'pointer' }}>
+            <input type="checkbox" checked={armedEscort || serviceType === 'armed_escort'} disabled={serviceType === 'armed_escort'} onChange={(e) => setArmedEscort(e.target.checked)} />
+            <ShieldCheck size={15} color="#C86D1F" /> Add armed escort / security detail
+          </label>
+          <div>
+            <label className="nv-label">Notes (optional)</label>
+            <textarea className="nv-input" rows={3} placeholder="Event details, luggage, extra stops..." value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '0.7rem 0.85rem', borderRadius: 12, background: '#FCF9F4', border: '1px solid rgba(28,25,23,0.08)' }}>
+            <span style={{ fontSize: '0.82rem', color: '#6C635B' }}>{selectedVehicle.name} base rate</span>
+            <strong style={{ color: '#1A1715' }}>from ₦{selectedVehicle.charterRateNgn.toLocaleString()}</strong>
+          </div>
+          <button className="nv-btn nv-btn-primary" onClick={submit} disabled={submitting}>
+            {submitting ? 'Sending request...' : 'Request Quotation'}
+          </button>
+        </div>
+
+        <aside className="nv-card nv-charter-aside nv-reveal-in" style={{ ['--nv-i' as string]: 1 } as React.CSSProperties}>
+          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#141210' }}>Novara Charter Standards</h3>
+          <div style={{ display: 'grid', gap: '0.65rem' }}>
           {[
             ['Dedicated Chauffeur', 'Senior Novara-vetted driver assigned exclusively to your group schedule.'],
             ['Flexible Multi-Stop Routing', 'Intra-city executive standby or interstate packages across Jos, Abuja, Kaduna, Makurdi & Lagos.'],
             ['Armed Escort & VIP Security', 'Licensed security detail and escort vehicle on request for high-profile movement.'],
             ['Corporate Invoicing', 'Transparent quotation, VAT receipting, and dedicated operations desk support.']
           ].map(([title, desc]) => (
-            <div key={title} style={{ padding: '0.85rem', borderRadius: 12, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+            <div key={title} style={{ padding: '0.85rem', borderRadius: 12, background: '#F7F3EC', border: '1px solid rgba(28,25,23,0.08)' }}>
               <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1C1917', marginBottom: 3 }}>{title}</div>
-              <div style={{ fontSize: '0.83rem', color: '#64748B' }}>{desc}</div>
+              <div style={{ fontSize: '0.83rem', color: '#6C635B' }}>{desc}</div>
             </div>
           ))}
-        </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

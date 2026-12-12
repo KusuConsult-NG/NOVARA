@@ -382,13 +382,24 @@ const Shell: React.FC = () => {
       )}
 
       {showAuth && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,27,45,0.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1rem' }}>
-          <div className="nv-card" style={{ width: '100%', maxWidth: 430, display: 'grid', gap: '0.8rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>{authMode === 'login' ? 'Sign in to Novara' : 'Join Novara Rewards (10 = 1 Free)'}</h3>
-              <button className="nv-btn nv-btn-outline" style={{ padding: '0.25rem 0.6rem' }} onClick={() => setShowAuth(false)}>✕</button>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,18,16,0.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '1rem', overflowY: 'auto' }}>
+          <div className="nv-band-card nv-reveal-in" role="dialog" aria-modal="true" aria-labelledby="nv-auth-title" style={{ width: '100%', maxWidth: 440, maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
+            <div className="nv-band-card-head">
+              <button type="button" className="nv-band-close" aria-label="Close" onClick={() => setShowAuth(false)}>
+                <X size={18} />
+              </button>
+              <span className="nv-band-eyebrow">{authMode === 'login' ? 'Welcome back' : 'Novara Rewards'}</span>
+              <h3 id="nv-auth-title" className="nv-band-title">
+                {authMode === 'login' ? 'Sign in to Novara Ride' : 'Create your Novara account'}
+              </h3>
+              <p className="nv-band-text">
+                {authMode === 'login'
+                  ? 'Access your QR boarding passes, trip history and free-ride progress.'
+                  : 'Save your QR boarding passes and earn 1 free ride after every 10 completed trips.'}
+              </p>
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#0E5A6F', background: '#E0F4FA', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
+            <div className="nv-band-card-body">
+            <div style={{ fontSize: '0.8rem', color: '#6B4310', background: 'rgba(252,211,77,0.22)', padding: '0.55rem 0.75rem', borderRadius: 10 }}>
               No account is required to book a ride. Register free to earn <strong>1 Free Ride for every 10 completed rides</strong>!
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -455,9 +466,10 @@ const Shell: React.FC = () => {
                 </button>
               </div>
             </div>
-            <button className="nv-btn nv-btn-primary" onClick={() => (authMode === 'login' ? login() : register())}>
+            <button className="nv-btn nv-btn-primary" style={{ justifyContent: 'center' }} onClick={() => (authMode === 'login' ? login() : register())}>
               {authMode === 'login' ? 'Sign In' : 'Create Account'}
             </button>
+            </div>
           </div>
         </div>
       )}
@@ -482,7 +494,7 @@ const Shell: React.FC = () => {
         </div>
       )}
 
-      <main className="nv-container" key={user?.isGuest ? 'guest-rider' : user?.id || 'guest'}>
+      <main className={`nv-container${isHome || location.pathname === '/charter' ? ' is-wide' : ''}`} key={user?.isGuest ? 'guest-rider' : user?.id || 'guest'}>
         <Routes>
           <Route path="/" element={<HomePage user={user} onInstallApp={handleInstallClick} />} />
           <Route path="/manage" element={<ManageBookingPage />} />

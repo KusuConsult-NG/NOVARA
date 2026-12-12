@@ -979,3 +979,102 @@ input[type="range"] {
 .nv-fleet-title { font-size: 1.08rem; font-weight: 800; line-height: 1.3; }
 .nv-fleet-fares { justify-self: start; margin-top: 0.3rem; font-size: 0.78rem; font-weight: 700; padding: 0.4rem 0.75rem; border-radius: 10px; background: #FAF7F2; color: #141210; }
 @media (prefers-reduced-motion: reduce) { .nv-fleet-road::after { animation: none; } }
+
+/* ---------- Wider homepage + section headers ---------- */
+.nv-container.is-wide { max-width: 1240px; }
+.nv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.nv-section-head { display: grid; gap: 0.3rem; max-width: 700px; }
+.nv-section-eyebrow { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #C86D1F; }
+.nv-section-title { margin: 0; font-size: clamp(1.5rem, 3.4vw, 2.15rem); font-weight: 800; color: #141210; line-height: 1.12; letter-spacing: -0.025em; }
+.nv-section-intro { margin: 0.25rem 0 0; font-size: 0.93rem; line-height: 1.6; color: #6C635B; }
+.nv-section-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.nv-section-side { display: grid; justify-items: end; gap: 0.6rem; }
+@media (max-width: 640px) { .nv-section-side { justify-items: start; } }
+.nv-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: #FFFFFF; border: 1px solid rgba(28, 25, 23, 0.1); box-shadow: 0 4px 14px rgba(20, 18, 16, 0.05); }
+.nv-seg-btn { padding: 0.45rem 0.95rem; border-radius: 999px; border: none; background: transparent; color: #44403C; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: background 0.18s ease, color 0.18s ease; }
+.nv-seg-btn:hover { background: #F7F3EC; }
+.nv-seg-btn.is-active { background: #141210; color: #FAF7F2; }
+
+/* ---------- Route rows ---------- */
+.nv-route-row { display: grid; gap: 0.6rem 1.25rem; align-items: center; padding: 1rem 1.25rem; grid-template-columns: minmax(0, 1fr) auto; }
+.nv-route-kind { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; grid-column: 1 / -1; }
+.nv-route-main { min-width: 0; grid-column: 1 / -1; display: grid; gap: 0.3rem; }
+.nv-route-fare { display: grid; gap: 1px; }
+.nv-route-row > .nv-route-btn { justify-self: end; }
+@media (min-width: 900px) {
+  .nv-route-row { grid-template-columns: 150px minmax(0, 1fr) auto auto; }
+  .nv-route-kind { grid-column: auto; display: grid; gap: 0.35rem; justify-items: start; }
+  .nv-route-main { grid-column: auto; }
+  .nv-route-fare { justify-items: end; text-align: right; }
+}
+.nv-route-tag { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.22rem 0.6rem; border-radius: 999px; background: #EFE8DC; color: #3B342E; }
+.nv-route-tag.is-interstate { background: rgba(200, 109, 31, 0.14); color: #9A4D12; }
+.nv-route-tier { font-size: 0.75rem; font-weight: 600; color: #6C635B; }
+.nv-route-path { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; font-size: 1.08rem; font-weight: 800; color: #141210; letter-spacing: -0.01em; }
+.nv-route-connector { position: relative; display: inline-block; width: 34px; height: 3px; border-radius: 2px; background: #C86D1F; }
+.nv-route-connector::after { content: ''; position: absolute; right: -2px; top: 50%; transform: translateY(-50%); border-left: 7px solid #C86D1F; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.nv-route-card:hover .nv-route-connector { transform: none; width: 42px; }
+.nv-route-connector { transition: width 0.22s ease; }
+.nv-route-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.55rem; font-size: 0.78rem; color: #6C635B; }
+.nv-route-meta strong { color: #3B342E; font-weight: 700; }
+.nv-route-hours { color: #9A4D12; font-weight: 700; }
+.nv-route-fare small { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8C837A; }
+.nv-route-fare strong { font-size: 1.3rem; font-weight: 800; color: #141210; }
+
+/* ---------- Fleet showroom ---------- */
+.nv-fleet-tab { padding: 0.45rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; cursor: pointer; border: 1px solid rgba(28, 25, 23, 0.14); background: #FFFFFF; color: #44403C; transition: all 0.18s ease; }
+.nv-fleet-tab:hover { border-color: rgba(200, 109, 31, 0.5); }
+.nv-fleet-tab.is-active { background: #141210; border-color: #141210; color: #FAF7F2; box-shadow: 0 6px 16px rgba(20, 18, 16, 0.18); }
+.nv-fleet-show { display: grid; border-radius: 24px; overflow: hidden; background: #FFFFFF; border: 1px solid rgba(28, 25, 23, 0.08); box-shadow: 0 14px 36px rgba(20, 18, 16, 0.07); }
+@media (min-width: 900px) { .nv-fleet-show { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.nv-fleet-show-info { display: grid; gap: 0.85rem; align-content: start; padding: clamp(1.25rem, 3vw, 2rem); }
+.nv-fleet-show-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding-top: 1rem; margin-top: 0.2rem; border-top: 1px solid rgba(28, 25, 23, 0.08); }
+.nv-fleet-rate { display: grid; gap: 2px; }
+.nv-fleet-rate small { font-size: 0.64rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #8C837A; }
+.nv-fleet-rate strong { font-size: 1.55rem; font-weight: 800; color: #141210; letter-spacing: -0.02em; }
+.nv-fleet-show-cabin { display: grid; align-content: center; justify-items: center; gap: 0.85rem; padding: clamp(1.25rem, 3vw, 2rem); background: linear-gradient(150deg, #F7F3EC, #EFE5D4); }
+@media (min-width: 900px) { .nv-fleet-show-cabin { border-left: 1px solid rgba(28, 25, 23, 0.06); } }
+.nv-fleet-show-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #9A4D12; }
+.nv-fleet-cabin { width: 100%; max-width: 360px; display: grid; gap: 0.45rem; padding: 1rem; border-radius: 22px 22px 14px 14px; background: #FFFFFF; border: 2px solid rgba(200, 109, 31, 0.28); box-shadow: 0 12px 28px rgba(20, 18, 16, 0.08); }
+
+/* ---------- Parks ---------- */
+.nv-hotline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 800; color: #9A4D12; }
+.nv-hotline:hover { color: #C86D1F; }
+.nv-park-grid { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.nv-park-card { display: grid; gap: 0.45rem; align-content: start; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.nv-park-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(20, 18, 16, 0.08); }
+.nv-park-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.nv-park-state { font-size: 0.64rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.24rem 0.6rem; border-radius: 999px; background: #141210; color: #FAF7F2; }
+.nv-park-hours { display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; font-weight: 700; color: #9A4D12; }
+.nv-park-name { margin: 0.2rem 0 0; font-size: 1.05rem; font-weight: 800; color: #141210; }
+.nv-park-address { display: flex; gap: 6px; align-items: flex-start; font-size: 0.84rem; color: #3F3A35; }
+.nv-park-landmark { font-size: 0.78rem; color: #6C635B; line-height: 1.45; }
+.nv-park-landmark strong { color: #3B342E; }
+
+/* ---------- Dark header band cards (Verify, Sign in) + page band ---------- */
+.nv-band-card { display: grid; border-radius: 24px; overflow: hidden; background: #FFFFFF; border: 1px solid rgba(28, 25, 23, 0.08); box-shadow: 0 24px 50px rgba(20, 18, 16, 0.14); }
+.nv-band-card-head { position: relative; display: grid; gap: 0.35rem; padding: 1.5rem 1.6rem 1.35rem; background: #141210; color: #FAF7F2; }
+.nv-band-card-head::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #C86D1F, #FCD34D, #C86D1F); }
+.nv-band-card-body { display: grid; gap: 0.85rem; padding: 1.4rem 1.6rem 1.6rem; }
+.nv-band-eyebrow { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #FCD34D; }
+.nv-band-title { margin: 0; font-size: clamp(1.35rem, 3vw, 1.7rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #FFFFFF; }
+.nv-band-text { margin: 0; font-size: 0.86rem; line-height: 1.55; color: rgba(250, 247, 242, 0.74); }
+.nv-band-close { position: absolute; top: 0.9rem; right: 0.9rem; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: none; cursor: pointer; background: rgba(255, 255, 255, 0.1); color: #FAF7F2; transition: background 0.18s ease; }
+.nv-band-close:hover { background: rgba(255, 255, 255, 0.2); }
+.nv-page-band { position: relative; overflow: hidden; display: grid; gap: 0.45rem; padding: clamp(1.4rem, 4vw, 2.2rem) clamp(1.25rem, 4vw, 2.2rem); border-radius: 24px; background: #141210; color: #FAF7F2; box-shadow: var(--nv-shadow-lg); }
+.nv-page-band::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(80% 120% at 100% 0%, rgba(200, 109, 31, 0.32), transparent 60%); }
+.nv-page-band > * { position: relative; }
+.nv-page-band .nv-band-title { font-size: clamp(1.5rem, 4vw, 2.2rem); }
+.nv-page-band .nv-band-text { font-size: 0.95rem; }
+
+/* ---------- Charter page ---------- */
+.nv-charter-grid { display: grid; gap: 1.15rem; align-items: start; }
+@media (min-width: 980px) {
+  .nv-charter-grid { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .nv-charter-aside { position: sticky; top: 92px; }
+}
+.nv-charter-form { display: grid; gap: 1.1rem; }
+.nv-charter-aside { display: grid; gap: 0.85rem; align-content: start; }
+.nv-form-section { display: grid; gap: 0.75rem; padding-bottom: 1.1rem; border-bottom: 1px solid rgba(28, 25, 23, 0.08); }
+.nv-form-section-title { margin: 0; font-size: 1rem; font-weight: 800; color: #141210; }
+.nv-form-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
