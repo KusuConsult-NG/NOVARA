@@ -131,44 +131,56 @@ export const ManageBookingPage: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: '1.2rem' }}>
-      <div className="nv-card" style={{ display: 'grid', gap: '0.9rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <h2 style={{ margin: 0, color: '#1C1917' }}>Verify / Resume Booking</h2>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.86rem', color: '#6B6258' }}>
-              Look up any booking with your ticket reference and phone number — no password required. Verify genuine tickets, complete an unpaid booking, change seat, cancel, or track refunds.
-            </p>
-          </div>
-          <span className="nv-badge nv-badge-green"><ShieldCheck size={14} /> Public Ticket Verifier</span>
+      <form
+        className="nv-band-card nv-reveal-in"
+        style={{ maxWidth: 560, width: '100%', margin: '0 auto' }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          lookup();
+        }}
+      >
+        <div className="nv-band-card-head">
+          <span className="nv-band-eyebrow">Ticket lookup</span>
+          <h1 className="nv-band-title">Verify or Resume Booking</h1>
+          <p className="nv-band-text">
+            Enter your booking reference and the phone number you booked with to view your QR boarding pass, finish an unpaid booking, change seat, cancel, or track a refund — no password needed.
+          </p>
         </div>
+        <div className="nv-band-card-body">
+          <span className="nv-badge nv-badge-green" style={{ justifySelf: 'start' }}>
+            <ShieldCheck size={14} /> Public Ticket Verifier
+          </span>
 
-        {err && <div className="nv-banner nv-banner-error" style={{ margin: 0 }}>{err}</div>}
-        {msg && <div className="nv-banner nv-banner-ok" style={{ margin: 0 }}>{msg}</div>}
+          {err && <div className="nv-banner nv-banner-error" style={{ margin: 0 }}>{err}</div>}
+          {msg && <div className="nv-banner nv-banner-ok" style={{ margin: 0 }}>{msg}</div>}
 
-        <div className="nv-grid-3" style={{ alignItems: 'end' }}>
           <div>
-            <label className="nv-label">BOOKING REF / TICKET CODE</label>
+            <label className="nv-label" htmlFor="nv-lookup-ref">BOOKING REF / TICKET CODE</label>
             <input
-              className="nv-input"
+              id="nv-lookup-ref"
+              className="nv-input nv-mono"
               placeholder="e.g. NVT-765871 or ITIN-..."
               value={refCode}
               onChange={(e) => setRefCode(e.target.value)}
+              autoComplete="off"
             />
           </div>
           <div>
-            <label className="nv-label">PHONE NUMBER USED TO BOOK</label>
+            <label className="nv-label" htmlFor="nv-lookup-phone">PHONE NUMBER USED TO BOOK</label>
             <input
+              id="nv-lookup-phone"
               className="nv-input"
-              placeholder="0803..."
+              placeholder="e.g. 08031234567"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
+              inputMode="tel"
             />
           </div>
-          <button type="button" className="nv-btn nv-btn-primary" style={{ height: 46 }} disabled={loading} onClick={() => lookup()}>
+          <button type="submit" className="nv-btn nv-btn-primary" style={{ width: '100%', justifyContent: 'center', minHeight: 48 }} disabled={loading}>
             <Search size={16} /> {loading ? 'Looking up...' : 'Find & Verify Ticket'}
           </button>
         </div>
-      </div>
+      </form>
 
       {result && (
         <>

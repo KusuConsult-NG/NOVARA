@@ -279,14 +279,32 @@ const FAQ_ITEMS = [
   }
 ];
 
-const SectionHeading: React.FC<{ eyebrow: string; title: string }> = ({ eyebrow, title }) => (
-  <div>
-    <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', color: '#9A4D12', textTransform: 'uppercase' }}>
-      {eyebrow}
-    </div>
-    <h2 className="nv-display" style={{ margin: '0.25rem 0 0', fontSize: 'clamp(1.35rem, 3vw, 1.75rem)', fontWeight: 800, color: '#1A1715', lineHeight: 1.2 }}>
-      {title}
-    </h2>
+const SectionHeading: React.FC<{ eyebrow: string; title: string; intro?: string }> = ({ eyebrow, title, intro }) => (
+  <div className="nv-section-head">
+    <div className="nv-section-eyebrow">{eyebrow}</div>
+    <h2 className="nv-display nv-section-title">{title}</h2>
+    {intro && <p className="nv-section-intro">{intro}</p>}
+  </div>
+);
+
+const SegmentedTabs: React.FC<{
+  label: string;
+  tabs: { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}> = ({ label, tabs, value, onChange }) => (
+  <div className="nv-seg" role="group" aria-label={label}>
+    {tabs.map((tab) => (
+      <button
+        key={tab.id}
+        type="button"
+        aria-pressed={value === tab.id}
+        className={`nv-seg-btn${value === tab.id ? ' is-active' : ''}`}
+        onClick={() => onChange(tab.id)}
+      >
+        {tab.label}
+      </button>
+    ))}
   </div>
 );
 
@@ -726,7 +744,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   );
 
   return (
-    <div ref={revealRootRef} style={{ display: 'grid', gap: '2rem', maxWidth: 900, margin: '0 auto' }}>
+    <div ref={revealRootRef} style={{ display: 'grid', gap: '2.5rem', margin: '0 auto' }}>
       {/* Hero: headline + fleet lineup card */}
       <section className="nv-hero">
         <div className="nv-hero-copy">
@@ -866,71 +884,56 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       </section>
 
       {/* Route Network & Fixed Naira Fares */}
-      <section id="routes" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
-          <SectionHeading eyebrow="Route network" title="City shuttles & interstate corridors" />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {[
+      <section id="routes" data-reveal style={{ display: 'grid', gap: '1.1rem', scrollMarginTop: 90 }}>
+        <div className="nv-section-row">
+          <SectionHeading
+            eyebrow="Route network"
+            title="City shuttles & interstate corridors"
+            intro="Hop between Jos Terminus and Bukuru on the fixed-fare Metro Shuttle, or travel Jos ⇄ Abuja in our inter-city fleet. Every seat comes with live seat picking and a QR boarding pass."
+          />
+          <SegmentedTabs
+            label="Filter routes"
+            value={routeTab}
+            onChange={(id) => setRouteTab(id as typeof routeTab)}
+            tabs={[
               { id: 'all', label: `All (${ROUTE_CARDS.length})` },
-              { id: 'interstate', label: `Interstate (${ROUTE_CARDS.filter((r) => r.kind === 'interstate').length})` },
-              { id: 'within', label: `Within-State (${ROUTE_CARDS.filter((r) => r.kind === 'within').length})` }
-            ].map((tab) => {
-              const active = routeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setRouteTab(tab.id as typeof routeTab)}
-                  style={{
-                    padding: '0.42rem 0.9rem',
-                    borderRadius: 999,
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: active ? '1px solid #1C1917' : '1px solid rgba(28,25,23,0.14)',
-                    background: active ? '#1C1917' : '#FFFFFF',
-                    color: active ? '#FAF7F2' : '#44403C'
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+              { id: 'within', label: `Within-State (${ROUTE_CARDS.filter((r) => r.kind === 'within').length})` },
+              { id: 'interstate', label: `Interstate (${ROUTE_CARDS.filter((r) => r.kind === 'interstate').length})` }
+            ]}
+          />
         </div>
 
         <div key={routeTab} style={{ display: 'grid', gap: '0.7rem' }}>
           {filteredRoutes.map((r, idx) => (
-            <div
-              key={r.id}
-              className="nv-card nv-reveal-in nv-route-card"
-              style={{ ...stagger(idx), padding: '1rem 1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem' }}
-            >
-              <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className={r.kind === 'interstate' ? 'nv-badge nv-badge-amber' : 'nv-badge'}>
-                    {r.kind === 'interstate' ? 'Interstate' : 'Within-State'}
+            <div key={r.id} className="nv-card nv-reveal-in nv-route-card nv-route-row" style={stagger(idx)}>
+              <div className="nv-route-kind">
+                <span className={`nv-route-tag${r.kind === 'interstate' ? ' is-interstate' : ''}`}>
+                  {r.kind === 'interstate' ? 'Interstate' : 'Within-State'}
+                </span>
+                <span className="nv-route-tier">{r.tier}</span>
+              </div>
+              <div className="nv-route-main">
+                <div className="nv-route-path">
+                  <span>{r.from}</span>
+                  <span className="nv-route-connector nv-route-arrow" aria-hidden="true" />
+                  <span className="nv-sr-only">to</span>
+                  <span>{r.to}</span>
+                </div>
+                <div className="nv-route-meta">
+                  <span>{r.duration}</span>
+                  <span className="nv-route-hours">• {r.hours}</span>
+                  <span>
+                    • Fleet: <strong>{r.fleet}</strong>
                   </span>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#6C635B' }}>{r.tier}</span>
                 </div>
-                <div style={{ fontSize: '1.02rem', fontWeight: 700, color: '#1A1715' }}>
-                  {r.from} <span className="nv-route-arrow">→</span> {r.to}
-                </div>
-                <div style={{ fontSize: '0.8rem', color: '#6C635B' }}>
-                  {r.duration} · {r.hours}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: '#6C635B' }}>Fleet: {r.fleet}</div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 600, color: '#6C635B', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{r.fareUnit}</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#1A1715', fontVariantNumeric: 'tabular-nums' }}>{r.fare}</div>
-                </div>
-                <Link to={r.toUrl} className="nv-btn nv-btn-navy nv-route-btn" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
-                  {r.id === 'r-city-ride' ? 'Book Ride' : 'Book Seat'} <ChevronRight size={15} className="nv-route-btn-icon" />
-                </Link>
+              <div className="nv-route-fare">
+                <small>{r.fareUnit}</small>
+                <strong className="nv-mono">{r.fare}</strong>
               </div>
+              <Link to={r.toUrl} className="nv-btn nv-btn-navy nv-route-btn" style={{ minHeight: 40, padding: '0.45rem 1rem', fontSize: '0.83rem' }}>
+                {r.id === 'r-city-ride' ? 'Book Ride' : 'Book Seat'} <ChevronRight size={15} className="nv-route-btn-icon" />
+              </Link>
             </div>
           ))}
         </div>
@@ -938,7 +941,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
 
       {/* Services Across Abuja & Jos */}
       <section id="services" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
-        <SectionHeading eyebrow="Our services" title="Every journey across Abuja & Jos" />
+        <SectionHeading
+          eyebrow="Our services"
+          title="Every journey across Abuja & Jos"
+          intro="Built for everyday commuters, airport arrivals, corporate teams and security-conscious travellers — online or at the park."
+        />
         <div className="nv-grid-3">
           {SERVICE_CARDS.map((card, idx) => (
             <Link key={card.title} to={card.to} data-reveal className="nv-card" style={{ ...stagger(idx), display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
@@ -955,7 +962,11 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
 
       {/* Fleet Showroom with Cabin Layout Preview */}
       <section id="fleet" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
-        <SectionHeading eyebrow="Our fleet" title="See each vehicle & its exact cabin layout" />
+        <SectionHeading
+          eyebrow="Fleet showroom"
+          title="See each vehicle & its exact cabin layout"
+          intro="Check the amenities and seat map of every Novara vehicle before you book a seat or charter the whole car."
+        />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="tablist" aria-label="Fleet vehicles">
           {VEHICLE_CLASSES.map((f) => {
@@ -967,16 +978,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveFleetId(f.key)}
-                style={{
-                  padding: '0.45rem 0.95rem',
-                  borderRadius: 999,
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: active ? '1px solid #C86D1F' : '1px solid rgba(28,25,23,0.14)',
-                  background: active ? '#FDF1E6' : '#FFFFFF',
-                  color: active ? '#9A4D12' : '#44403C'
-                }}
+                className={`nv-fleet-tab${active ? ' is-active' : ''}`}
               >
                 {f.name}
               </button>
@@ -984,8 +986,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           })}
         </div>
 
-        <div key={activeFleet.key} className="nv-card nv-grid-2 nv-reveal-in" style={{ alignItems: 'center' }}>
-          <div style={{ display: 'grid', gap: '0.8rem' }}>
+        <div key={activeFleet.key} className="nv-fleet-show nv-reveal-in">
+          <div className="nv-fleet-show-info">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className="nv-badge">{activeFleet.tier}</span>
               <span className="nv-badge nv-badge-amber">{activeFleet.seats} passenger seats + driver</span>
@@ -1001,9 +1003,10 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 </span>
               ))}
             </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#6C635B' }}>Private charter from:</span>
-              <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1A1715' }}>₦{activeFleet.charterRateNgn.toLocaleString()}</span>
+            <div className="nv-fleet-show-foot">
+            <div className="nv-fleet-rate">
+              <small>Private charter from</small>
+              <strong className="nv-mono">₦{activeFleet.charterRateNgn.toLocaleString()}</strong>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
               {CHARTER_ONLY.includes(activeFleet.key) ? (
@@ -1012,20 +1015,23 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                 </Link>
               ) : (
                 <>
-                  <Link to={FLEET_BOOK_URL[activeFleet.key]} className="nv-btn nv-btn-primary">
-                    Book a Seat <ChevronRight size={15} />
+                  <Link to={FLEET_BOOK_URL[activeFleet.key]} className="nv-btn nv-btn-navy">
+                    Book a Seat
                   </Link>
-                  <Link to={`/charter?vehicle=${activeFleet.key}`} className="nv-btn nv-btn-outline">
-                    Charter Full Vehicle
+                  <Link to={`/charter?vehicle=${activeFleet.key}`} className="nv-btn nv-btn-primary">
+                    Charter Full Vehicle <ChevronRight size={15} />
                   </Link>
                 </>
               )}
             </div>
+            </div>
           </div>
 
+          <div className="nv-fleet-show-cabin">
+          <span className="nv-fleet-show-label">Live cabin seat configuration</span>
           <div
             aria-label={`${activeFleet.name} cabin layout`}
-            style={{ background: '#F7F3EC', borderRadius: 18, padding: '1rem', display: 'grid', gap: '0.45rem', border: '1px solid rgba(28,25,23,0.08)' }}
+            className="nv-fleet-cabin"
           >
             <div style={{ textAlign: 'center', fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.1em', color: '#6C635B', paddingBottom: '0.35rem', borderBottom: '1px dashed rgba(28,25,23,0.18)' }}>
               ▲ FRONT · {activeFleet.seats} + DRIVER
@@ -1060,58 +1066,53 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
               </div>
             ))}
           </div>
+          </div>
         </div>
       </section>
 
       {/* Parks & Boarding Hubs */}
-      <section id="terminals" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
-          <SectionHeading eyebrow="Pickup & drop-off network" title="Novara parks & shuttle stops" />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {[
-              { id: 'all', label: `All (${TERMINALS.length})` },
-              { id: 'Jos', label: 'Jos' },
-              { id: 'Abuja', label: 'Abuja' }
-            ].map((tab) => {
-              const active = parkCity === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setParkCity(tab.id as typeof parkCity)}
-                  style={{
-                    padding: '0.42rem 0.9rem',
-                    borderRadius: 999,
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: active ? '1px solid #1C1917' : '1px solid rgba(28,25,23,0.14)',
-                    background: active ? '#1C1917' : '#FFFFFF',
-                    color: active ? '#FAF7F2' : '#44403C'
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+      <section id="terminals" data-reveal style={{ display: 'grid', gap: '1.1rem', scrollMarginTop: 90 }}>
+        <div className="nv-section-row">
+          <SectionHeading
+            eyebrow="Pickup & drop-off network"
+            title="Novara parks & shuttle stops"
+            intro="Board inter-city departures at Old Airport Park or Utako, and catch the Metro Shuttle at Terminus or Bukuru Express."
+          />
+          <div className="nv-section-side">
+            <a href="tel:+2349118271561" className="nv-hotline">
+              <Phone size={14} /> Hub hotline: <span className="nv-mono">09118271561</span>
+            </a>
+            <SegmentedTabs
+              label="Filter parks by city"
+              value={parkCity}
+              onChange={(id) => setParkCity(id as typeof parkCity)}
+              tabs={[
+                { id: 'all', label: `All (${TERMINALS.length})` },
+                { id: 'Jos', label: 'Jos' },
+                { id: 'Abuja', label: 'Abuja' }
+              ]}
+            />
           </div>
         </div>
-        <div key={parkCity} className="nv-grid-3">
+        <div key={parkCity} className="nv-park-grid">
           {visibleParks.map((hub, idx) => (
-            <div key={hub.name} className="nv-card nv-reveal-in" style={{ ...stagger(idx), display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span className="nv-badge">{hub.city} · {hub.state}</span>
-                <span style={{ fontSize: '0.74rem', color: '#6C635B', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Clock size={12} color="#C86D1F" /> {hub.hours}
+            <div key={hub.name} className="nv-card nv-reveal-in nv-park-card" style={stagger(idx)}>
+              <div className="nv-park-top">
+                <span className="nv-park-state">
+                  {hub.city} · {hub.state}
+                </span>
+                <span className="nv-park-hours">
+                  <Clock size={12} /> {hub.hours}
                 </span>
               </div>
-              <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{hub.short}</h3>
-              <div style={{ fontSize: '0.84rem', color: '#3F3A35', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+              <h3 className="nv-park-name">{hub.short}</h3>
+              <div className="nv-park-address">
                 <MapPin size={15} color="#C86D1F" style={{ flexShrink: 0, marginTop: 2 }} />
                 <span>{hub.address}</span>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#6C635B', lineHeight: 1.45 }}>Landmark: {hub.landmark}</div>
+              <div className="nv-park-landmark">
+                <strong>Landmark:</strong> {hub.landmark}
+              </div>
             </div>
           ))}
         </div>
