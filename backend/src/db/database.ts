@@ -390,160 +390,6 @@ function runMigrations(db: DatabaseSync): void {
       plateNumber: 'PL-701-NR'
     },
     {
-      id: 'trip-net-abj-kad-bus12',
-      routeName: 'Abuja → Kaduna Coach',
-      originCity: 'Abuja',
-      originTerminal: 'Novara Abuja Terminal (Utako)',
-      destinationCity: 'Kaduna',
-      destinationTerminal: 'Kaduna Kachia Road Terminal',
-      vehicleType: '12-Seater Bus',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T13:00:00Z',
-      fareNgn: 10500,
-      totalSeats: 12,
-      plateNumber: 'KD-208-NR'
-    },
-    {
-      id: 'trip-net-jos-mkd-bus14',
-      routeName: 'Jos → Makurdi Shuttle Bus',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Makurdi',
-      destinationTerminal: 'Makurdi High Level Park',
-      vehicleType: 'Shuttle Bus 14-Seater',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T10:30:00Z',
-      fareNgn: 14000,
-      totalSeats: 14,
-      plateNumber: 'MKD-117-NV'
-    },
-    {
-      id: 'trip-net-abj-lag-coaster',
-      routeName: 'Abuja → Lagos Long-Haul',
-      originCity: 'Abuja',
-      originTerminal: 'Novara Abuja Terminal (Utako)',
-      destinationCity: 'Lagos',
-      destinationTerminal: 'Lagos Jibowu Interstate Lounge',
-      vehicleType: 'VIP Coaster 24-Seater',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T05:30:00Z',
-      fareNgn: 30000,
-      totalSeats: 24,
-      plateNumber: 'LAG-774-NR'
-    },
-    {
-      id: 'trip-net-jos-oa-ray-1',
-      routeName: 'Jos City Shuttle',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Rayfield & Govt House Stop',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T05:30:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-104-NV'
-    },
-    {
-      id: 'trip-net-jos-oa-ray-406',
-      routeName: 'Jos City Shuttle',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Rayfield & Govt House Stop',
-      vehicleType: 'Peugeot 406',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T09:00:00Z',
-      fareNgn: 2500,
-      totalSeats: 3,
-      plateNumber: 'PL-406-NV'
-    },
-    {
-      id: 'trip-net-jos-oa-ray-2',
-      routeName: 'Jos City Shuttle',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Rayfield & Govt House Stop',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T14:30:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-104-NV'
-    },
-    {
-      id: 'trip-net-jos-oa-ray-3',
-      routeName: 'Jos City Shuttle',
-      originCity: 'Jos',
-      originTerminal: 'Novara Jos Park (Old Airport)',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Rayfield & Govt House Stop',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T20:30:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-104-NV'
-    },
-    {
-      id: 'trip-net-jos-uni-oa-1',
-      routeName: 'Pickup to Park',
-      originCity: 'Jos',
-      originTerminal: 'UNIJOS / Bauchi Road Gate',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Novara Jos Park (Old Airport)',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T05:15:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-104-NV'
-    },
-    {
-      id: 'trip-net-jos-uni-oa-2',
-      routeName: 'Pickup to Park',
-      originCity: 'Jos',
-      originTerminal: 'UNIJOS / Bauchi Road Gate',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Novara Jos Park (Old Airport)',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T12:00:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-105-NV'
-    },
-    {
-      id: 'trip-net-jos-uni-oa-3',
-      routeName: 'Pickup to Park',
-      originCity: 'Jos',
-      originTerminal: 'UNIJOS / Bauchi Road Gate',
-      destinationCity: 'Jos',
-      destinationTerminal: 'Novara Jos Park (Old Airport)',
-      vehicleType: '7-Seater Metro Shuttle',
-      driverUserId: 'u-driver-1',
-      departureTime: '2026-12-11T19:00:00Z',
-      fareNgn: 1500,
-      totalSeats: 7,
-      plateNumber: 'PL-104-NV'
-    },
-    {
-      id: 'trip-net-abv-wuse-406',
-      routeName: 'Abuja Airport Pickup',
-      originCity: 'Abuja',
-      originTerminal: 'Nnamdi Azikiwe Int\'l Airport (ABV)',
-      destinationCity: 'Abuja',
-      destinationTerminal: 'Abuja Wuse II Lounge',
-      vehicleType: 'Peugeot 406',
-      driverUserId: 'u-driver-2',
-      departureTime: '2026-12-11T07:00:00Z',
-      fareNgn: 12000,
-      totalSeats: 3,
-      plateNumber: 'ABJ-406-NV'
-    },
-    {
       id: 'trip-net-abj-uta-mai-shuttle',
       routeName: 'Abuja City Shuttle',
       originCity: 'Abuja',
@@ -633,7 +479,7 @@ function runMigrations(db: DatabaseSync): void {
     }
   }
 
-  // Remove network trips whose fares were never published on novararide.ng.
+  // Remove network trips whose fares, times or plates were never published on novararide.ng.
   // Trips with booking history are retired (hidden) instead of deleted.
   const retiredTripIds = [
     'trip-net-abj-jos-prestige',
@@ -642,7 +488,19 @@ function runMigrations(db: DatabaseSync): void {
     'trip-net-abj-lag-prestige',
     'trip-net-jos-ter-buk-406',
     'trip-net-abv-wuse-sienna',
-    'trip-net-abv-wuse-gwagon'
+    'trip-net-abv-wuse-gwagon',
+    // Departure times and plates for these were never published on novararide.ng
+    'trip-net-abj-kad-bus12',
+    'trip-net-jos-mkd-bus14',
+    'trip-net-abj-lag-coaster',
+    'trip-net-jos-oa-ray-1',
+    'trip-net-jos-oa-ray-406',
+    'trip-net-jos-oa-ray-2',
+    'trip-net-jos-oa-ray-3',
+    'trip-net-jos-uni-oa-1',
+    'trip-net-jos-uni-oa-2',
+    'trip-net-jos-uni-oa-3',
+    'trip-net-abv-wuse-406'
   ];
   for (const tripId of retiredTripIds) {
     const bookingCount = (

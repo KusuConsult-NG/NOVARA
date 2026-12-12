@@ -743,13 +743,10 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const byId = new Map(tripsRes.data.trips.map((tr) => [tr.id, tr]));
     assert.equal(byId.get('trip-jos-abj-1')?.fare_ngn, 22000, 'Our Jos → Abuja Sienna fare must stay ₦22,000');
     assert.equal(byId.get('trip-jos-bukuru-shuttle-1')?.fare_ngn, 200, 'Our Jos–Bukuru shuttle fare must stay ₦200');
-    for (const city of ['Kaduna', 'Makurdi', 'Lagos']) {
-      assert.ok(tripsRes.data.trips.some((tr) => tr.destination_city === city), `Expected interstate departures to ${city}`);
-    }
-    const coaster = byId.get('trip-net-abj-lag-coaster');
-    assert.equal(coaster?.total_seats, 24);
-    assert.equal(coaster?.vehicle_plate, 'LAG-774-NR', 'Per-trip plate numbers must be returned');
-    assert.ok(byId.get('trip-net-abv-wuse-406'), 'ABV airport → Wuse II pickup must exist');
+    assert.ok(tripsRes.data.trips.some((tr) => tr.destination_city === 'Kaduna'), 'Expected interstate departures to Kaduna');
+    const bus14 = byId.get('trip-net-jos-abj-bus14');
+    assert.equal(bus14?.total_seats, 14);
+    assert.equal(bus14?.vehicle_plate, 'MKD-117-NV', 'Per-trip plate numbers must be returned');
     for (const removedId of [
       'trip-net-abj-jos-prestige',
       'trip-net-abj-kad-sienna',
@@ -757,19 +754,30 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
       'trip-net-abj-lag-prestige',
       'trip-net-jos-ter-buk-406',
       'trip-net-abv-wuse-sienna',
-      'trip-net-abv-wuse-gwagon'
+      'trip-net-abv-wuse-gwagon',
+      'trip-net-abj-kad-bus12',
+      'trip-net-jos-mkd-bus14',
+      'trip-net-abj-lag-coaster',
+      'trip-net-jos-oa-ray-1',
+      'trip-net-jos-oa-ray-406',
+      'trip-net-jos-oa-ray-2',
+      'trip-net-jos-oa-ray-3',
+      'trip-net-jos-uni-oa-1',
+      'trip-net-jos-uni-oa-2',
+      'trip-net-jos-uni-oa-3',
+      'trip-net-abv-wuse-406'
     ]) {
-      assert.equal(byId.get(removedId), undefined, `${removedId} has an unpublished fare and must not be listed`);
+      assert.equal(byId.get(removedId), undefined, `${removedId} was never published on novararide.ng and must not be listed`);
     }
-    assert.ok(tripsRes.data.trips.some((tr) => tr.origin_city === 'Jos' && tr.destination_city === 'Jos'), 'Within-state Jos city shuttle trips must exist');
+    assert.ok(byId.get('trip-net-abj-uta-mai-shuttle'), 'Abuja Utako → Maitama city shuttle must exist');
 
-    // 2. Seat 24 on the Coaster can be booked (pay at terminal → reserved, resumable)
+    // 2. Seat 14 on the 14-seater can be booked (pay at terminal → reserved, resumable)
     const coachBook = await req<{ booking: { id: string; ticket_code: string; seat_number: number; payment_status: string } }>('/api/mobility/intercity/book', {
       method: 'POST',
-      body: { tripId: 'trip-net-abj-lag-coaster', passengerName: 'Adaeze Eze', passengerPhone: '08125449082', seatNumber: 24, paymentMethod: 'pay_at_terminal' }
+      body: { tripId: 'trip-net-jos-abj-bus14', passengerName: 'Test Passenger', passengerPhone: '08125449082', seatNumber: 14, paymentMethod: 'pay_at_terminal' }
     });
     assert.equal(coachBook.status, 201);
-    assert.equal(coachBook.data.booking.seat_number, 24);
+    assert.equal(coachBook.data.booking.seat_number, 14);
     assert.equal(coachBook.data.booking.payment_status, 'reserved_terminal');
     const ticket = coachBook.data.booking.ticket_code;
 
@@ -788,7 +796,7 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
       { method: 'POST', body: { phone: '08125449082' } }
     );
     assert.equal(resumed.status, 200);
-    assert.equal(resumed.data.amountNgn, 30000);
+    assert.equal(resumed.data.amountNgn, 13000);
     assert.ok(resumed.data.authorizationUrl.length > 0);
     const paid = await req<{ verified: boolean; booking: { payment_status: string } }>('/api/mobility/intercity/verify-payment', {
       method: 'POST',
