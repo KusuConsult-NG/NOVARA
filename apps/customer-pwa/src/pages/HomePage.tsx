@@ -282,7 +282,7 @@ const FAQ_ITEMS = [
 const SectionHeading: React.FC<{ eyebrow: string; title: string; intro?: string }> = ({ eyebrow, title, intro }) => (
   <div className="nv-section-head">
     <div className="nv-section-eyebrow">{eyebrow}</div>
-    <h2 className="nv-display nv-section-title">{title}</h2>
+    <h2 className="nv-serif nv-section-title">{title}</h2>
     {intro && <p className="nv-section-intro">{intro}</p>}
   </div>
 );
@@ -312,6 +312,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const navigate = useNavigate();
   const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
   const revealRootRef = useRef<HTMLDivElement>(null);
+  const formatClock = () =>
+    new Intl.DateTimeFormat('en-NG', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' }).format(new Date());
+  const [clock, setClock] = useState(formatClock);
+  useEffect(() => {
+    const t = window.setInterval(() => setClock(formatClock()), 15000);
+    return () => window.clearInterval(t);
+  }, []);
   useScrollReveal(revealRootRef);
 
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
@@ -744,25 +751,25 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   );
 
   return (
-    <div ref={revealRootRef} style={{ display: 'grid', gap: '2.5rem', margin: '0 auto' }}>
-      {/* Hero: headline + fleet lineup card */}
-      <section className="nv-hero">
-        <div className="nv-hero-copy">
+    <div ref={revealRootRef} className="nv-home" style={{ display: 'grid', gap: '2.5rem', margin: '0 auto' }}>
+      {/* Hero: dark route-board panel */}
+      <section className="nv-hero2">
+        <div className="nv-hero2-copy">
           <div className="nv-hero-tags">
-            <span className="nv-hero-tag is-dark">Novara Global Group</span>
+            <span className="nv-hero-tag is-light">Novara Global Group</span>
             <span className="nv-hero-tag is-amber">Abuja &amp; Jos</span>
           </div>
-          <h1 className="nv-display nv-hero-title">
-            Travel between Jos, Bukuru &amp; Abuja — <em>simply.</em>
+          <h1 className="nv-serif nv-hero2-title">
+            Travel between Jos, Bukuru &amp; Abuja <em>simply.</em>
           </h1>
-          <p className="nv-hero-lead">
+          <p className="nv-hero2-lead">
             The Jos ⇄ Bukuru shuttle, airport pickups and Jos ⇄ Abuja interstate seats. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
           </p>
           <div className="nv-hero-actions">
             <a href="#book" className="nv-hero-cta">
               Book Your Ride Now <ChevronRight size={17} />
             </a>
-            <a href="tel:+2349118271561" className="nv-hero-phone">
+            <a href="tel:+2349118271561" className="nv-hero-phone is-dark">
               <span className="nv-hero-phone-icon">
                 <Phone size={15} />
               </span>
@@ -771,27 +778,39 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           </div>
         </div>
 
-        <div className="nv-fleet-card" aria-label="Active fleet lineup">
-          <span className="nv-fleet-chip">
-            <span className="nv-infobar-dot" aria-hidden="true" /> Jos Old Airport Park · Abuja Utako
-          </span>
-          <div className="nv-fleet-art" aria-hidden="true">
-            <span className="nv-fleet-road" />
-            <span className="nv-fleet-icon is-lg">
-              <BusFront size={34} />
+        <div className="nv-board" aria-label="Novara route board">
+          <div className="nv-board-head">
+            <span className="nv-board-title">
+              <span className="nv-infobar-dot" aria-hidden="true" /> Route board
             </span>
-            <span className="nv-fleet-icon">
-              <CarFront size={28} />
-            </span>
-            <span className="nv-fleet-icon">
-              <Bus size={28} />
-            </span>
+            <span className="nv-board-clock nv-mono" aria-label="Current time in Nigeria">{clock}</span>
           </div>
-          <div className="nv-fleet-copy">
-            <span className="nv-fleet-eyebrow">Active fleet lineup</span>
-            <strong className="nv-fleet-title">Toyota Sienna · Peugeot 406 · <span style={{ whiteSpace: 'nowrap' }}>12-Seater Bus</span></strong>
-            <span className="nv-fleet-fares nv-mono">Jos–Bukuru ₦200 · Jos ⇄ Abuja from ₦16,000</span>
+          <div className="nv-board-cols" aria-hidden="true">
+            <span>Route</span>
+            <span>Service window</span>
+            <span>Fare</span>
           </div>
+          {ROUTE_CARDS.map((r, idx) => (
+            <Link key={r.id} to={r.toUrl} className="nv-board-row" style={{ ['--nv-i' as string]: idx } as React.CSSProperties}>
+              <span className="nv-board-route">
+                <strong>{r.from}</strong>
+                <span className="nv-board-to">→ {r.to}</span>
+              </span>
+              <span className="nv-board-hours nv-mono">{r.hours}</span>
+              <span className="nv-board-fare nv-mono">{r.fare}</span>
+            </Link>
+          ))}
+          <div className="nv-board-foot">
+            <BusFront size={15} /> Toyota Sienna · Peugeot 406 · 12-Seater Bus
+          </div>
+        </div>
+
+        <div className="nv-corridor" aria-hidden="true">
+          <span className="nv-corridor-stop">Abuja</span>
+          <span className="nv-corridor-line is-long"><i /></span>
+          <span className="nv-corridor-stop is-hub">Jos</span>
+          <span className="nv-corridor-line"><i /></span>
+          <span className="nv-corridor-stop">Bukuru</span>
         </div>
       </section>
 
@@ -946,13 +965,14 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           title="Every journey across Abuja & Jos"
           intro="Built for everyday commuters, airport arrivals, corporate teams and security-conscious travellers — online or at the park."
         />
-        <div className="nv-grid-3">
+        <div className="nv-svc-list">
           {SERVICE_CARDS.map((card, idx) => (
-            <Link key={card.title} to={card.to} data-reveal className="nv-card" style={{ ...stagger(idx), display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', color: '#9A4D12', textTransform: 'uppercase' }}>{card.eyebrow}</span>
-              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{card.title}</h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: '#6C635B', lineHeight: 1.5 }}>{card.desc}</p>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#C86D1F', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <Link key={card.title} to={card.to} data-reveal className="nv-svc-item" style={stagger(idx)}>
+              <span className="nv-svc-num nv-mono" aria-hidden="true">{String(idx + 1).padStart(2, '0')}</span>
+              <span className="nv-svc-eyebrow">{card.eyebrow}</span>
+              <h3 className="nv-serif nv-svc-title">{card.title}</h3>
+              <p className="nv-svc-desc">{card.desc}</p>
+              <span className="nv-svc-cta">
                 {card.cta} <ChevronRight size={14} />
               </span>
             </Link>
@@ -1123,13 +1143,13 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
         <div style={{ display: 'grid', gap: '0.8rem' }}>
           <SectionHeading eyebrow="Rider stories" title="Trusted across Plateau & FCT" />
           {RIDER_STORIES.map((story, idx) => (
-            <div key={story.author} data-reveal className="nv-card" style={{ ...stagger(idx), padding: '1rem 1.15rem', display: 'grid', gap: '0.45rem' }}>
+            <div key={story.author} data-reveal className="nv-story" style={stagger(idx)}>
               <div style={{ display: 'flex', gap: 2 }} aria-label="5 out of 5 stars">
                 {[0, 1, 2, 3, 4].map((s) => (
                   <Star key={s} size={13} fill="#C86D1F" color="#C86D1F" />
                 ))}
               </div>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: '#1A1715', lineHeight: 1.55 }}>&ldquo;{story.quote}&rdquo;</p>
+              <p className="nv-serif nv-story-quote">{story.quote}</p>
               <div style={{ fontSize: '0.76rem', color: '#6C635B', fontWeight: 600 }}>
                 {story.author} · <span style={{ color: '#9A4D12' }}>{story.meta}</span>
               </div>
@@ -1143,7 +1163,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} data-reveal className="nv-card" style={{ ...stagger(idx), padding: '0.9rem 1.1rem' }}>
+                <div key={item.q} data-reveal className={`nv-faq${isOpen ? ' is-open' : ''}`} style={stagger(idx)}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -1165,6 +1185,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
 
       {/* Call / WhatsApp Booking Banner */}
       <section
+        className="nv-cta-band"
         style={{
           background: '#1C1917',
           color: '#FAF7F2',
@@ -1181,7 +1202,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', color: '#FCD34D', textTransform: 'uppercase' }}>
             Online &amp; offline booking · Abuja &amp; Jos
           </div>
-          <h2 className="nv-display" style={{ margin: 0, fontSize: 'clamp(1.25rem, 3vw, 1.6rem)', fontWeight: 800, lineHeight: 1.25 }}>
+          <h2 className="nv-serif" style={{ margin: 0, fontSize: 'clamp(1.45rem, 3.4vw, 2rem)', fontWeight: 600, lineHeight: 1.2 }}>
             Prefer to call? <a href="tel:+2349118271561" style={{ color: '#FCD34D' }}>09118271561</a>
             {' · '}
             <a href="tel:+2347066500214" style={{ color: '#FCD34D' }}>07066500214</a>
