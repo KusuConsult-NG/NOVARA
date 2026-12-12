@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -119,6 +119,36 @@ function fleetRows(seats: number): FleetRow[] {
 
 // Classes with no scheduled seat departures: offered as full-vehicle charters only
 const CHARTER_ONLY: VehicleKey[] = ['gwagon', 'prestige', 'bus14', 'coaster'];
+
+const stagger = (i: number) => ({ ['--nv-i' as string]: i % 4 }) as React.CSSProperties;
+
+// Eases [data-reveal] elements in as they scroll into view (novararide.ng-style reveal).
+function useScrollReveal(rootRef: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+    const watch = () => root.querySelectorAll('[data-reveal]:not(.is-visible)').forEach((el) => observer.observe(el));
+    watch();
+    root.classList.add('nv-reveal-ready');
+    const mutations = new MutationObserver(watch);
+    mutations.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, [rootRef]);
+}
 
 const FLEET_BOOK_URL: Record<VehicleKey, string> = {
   shuttle: '/intercity?scope=within&from=Jos&vehicle=shuttle',
@@ -252,6 +282,8 @@ const SectionHeading: React.FC<{ eyebrow: string; title: string }> = ({ eyebrow,
 export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => void }> = ({ user }) => {
   const navigate = useNavigate();
   const [openCategory, setOpenCategory] = useState<ServiceCategory | null>(null);
+  const revealRootRef = useRef<HTMLDivElement>(null);
+  useScrollReveal(revealRootRef);
 
   const [intercityType, setIntercityType] = useState<'one_way' | 'return' | 'group'>('one_way');
   const [intercityVehicle, setIntercityVehicle] = useState<'all' | VehicleKey>('all');
@@ -359,6 +391,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   const renderServiceMenu = (category: ServiceCategory) => (
     <form
       onSubmit={(e) => handleContinue(category, e)}
+      className="nv-reveal-in"
       style={{
         gridColumn: '1 / -1',
         background: '#FFFFFF',
@@ -682,7 +715,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
   );
 
   return (
-    <div style={{ display: 'grid', gap: '2rem', maxWidth: 900, margin: '0 auto' }}>
+    <div ref={revealRootRef} style={{ display: 'grid', gap: '2rem', maxWidth: 900, margin: '0 auto' }}>
       {/* Warm Human Editorial Welcome */}
       <section style={{ display: 'grid', gap: '0.6rem', maxWidth: 620 }}>
         <h1
@@ -775,7 +808,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       </section>
 
       {/* Route Network & Fixed Naira Fares */}
-      <section id="routes" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
+      <section id="routes" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
           <SectionHeading eyebrow="Route network" title="City shuttles & interstate corridors" />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -809,12 +842,12 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           </div>
         </div>
 
-        <div style={{ display: 'grid', gap: '0.7rem' }}>
-          {filteredRoutes.map((r) => (
+        <div key={routeTab} style={{ display: 'grid', gap: '0.7rem' }}>
+          {filteredRoutes.map((r, idx) => (
             <div
               key={r.id}
-              className="nv-card"
-              style={{ padding: '1rem 1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem' }}
+              className="nv-card nv-reveal-in"
+              style={{ ...stagger(idx), padding: '1rem 1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.85rem' }}
             >
               <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -849,8 +882,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       <section id="services" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <SectionHeading eyebrow="Our services" title="Every journey across Abuja & Jos" />
         <div className="nv-grid-3">
-          {SERVICE_CARDS.map((card) => (
-            <Link key={card.title} to={card.to} className="nv-card" style={{ display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
+          {SERVICE_CARDS.map((card, idx) => (
+            <Link key={card.title} to={card.to} data-reveal className="nv-card" style={{ ...stagger(idx), display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
               <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', color: '#9A4D12', textTransform: 'uppercase' }}>{card.eyebrow}</span>
               <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1A1715' }}>{card.title}</h3>
               <p style={{ margin: 0, fontSize: '0.84rem', color: '#6C635B', lineHeight: 1.5 }}>{card.desc}</p>
@@ -863,7 +896,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       </section>
 
       {/* Fleet Showroom with Cabin Layout Preview */}
-      <section id="fleet" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
+      <section id="fleet" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <SectionHeading eyebrow="Our fleet" title="See each vehicle & its exact cabin layout" />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="tablist" aria-label="Fleet vehicles">
@@ -893,7 +926,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
           })}
         </div>
 
-        <div className="nv-card nv-grid-2" style={{ alignItems: 'center' }}>
+        <div key={activeFleet.key} className="nv-card nv-grid-2 nv-reveal-in" style={{ alignItems: 'center' }}>
           <div style={{ display: 'grid', gap: '0.8rem' }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className="nv-badge">{activeFleet.tier}</span>
@@ -973,7 +1006,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       </section>
 
       {/* Parks & Boarding Hubs */}
-      <section id="terminals" style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
+      <section id="terminals" data-reveal style={{ display: 'grid', gap: '1rem', scrollMarginTop: 90 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.85rem' }}>
           <SectionHeading eyebrow="Pickup & drop-off network" title="Novara parks & shuttle stops" />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1006,9 +1039,9 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             })}
           </div>
         </div>
-        <div className="nv-grid-3">
-          {visibleParks.map((hub) => (
-            <div key={hub.name} className="nv-card" style={{ display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
+        <div key={parkCity} className="nv-grid-3">
+          {visibleParks.map((hub, idx) => (
+            <div key={hub.name} className="nv-card nv-reveal-in" style={{ ...stagger(idx), display: 'grid', gap: '0.45rem', alignContent: 'start' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="nv-badge">{hub.city} · {hub.state}</span>
                 <span style={{ fontSize: '0.74rem', color: '#6C635B', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -1030,8 +1063,8 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
       <section className="nv-grid-2" style={{ alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: '0.8rem' }}>
           <SectionHeading eyebrow="Rider stories" title="Trusted across Plateau & FCT" />
-          {RIDER_STORIES.map((story) => (
-            <div key={story.author} className="nv-card" style={{ padding: '1rem 1.15rem', display: 'grid', gap: '0.45rem' }}>
+          {RIDER_STORIES.map((story, idx) => (
+            <div key={story.author} data-reveal className="nv-card" style={{ ...stagger(idx), padding: '1rem 1.15rem', display: 'grid', gap: '0.45rem' }}>
               <div style={{ display: 'flex', gap: 2 }} aria-label="5 out of 5 stars">
                 {[0, 1, 2, 3, 4].map((s) => (
                   <Star key={s} size={13} fill="#C86D1F" color="#C86D1F" />
@@ -1051,7 +1084,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="nv-card" style={{ padding: '0.9rem 1.1rem' }}>
+                <div key={item.q} data-reveal className="nv-card" style={{ ...stagger(idx), padding: '0.9rem 1.1rem' }}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -1062,7 +1095,7 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
                     <ChevronDown size={17} color="#9A4D12" style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.16s ease' }} />
                   </button>
                   {isOpen && (
-                    <p style={{ margin: '0.6rem 0 0', fontSize: '0.84rem', color: '#6C635B', lineHeight: 1.55 }}>{item.a}</p>
+                    <p className="nv-reveal-in" style={{ margin: '0.6rem 0 0', fontSize: '0.84rem', color: '#6C635B', lineHeight: 1.55 }}>{item.a}</p>
                   )}
                 </div>
               );
