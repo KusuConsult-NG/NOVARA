@@ -727,27 +727,58 @@ export const HomePage: React.FC<{ user: AuthUser | null; onInstallApp?: () => vo
 
   return (
     <div ref={revealRootRef} style={{ display: 'grid', gap: '2rem', maxWidth: 900, margin: '0 auto' }}>
-      {/* Warm Human Editorial Welcome */}
-      <section style={{ display: 'grid', gap: '0.6rem', maxWidth: 620 }}>
-        <h1
-          className="nv-display"
-          style={{
-            margin: 0,
-            fontSize: 'clamp(1.85rem, 4vw, 2.55rem)',
-            fontWeight: 800,
-            color: '#1A1715',
-            lineHeight: 1.12
-          }}
-        >
-          Travel between Jos, Bukuru &amp; Abuja — simply.
-        </h1>
-        <p style={{ margin: 0, color: '#6C635B', fontSize: '1rem', lineHeight: 1.6 }}>
-          The Jos ⇄ Bukuru shuttle, airport pickups and Jos ⇄ Abuja interstate seats. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
-        </p>
+      {/* Hero: headline + fleet lineup card */}
+      <section className="nv-hero">
+        <div className="nv-hero-copy">
+          <div className="nv-hero-tags">
+            <span className="nv-hero-tag is-dark">Novara Global Group</span>
+            <span className="nv-hero-tag is-amber">Abuja &amp; Jos</span>
+          </div>
+          <h1 className="nv-display nv-hero-title">
+            Travel between Jos, Bukuru &amp; Abuja — <em>simply.</em>
+          </h1>
+          <p className="nv-hero-lead">
+            The Jos ⇄ Bukuru shuttle, airport pickups and Jos ⇄ Abuja interstate seats. Book as a guest in under a minute, or sign in to earn a free ride after 10 trips.
+          </p>
+          <div className="nv-hero-actions">
+            <a href="#book" className="nv-hero-cta">
+              Book Your Ride Now <ChevronRight size={17} />
+            </a>
+            <a href="tel:+2349118271561" className="nv-hero-phone">
+              <span className="nv-hero-phone-icon">
+                <Phone size={15} />
+              </span>
+              09118271561
+            </a>
+          </div>
+        </div>
+
+        <div className="nv-fleet-card" aria-label="Active fleet lineup">
+          <span className="nv-fleet-chip">
+            <span className="nv-infobar-dot" aria-hidden="true" /> Jos Old Airport Park · Abuja Utako
+          </span>
+          <div className="nv-fleet-art" aria-hidden="true">
+            <span className="nv-fleet-road" />
+            <span className="nv-fleet-icon is-lg">
+              <BusFront size={34} />
+            </span>
+            <span className="nv-fleet-icon">
+              <CarFront size={28} />
+            </span>
+            <span className="nv-fleet-icon">
+              <Bus size={28} />
+            </span>
+          </div>
+          <div className="nv-fleet-copy">
+            <span className="nv-fleet-eyebrow">Active fleet lineup</span>
+            <strong className="nv-fleet-title">Toyota Sienna · Peugeot 406 · <span style={{ whiteSpace: 'nowrap' }}>12-Seater Bus</span></strong>
+            <span className="nv-fleet-fares nv-mono">Jos–Bukuru ₦200 · Jos ⇄ Abuja from ₦16,000</span>
+          </div>
+        </div>
       </section>
 
       {/* Spacious 3x2 (2x3 mobile) Editorial Service Grid */}
-      <section className="nv-service-grid">
+      <section id="book" className="nv-service-grid" style={{ scrollMarginTop: 90 }}>
         {SERVICE_TILES.map((tile) => {
           const isOpen = openCategory === tile.id;
           return (

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft, Menu, X, Phone, MessageCircle } from 'lucide-react';
+import { LogOut, WifiOff, Download, Shield, Eye, EyeOff, ArrowLeft, Menu, X, Phone, MessageCircle, ChevronRight } from 'lucide-react';
 import { api, AuthUser, clearSession, getStoredUser, setSession } from './api';
 import { formatLabel } from './format';
 import { HomePage } from './pages/HomePage';
@@ -221,6 +221,12 @@ const Shell: React.FC = () => {
                 display: 'block'
               }}
             />
+            <span className="nv-brand-word">
+              <span className="nv-brand-name">
+                NOVARA <em>RIDE</em>
+              </span>
+              <span className="nv-brand-sub">Global Group · Abuja &amp; Jos</span>
+            </span>
           </Link>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
@@ -254,7 +260,6 @@ const Shell: React.FC = () => {
               <a href="/#services">Services</a>
               <a href="/#fleet">Fleet</a>
               <a href="/#terminals">Parks</a>
-              <Link to="/manage">Verify / Resume</Link>
               <Link to="/help">Help</Link>
               {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
               {canSeeFleet && <Link to="/fleet">Fleet</Link>}
@@ -262,21 +267,12 @@ const Shell: React.FC = () => {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleInstallClick}
-            style={{
-              background: '#C86D1F',
-              color: '#FFFFFF',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '0.46rem 0.92rem',
-              borderRadius: 999
-            }}
-          >
-            <Download size={14} /> Install App
+          <Link to="/manage" className="nv-header-pill nv-hide-mobile">
+            Verify / Resume Booking
+          </Link>
+
+          <button type="button" onClick={handleInstallClick} className="nv-header-install nv-hide-mobile" title="Install the Novara app">
+            <Download size={14} /> <span>Install App</span>
           </button>
 
           {user && !user.isGuest ? (
@@ -299,6 +295,12 @@ const Shell: React.FC = () => {
             >
               Sign in
             </button>
+          )}
+
+          {location.pathname !== '/intercity' && (
+            <a href="/#book" className="nv-header-book">
+              Book Now <ChevronRight size={15} />
+            </a>
           )}
 
           <button
@@ -328,6 +330,16 @@ const Shell: React.FC = () => {
               {canSeeTerminal && <Link to="/terminal">Terminal</Link>}
             </nav>
             <div className="nv-mobile-menu-actions">
+              <button
+                type="button"
+                className="nv-btn nv-btn-outline"
+                onClick={() => {
+                  setMobileOpen(false);
+                  handleInstallClick();
+                }}
+              >
+                <Download size={15} /> Install App
+              </button>
               {user && !user.isGuest ? (
                 <button type="button" className="nv-btn nv-btn-outline" onClick={logout}>
                   Sign out ({user.fullName.split(' ')[0]})
