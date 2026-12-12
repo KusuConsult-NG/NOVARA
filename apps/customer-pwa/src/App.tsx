@@ -225,6 +225,9 @@ const Shell: React.FC = () => {
         <nav className="nv-nav">
           {isHome && (
             <div className="nv-nav-links">
+              <a href="#routes">Routes</a>
+              <a href="#fleet">Fleet</a>
+              <a href="#terminals">Parks</a>
               <Link to="/manage">Manage booking</Link>
               <Link to="/help">Help</Link>
               {canSeeAdmin && <Link to="/admin/rides">Admin</Link>}
@@ -475,6 +478,19 @@ const Shell: React.FC = () => {
           color: '#6C635B'
         }}
       >
+        <nav
+          aria-label="Footer"
+          style={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.1rem', paddingBottom: '0.85rem', borderBottom: '1px solid rgba(28, 25, 23, 0.08)' }}
+        >
+          <Link to="/intercity">Jos ⇄ Abuja Inter-City</Link>
+          <Link to="/intercity?trip=trip-jos-bukuru-shuttle-1">Jos–Bukuru Metro Shuttle</Link>
+          <Link to="/ride">City Ride</Link>
+          <Link to="/airport">Airport Transfers</Link>
+          <Link to="/charter">Car Hire</Link>
+          <Link to="/delivery">Parcels &amp; Logistics</Link>
+          <Link to="/manage">Verify / Manage Booking</Link>
+          <Link to="/help">Help &amp; Park Locations</Link>
+        </nav>
         <div>
           <strong style={{ color: '#1A1715' }}>Novara Ride</strong> · Novara Global Group
         </div>

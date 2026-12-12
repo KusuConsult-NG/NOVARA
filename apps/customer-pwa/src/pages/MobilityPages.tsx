@@ -1864,9 +1864,19 @@ export const DeliveryPage: React.FC = () => {
   );
 };
 
+const CHARTER_VEHICLE_BY_PARAM: Record<string, string> = {
+  sienna: 'Toyota Sienna (5 + Driver)',
+  shuttle: '7-Seater Metro Shuttle (7 + Driver)',
+  bus12: '12-Seater Bus (12 + Driver)',
+  peugeot406: 'Peugeot 406 (3 + Driver)'
+};
+
 export const CharterPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [city, setCity] = useState<string>('');
-  const [vehicleType, setVehicleType] = useState('Toyota Sienna (5 + Driver)');
+  const [vehicleType, setVehicleType] = useState(
+    CHARTER_VEHICLE_BY_PARAM[searchParams.get('vehicle') || ''] || 'Toyota Sienna (5 + Driver)'
+  );
   const [pickupAddress, setPickupAddress] = useState('');
   const [destinationAddress, setDestinationAddress] = useState('');
   const [tripDate, setTripDate] = useState('');
