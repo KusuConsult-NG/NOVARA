@@ -198,16 +198,6 @@ const Shell: React.FC = () => {
 
   return (
     <div>
-      <div className="nv-infobar">
-        <span className="nv-infobar-text">
-          <span className="nv-infobar-dot" aria-hidden="true" />
-          Jos–Bukuru Metro Shuttle 6:00 AM – 1:00 AM · Jos ⇄ Abuja Express
-          <a href="tel:+2349118271561" className="nv-infobar-phone">
-            <Phone size={12} /> 09118271561
-          </a>
-        </span>
-        <Link to="/manage" className="nv-infobar-link">Verify / Resume Booking</Link>
-      </div>
       <header className={`nv-header${scrolled ? ' is-compact' : ''}`}>
         {isHome ? (
           <Link to="/" className="nv-brand">
