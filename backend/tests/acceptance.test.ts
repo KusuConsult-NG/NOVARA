@@ -733,4 +733,84 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const driverBalAfter = (await req<{ balance: { available_earnings_ngn: number } }>('/api/driver/earnings', { token: driver1Token })).data.balance.available_earnings_ngn;
     assert.ok(driverBalAfter > driverBalBefore, 'Driver must still earn net payout on a redeemed loyalty free ride');
   });
+
+  await t.test('24. novararide.ng network: new terminals & classes, plates, verify/resume booking, charter & escort', async () => {
+    // 1. Network trips are synced with our overlapping fares preserved
+    const tripsRes = await req<{ trips: Array<{ id: string; origin_city: string; destination_city: string; destination_terminal: string; vehicle_type: string; fare_ngn: number; total_seats: number; vehicle_plate: string }> }>(
+      '/api/mobility/intercity/trips'
+    );
+    assert.equal(tripsRes.status, 200);
+    const byId = new Map(tripsRes.data.trips.map((tr) => [tr.id, tr]));
+    assert.equal(byId.get('trip-jos-abj-1')?.fare_ngn, 22000, 'Our Jos → Abuja Sienna fare must stay ₦22,000');
+    assert.equal(byId.get('trip-jos-bukuru-shuttle-1')?.fare_ngn, 200, 'Our Jos–Bukuru shuttle fare must stay ₦200');
+    for (const city of ['Kaduna', 'Makurdi', 'Lagos']) {
+      assert.ok(tripsRes.data.trips.some((tr) => tr.destination_city === city), `Expected interstate departures to ${city}`);
+    }
+    const coaster = byId.get('trip-net-abj-lag-coaster');
+    assert.equal(coaster?.total_seats, 24);
+    assert.equal(coaster?.vehicle_plate, 'LAG-774-NR', 'Per-trip plate numbers must be returned');
+    assert.ok(byId.get('trip-net-abv-wuse-gwagon'), 'ABV airport → Wuse II G-Wagon pickup must exist');
+    assert.ok(tripsRes.data.trips.some((tr) => tr.origin_city === 'Jos' && tr.destination_city === 'Jos'), 'Within-state Jos city shuttle trips must exist');
+
+    // 2. Seat 24 on the Coaster can be booked (pay at terminal → reserved, resumable)
+    const coachBook = await req<{ booking: { id: string; ticket_code: string; seat_number: number; payment_status: string } }>('/api/mobility/intercity/book', {
+      method: 'POST',
+      body: { tripId: 'trip-net-abj-lag-coaster', passengerName: 'Adaeze Eze', passengerPhone: '08125449082', seatNumber: 24, paymentMethod: 'pay_at_terminal' }
+    });
+    assert.equal(coachBook.status, 201);
+    assert.equal(coachBook.data.booking.seat_number, 24);
+    assert.equal(coachBook.data.booking.payment_status, 'reserved_terminal');
+    const ticket = coachBook.data.booking.ticket_code;
+
+    // 3. Verify booking: correct phone (any format) passes, wrong phone is refused
+    const okLookup = await req<{ verified: boolean }>(`/api/mobility/intercity/lookup?ref=${ticket}&phone=${encodeURIComponent('+234 812 544 9082')}`);
+    assert.equal(okLookup.status, 200);
+    assert.equal(okLookup.data.verified, true);
+    const badLookup = await req(`/api/mobility/intercity/lookup?ref=${ticket}&phone=08000000000`);
+    assert.equal(badLookup.status, 404);
+
+    // 4. Resume payment requires the passenger phone and re-opens Paystack checkout
+    const noPhone = await req(`/api/mobility/intercity/bookings/${coachBook.data.booking.id}/resume-payment`, { method: 'POST', body: {} });
+    assert.equal(noPhone.status, 403);
+    const resumed = await req<{ authorizationUrl: string; reference: string; amountNgn: number }>(
+      `/api/mobility/intercity/bookings/${coachBook.data.booking.id}/resume-payment`,
+      { method: 'POST', body: { phone: '08125449082' } }
+    );
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.data.amountNgn, 30000);
+    assert.ok(resumed.data.authorizationUrl.length > 0);
+    const paid = await req<{ verified: boolean; booking: { payment_status: string } }>('/api/mobility/intercity/verify-payment', {
+      method: 'POST',
+      body: { reference: resumed.data.reference }
+    });
+    assert.equal(paid.status, 200);
+    assert.equal(paid.data.booking.payment_status, 'paid');
+    const again = await req(`/api/mobility/intercity/bookings/${coachBook.data.booking.id}/resume-payment`, { method: 'POST', body: { phone: '08125449082' } });
+    assert.equal(again.status, 409, 'A paid booking cannot be resumed');
+
+    // 5. Charter & Escort request stores contact, service type, time, return date and escort flag
+    const charter = await req<{ charter: { service_type: string; armed_escort: number; contact_phone: string; return_date: string; departure_time: string } }>('/api/mobility/charter/request', {
+      method: 'POST',
+      body: {
+        city: 'Abuja',
+        vehicleType: 'VIP G-Wagon & Executive SUV',
+        pickupAddress: 'Transcorp Hilton, Maitama',
+        destinationAddress: 'Jos Old Airport',
+        tripDate: '2026-12-20',
+        departureTime: '08:30',
+        returnDate: '2026-12-22',
+        passengers: 3,
+        contactName: 'Engr. Kabir Sani',
+        contactPhone: '08031234567',
+        contactEmail: 'kabir@example.com',
+        serviceType: 'armed_escort'
+      }
+    });
+    assert.equal(charter.status, 201);
+    assert.equal(charter.data.charter.service_type, 'armed_escort');
+    assert.equal(charter.data.charter.armed_escort, 1);
+    assert.equal(charter.data.charter.contact_phone, '08031234567');
+    assert.equal(charter.data.charter.return_date, '2026-12-22');
+    assert.equal(charter.data.charter.departure_time, '08:30');
+  });
 });
