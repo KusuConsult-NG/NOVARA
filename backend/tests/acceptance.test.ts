@@ -749,7 +749,18 @@ test('PRD Section 66 — Full Ride-Hailing, Dispatch, Security, Ledger & Interci
     const coaster = byId.get('trip-net-abj-lag-coaster');
     assert.equal(coaster?.total_seats, 24);
     assert.equal(coaster?.vehicle_plate, 'LAG-774-NR', 'Per-trip plate numbers must be returned');
-    assert.ok(byId.get('trip-net-abv-wuse-gwagon'), 'ABV airport → Wuse II G-Wagon pickup must exist');
+    assert.ok(byId.get('trip-net-abv-wuse-406'), 'ABV airport → Wuse II pickup must exist');
+    for (const removedId of [
+      'trip-net-abj-jos-prestige',
+      'trip-net-abj-kad-sienna',
+      'trip-net-jos-mkd-bus12',
+      'trip-net-abj-lag-prestige',
+      'trip-net-jos-ter-buk-406',
+      'trip-net-abv-wuse-sienna',
+      'trip-net-abv-wuse-gwagon'
+    ]) {
+      assert.equal(byId.get(removedId), undefined, `${removedId} has an unpublished fare and must not be listed`);
+    }
     assert.ok(tripsRes.data.trips.some((tr) => tr.origin_city === 'Jos' && tr.destination_city === 'Jos'), 'Within-state Jos city shuttle trips must exist');
 
     // 2. Seat 24 on the Coaster can be booked (pay at terminal → reserved, resumable)

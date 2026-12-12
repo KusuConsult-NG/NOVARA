@@ -1,4 +1,4 @@
-const CACHE_NAME = 'novara-customer-pwa-v36';
+const CACHE_NAME = 'novara-customer-pwa-v37';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/novara-logo.jpg', '/app-icon-192.png'];
 
 self.addEventListener('install', (event) => {
